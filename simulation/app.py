@@ -87,7 +87,7 @@ def pool() -> pd.DataFrame:
 def build_policy(rule: dict):
     kind = rule.get("type", "none")
     cap = int(rule.get("max_per_slot", 2))
-    limit = int(rule.get("daily_limit", 4))
+    limit = int(rule.get("daily_limit", 8))
     if kind == "threshold":
         return threshold_rule(float(rule.get("threshold", 0.3)), cap, limit)
     if kind == "cost":
@@ -253,18 +253,21 @@ def simulate_dates(dates, cfg: dict, detail: bool, persist_plan: bool = False):
             if detail:
                 rows = [[-1, None, None, None, 0] * 2 for _ in range(len(part))]
                 for off, r in ((0, r0), (5, r1)):
+                    extra_bookings = set(r["extra_bookings"])
                     for p in r["detail"]:
                         rows[p["patient"]][off : off + 5] = [
                             p["slot"],
                             round(max(p["appointment"], p["arrival"]), 1),
                             round(p["start"], 1),
                             round(p["end"], 1),
-                            int(p["overbooked"]),
+                            int(p["patient"] in extra_bookings),
                         ]
                     for i, slot in r["no_shows"]:
                         rows[i][off] = int(slot)
                     for i, slot, _, arrival in r["late_rejected_patients"]:
                         rows[i][off : off + 2] = [int(slot), round(arrival, 1)]
+                    for i in extra_bookings:
+                        rows[i][off + 4] = 1
                 for i, (_, rec) in enumerate(part.iterrows()):
                     records.append(
                         [

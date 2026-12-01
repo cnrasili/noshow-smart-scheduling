@@ -93,6 +93,22 @@ def test_threshold_fills_empty_slot_blocks_low_risk_and_obeys_daily_limit() -> N
     assert deferred == 1
 
 
+def test_extra_bookings_only_marks_added_patients_including_no_shows() -> None:
+    cfg = SessionConfig(n_slots=2, requests=4)
+    d = draws([0.0] * 4, [5.0] * 4)
+    d.shows = np.array([True, False, True, False])
+
+    result = simulate_session(
+        cfg,
+        threshold_rule(0.0, max_per_slot=2, daily_limit=2),
+        d,
+        detail=True,
+    )
+
+    assert result["overbooked_slots"] == 2
+    assert result["extra_bookings"] == [1, 3]
+
+
 def test_generated_service_times_stay_in_configured_bounds() -> None:
     cfg = SessionConfig(requests=10_000)
     service = draw_session(cfg, np.random.default_rng(42), None).service

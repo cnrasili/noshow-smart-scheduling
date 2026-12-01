@@ -9,7 +9,7 @@ This file is the **single record** of the project's decisions. The machine-reada
 |---|---|---|
 | 1. Model (#7) | Random forest (final); Decision tree for comparison under `ml/models/candidates/` | Team |
 | 2. Longest mean wait | 15 min (outpatient clinic) | Team |
-| 3. Rule setting (#8) | Threshold 30%, daily overbook limit 4, at most 2 patients per slot | Team |
+| 3. Rule setting (#8) | Threshold 30%, overbook limit 4 per 16-slot analytical session, at most 2 patients per slot | Team |
 | 4. Consultation time (#9) | Mean parameter 7.5 min (typical 5–10; simulation draws capped at 3–15 min); 15-min slots x 16 (project scenario) | Team |
 | 5. Single-doctor rule (#61) | Not applied; main README scope: one department, no physician named or assigned | Team |
 | 5b. Unit | The department: `Department` = General Practice (in every row of the cleaned data); no physician | Team |
@@ -26,6 +26,7 @@ Notes and derived values:
 
 - The **"15k" wait** was read as **15 minutes**. If that is wrong, row 2 and `wait_limit_min` have to change.
 - **Slots of 15 min x 16 slots (4 hours):** team decision (17 October 2026): a project scenario; no Turkey-wide standard is claimed. The first draft derived 10 min, which was withdrawn. The log-normal consultation-time parameter mean is 7.5 minutes, the midpoint of the team's typical 5–10-minute band; generated simulation draws are capped at 3–15 minutes. The result for 10 min slots is in the sensitivity table ("10 min slots, 24 slots"). If the slot changes, `slot_min` and `n_slots` in `docs/decisions.json` change. The interactive simulation extends this four-hour load ratio to a full 08:00–17:00 day: 32 slots and 40 requests, skipping a selected one-hour lunch. The web booking application's slot length is maintained by CEN.
+- The interactive full-day app scales the analytical cap from 4 to 8 overbook slots for 32 slots and 40 requests. The machine-readable four-hour decision in `docs/decisions.json` remains 4 for the analytical experiments.
 - The **reminder** choice is a proposal of the IEN side and needs the team's approval.
 - **Model: the random forest is final** (17 October 2026) and was handed over to CEN. The decision tree is kept for comparison only (section 2).
 - **Source search (17 October 2026):** news reports and Grand National Assembly documents support the 5–10 min consultation time indirectly; **no source was found for the 15 min slot** (the MHRS interval in state hospitals is reported to be 5 min), and none for the waiting limit. The decisions stay provisionally approved and have to be discussed with the advisor.

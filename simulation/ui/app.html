@@ -78,7 +78,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 <div id="pThreshold"><label>Risk eşiği <span class="val" id="vThreshold"></span></label><input type="range" id="threshold" min="0.05" max="0.6" step="0.01" value="0.30"></div>
 <div id="pCost"><label>Maliyet oranı r (bekleme / boşta kalma) <span class="val" id="vR"></span></label><input type="range" id="costR" min="0.1" max="3" step="0.1" value="0.5"></div>
 <div id="pLimits" class="grid2"><div><label>Slotta en çok hasta</label><select id="cap"><option>1</option><option selected>2</option><option>3</option></select></div>
-<div><label>Günde overbook slot</label><input type="number" id="limit" min="0" max="99" value="4"></div></div></div>
+<div><label>Günde overbook slot</label><input type="number" id="limit" min="0" max="99" value="8"></div></div></div>
 <div class="box"><details><summary>4. Randevu şablonu</summary>
 <div class="grid2"><div><label>Günlük slot sayısı</label><input type="number" id="nSlots" min="4" max="40" value="32"></div><div><label>Slot süresi (dk)</label><input type="number" id="slotMin" min="5" max="60" value="15"></div>
 <div><label>2. hasta ne kadar sonra</label><select id="offset"><option value="0">Aynı anda</option><option value="0.25">Slotun çeyreği</option><option value="0.5">Slotun yarısı</option></select></div>
@@ -157,7 +157,7 @@ const RULES={none:['Kural yok','Her slota en fazla bir hasta yazılır. Kimse fa
 const PRESETS=[['Kural yok',{rule:'none'}],['Servis kuralı: eşik %30',{rule:'threshold',threshold:0.30,risk:'rf'}],['Maliyet kuralı r=0,5',{rule:'cost',costR:0.5,risk:'rf'}],
  ['Havayolu kuralı',{rule:'ev',risk:'rf'}],['Makale yöntemi',{rule:'threshold',threshold:0.5,cap:2,limit:99,risk:'paper'}],['Şablon 1: kısa slotlar',{rule:'none',nSlots:39,slotMin:12,requests:49}],
  ['Şablon 2: kaydırmalı',{rule:'threshold',threshold:0.40,risk:'rf',offset:0.5}],['Şablon 3: tampon + geç',{rule:'threshold',threshold:0.30,risk:'rf',buffer:9,zone:10}]];
-const DEFAULTS={rule:'none',risk:'rf',threshold:0.30,costR:0.5,cap:2,limit:4,nSlots:32,slotMin:15,requests:40,offset:0,buffer:0,zone:0};
+const DEFAULTS={rule:'none',risk:'rf',threshold:0.30,costR:0.5,cap:2,limit:8,nSlots:32,slotMin:15,requests:40,offset:0,buffer:0,zone:0};
 const RISKIDX={rf:4,lr:5,r1:6,r2:7,r3:8,r4:9,paper:10};
 const SRC_TR={rf:'Rastgele orman',lr:'Lojistik regresyon',r1:'Kural R1: hasta geçmişi',r2:'Kural R2: cinsiyet',r3:'Kural R3: yaş grubu',r4:'Kural R4: birleşik kurallar',paper:'Makale yöntemi (dengelenmiş sınıflandırıcı)'};
 let META,R=null,rule='none',sess=0,ver='r',t=0,playing=false,last=null,sd=null,lastMin=-1,page=0,rows=[],recSess=-1;

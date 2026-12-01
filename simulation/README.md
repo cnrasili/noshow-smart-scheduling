@@ -45,7 +45,7 @@ python dashboard.py --risks ../ml/data/processed/risks_random_forest.csv    # KP
 
 - Policies: `fixed_interval`, `threshold_rule` (same logic as `overbooking-service/overbooking_service/rules.py`), `cost_rule` (R5-A: add a patient if P(shows >= capacity) < 1/(1+r), adapted from airline overbooking).
 - All policies see the same booking requests, show-ups, arrival offsets and service times in each replication, so differences are paired.
-- `clinic_sim.py` single-session defaults (16 slots of 15 min; 20 booking requests) remain useful for the four-hour analytical examples. The interactive daily plan defaults to 32 slots of 15 min and 40 requests, spanning 08:00–17:00 with a selectable one-hour lunch; this keeps the 25% excess-demand ratio. Both are **assumptions**, not measured clinic values. Other defaults are log-normal service-time parameter mean 7.5 min, typical 5–10 min, draws bounded to 3–15 min, CV 0.5; arrival SD 4 min; 15-minute late-arrival grace; Beta(2, 8) risks.
+- `clinic_sim.py` single-session defaults (16 slots of 15 min; 20 booking requests; up to 4 overbook slots) remain useful for the four-hour analytical examples. The interactive daily plan defaults to 32 slots of 15 min, 40 requests, and up to 8 overbook slots, spanning 08:00–17:00 with a selectable one-hour lunch; this scales the 25% excess-demand ratio across a full day. Both are **assumptions**, not measured clinic values. Other defaults are log-normal service-time parameter mean 7.5 min, typical 5–10 min, draws bounded to 3–15 min, CV 0.5; arrival SD 4 min; 15-minute late-arrival grace; Beta(2, 8) risks.
 
 ### Save a simulation plan
 

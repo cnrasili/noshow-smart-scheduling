@@ -295,6 +295,7 @@ def simulate_session(
     }
     if detail:
         result["detail"] = log
+        result["extra_bookings"] = [i for booked in slots for i in booked[1:]]
         result["no_shows"] = [(i, s) for s, b in enumerate(slots) for i in b if not d.shows[i]]
         result["late_rejected_patients"] = late_rejected
     return result
