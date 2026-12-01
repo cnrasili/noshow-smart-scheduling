@@ -28,6 +28,8 @@ import simpy
 class SessionConfig:
     n_slots: int = 16  # slots in the session
     slot_min: float = 15.0  # slot length (minutes)
+    lunch_after_min: float | None = None  # active minutes after session start
+    lunch_duration_min: float = 60.0
     service_mean: float = 7.5  # log-normal mean parameter before the configured bounds
     service_cv: float = 0.5  # coefficient of variation of consultation time
     service_min: float = 3.0  # simulation lower bound (minutes)
@@ -46,6 +48,25 @@ class SessionConfig:
     @property
     def session_min(self) -> float:
         return self.n_slots * self.slot_min
+
+    @property
+    def lunch_break(self) -> tuple[float, float] | None:
+        start = self.lunch_after_min
+        if start is None or not 0 < start < self.session_min or self.lunch_duration_min <= 0:
+            return None
+        return start, start + self.lunch_duration_min
+
+    @property
+    def session_wall_min(self) -> float:
+        return self.session_min + (self.lunch_duration_min if self.lunch_break else 0)
+
+    def slot_time_min(self, slot: int, position: int = 0, offset: float = 0.0) -> float:
+        lunch = self.lunch_break
+        if lunch:
+            morning_slots = int(lunch[0] // self.slot_min)
+            if slot >= morning_slots:
+                return lunch[1] + (slot - morning_slots + position * offset) * self.slot_min
+        return (slot + position * offset) * self.slot_min
 
 
 # --------------------------------------------------------------------------- booking policies
@@ -197,29 +218,37 @@ def simulate_session(
     busy: list[tuple[float, float]] = []
     log: list[dict] = []
     late_rejected: list[tuple[int, int, float, float]] = []
+    lunch = cfg.lunch_break
 
     def patient(i: int, slot: int, appt_time: float, arrival: float):
         ready = max(appt_time, arrival)  # a consultation never starts before the appointment time
         yield env.timeout(ready)
         priority = int(d.priority_rank[i]) if d.priority_rank is not None else 11
-        with room.request(priority=priority) as req:
-            yield req
-            start = env.now
-            waits.append(start - ready)  # KPI: start - max(appointment time, arrival)
-            yield env.timeout(d.service[i])
-            busy.append((start, env.now))
-            log.append(
-                {
-                    "patient": i,
-                    "slot": slot,
-                    "appointment": appt_time,
-                    "arrival": arrival,
-                    "start": start,
-                    "end": env.now,
-                    "priority_rank": priority,
-                    "overbooked": len(slots[slot]) > 1,
-                }
-            )
+        while True:
+            if lunch and lunch[0] <= env.now < lunch[1]:
+                yield env.timeout(lunch[1] - env.now)
+                continue
+            with room.request(priority=priority) as req:
+                yield req
+                if lunch and lunch[0] <= env.now < lunch[1]:
+                    continue
+                start = env.now
+                waits.append(start - ready)  # KPI: start - max(appointment time, arrival)
+                yield env.timeout(d.service[i])
+                busy.append((start, env.now))
+                log.append(
+                    {
+                        "patient": i,
+                        "slot": slot,
+                        "appointment": appt_time,
+                        "arrival": arrival,
+                        "start": start,
+                        "end": env.now,
+                        "priority_rank": priority,
+                        "overbooked": len(slots[slot]) > 1,
+                    }
+                )
+                break
 
     seen = 0
     for s, booked in enumerate(slots):
@@ -228,7 +257,7 @@ def simulate_session(
                 appt_time = (
                     appointment_times[i]
                     if appointment_times is not None
-                    else (s + k * layout.offset) * cfg.slot_min
+                    else cfg.slot_time_min(s, k, layout.offset)
                 )
                 arrival = max(0.0, appt_time + d.arrival_offset[i])
                 if arrival > appt_time + cfg.arrival_grace_min:
@@ -238,9 +267,20 @@ def simulate_session(
                 seen += 1
     env.run()
 
-    session_end = cfg.session_min
+    session_end = cfg.session_wall_min
     last_end = max((e for _, e in busy), default=0.0)
-    busy_in_session = sum(max(0.0, min(e, session_end) - min(s, session_end)) for s, e in busy)
+    work_intervals = (
+        [(0.0, lunch[0]), (lunch[1], session_end)] if lunch else [(0.0, session_end)]
+    )
+    busy_in_session = sum(
+        max(0.0, min(end, interval_end) - max(start, interval_start))
+        for start, end in busy
+        for interval_start, interval_end in work_intervals
+    )
+    busy_excluding_lunch = sum(
+        end - start - (max(0.0, min(end, lunch[1]) - max(start, lunch[0])) if lunch else 0.0)
+        for start, end in busy
+    )
     result = {
         "booked": sum(len(b) for b in slots),
         "seen": seen,
@@ -249,9 +289,9 @@ def simulate_session(
         "late_rejected": len(late_rejected),
         "mean_wait": float(np.mean(waits)) if waits else 0.0,
         "max_wait": float(np.max(waits)) if waits else 0.0,
-        "idle": session_end - busy_in_session,  # minutes without a patient, within the session
+        "idle": cfg.session_min - busy_in_session,  # excludes the lunch break
         "overtime": max(0.0, last_end - session_end),
-        "utilization": sum(e - s for s, e in busy) / session_end,
+        "utilization": busy_excluding_lunch / cfg.session_min,
     }
     if detail:
         result["detail"] = log

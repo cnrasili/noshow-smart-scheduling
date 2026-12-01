@@ -1,5 +1,5 @@
-"""Interactive simulation: choose the data, the risk source, the booking rule and the appointment template,
-press Run, and SimPy simulates the real appointment records with your choices.
+"""Interactive daily simulation: choose a date, lunch window, risk source, booking rule and template,
+then SimPy assigns that day's real appointment records across a synthetic 08:00–17:00 schedule.
 
     python app.py              # opens the simulation in its own window (like a desktop program)
     python app.py --browser    # open it in a normal browser tab instead
@@ -11,8 +11,9 @@ Closing the window stops the program.
 
 Needs ml/data/processed/risks_all_days.csv (created by ml/build_reports.py). Stop the server with Ctrl+C.
 
-The baseline is always "no rule": fixed 15-minute slots, one patient per slot. Both runs see the same patients,
-show-ups, lateness and consultation lengths (common random numbers), so every difference comes from your choices.
+The baseline is always "no rule": fixed 15-minute slots, one patient per slot. The default day has 32 slots
+and 40 booking requests. Both runs see the same patients, show-ups, lateness and consultation lengths (common
+random numbers), so every difference comes from your choices.
 """
 
 import argparse
@@ -97,7 +98,7 @@ def build_policy(rule: dict):
 
 
 def build_layout(t: dict) -> Layout:
-    n = int(t.get("n_slots", 16))
+    n = int(t.get("n_slots", 32))
     buffer = t.get("buffer")
     zone = t.get("zone_start")
     return Layout(
@@ -109,13 +110,25 @@ def build_layout(t: dict) -> Layout:
 
 def session_config(cfg: dict) -> SessionConfig:
     s, t = cfg.get("session", {}), cfg.get("template", {})
+    n_slots = int(t.get("n_slots", 32))
+    slot_min = float(t.get("slot_min", 15))
+    lunch_after = float(s.get("lunch_after_min", 240))
+    lunch_duration = float(s.get("lunch_duration_min", 60))
+    available_slots = int(lunch_after // slot_min) + int((480 - lunch_after) // slot_min)
+    if n_slots > available_slots:
+        raise ValueError(
+            f"{n_slots} slot do not fit between 08:00 and 17:00 with this lunch and slot length; "
+            f"maximum is {available_slots}."
+        )
     return SessionConfig(
-        n_slots=int(t.get("n_slots", 16)),
-        slot_min=float(t.get("slot_min", 15)),
+        n_slots=n_slots,
+        slot_min=slot_min,
+        lunch_after_min=float(s.get("lunch_after_min", 240)),
+        lunch_duration_min=lunch_duration,
         service_mean=float(s.get("service_mean", 7.5)),
         service_cv=float(s.get("service_cv", 0.5)),
         punctuality_sd=float(s.get("lateness_sd", 4)),
-        requests=int(s.get("requests", 20)),
+        requests=int(s.get("requests", 40)),
     )
 
 
@@ -187,8 +200,8 @@ def simulate_dates(dates, cfg: dict, detail: bool, persist_plan: bool = False):
     rule_cfg = base_cfg
     base_layout, rule_layout = Layout(), build_layout(cfg.get("template", {}))
     base_cfg = dataclasses.replace(
-        base_cfg, n_slots=16, slot_min=15.0
-    )  # baseline template: 16 x 15 min, no rule
+        base_cfg, n_slots=32, slot_min=15.0
+    )  # baseline template: 32 x 15 min across the full clinic day, no rule
     policy = build_policy(cfg.get("rule", {}))
     seed0 = int(cfg.get("session", {}).get("seed", 0))
     data = pool()
@@ -293,8 +306,9 @@ def simulate_dates(dates, cfg: dict, detail: bool, persist_plan: bool = False):
                             scheduled_at = datetime.combine(
                                 pd.Timestamp(date).date(), time_of_day(8)
                             ) + timedelta(
-                                minutes=(slot_index + position_in_slot * layout.offset)
-                                * session_cfg.slot_min
+                                minutes=session_cfg.slot_time_min(
+                                    slot_index, position_in_slot, layout.offset
+                                )
                             )
                             by_patient[patient_index] = (
                                 slot_index,
@@ -319,6 +333,9 @@ def simulate_dates(dates, cfg: dict, detail: bool, persist_plan: bool = False):
                 parameters={
                     "request": {k: v for k, v in cfg.items() if k != "persist_plan"},
                     "session_start": "08:00",
+                    "clinic_end": "17:00",
+                    "lunch_after_min": rule_cfg.lunch_after_min,
+                    "lunch_duration_min": rule_cfg.lunch_duration_min,
                     "baseline_template": {
                         "n_slots": base_cfg.n_slots,
                         "slot_min": base_cfg.slot_min,
@@ -406,6 +423,10 @@ def run(cfg: dict) -> dict:
         "per_day": per_day,
         "records": records,
         "session_min": {"baseline": base_cfg.session_min, "rule": rule_cfg.session_min},
+        "session_wall_min": {
+            "baseline": base_cfg.session_wall_min,
+            "rule": rule_cfg.session_wall_min,
+        },
         "risk": risk_stats(dates, risk_col, cfg.get("rule", {})),
         "days": len(dates),
         "requests": rule_cfg.n_requests,

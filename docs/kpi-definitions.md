@@ -20,19 +20,19 @@ The system is one department (General Practice); no physician is named or assign
 | Parameter | Value | Source or reason |
 |---|---|---|
 | Slot length | 15 minutes | Project scenario. A five-practice US primary-care cohort studied 15-minute appointments, which supports plausibility but does not establish a Turkey-wide standard (https://pmc.ncbi.nlm.nih.gov/articles/PMC8900401/). |
-| Slots per session | 16 (4 hours) | Four-hour morning example, 08:00–12:00, based on the clinic hours and lunch options supplied by the team. It avoids the lunch interval and is a simulation template, not a measured clinic roster. |
+| Slots per clinic day | 32 x 15 minutes (8 open hours) | The interactive simulation spans 08:00–17:00 and skips a selected one-hour lunch. It displays 16 morning + 16 afternoon slots for a 12:00 lunch, or 18 + 14 for a 12:30 lunch. This is a scenario, not a measured clinic roster. |
 | Consultation time | Log-normal parameter mean 7.5 minutes, CV 0.5; typical band 5–10 minutes; generated values capped at 3–15 minutes | Project assumption with limited tails; 7.5 minutes is the midpoint of the team's typical range. A Turkish family-practice survey reported 10.7 minutes mean, SD 4.64, and range 3–30 (394 respondents; 14.9% response rate; survey conducted during the 2008 reform pilot). Its SD/mean is about 0.43, close to the rounded CV 0.5, but its setting and collection method do not validate this project's mean or bounds (https://pmc.ncbi.nlm.nih.gov/articles/PMC4911021/). |
 | Patient punctuality | Normal arrival offset with mean 0 and SD 4 minutes; appointment-time patients never start early | Simplifying assumption; no local arrival-time data. A 410,808-visit Italian outpatient study found 84.4% checked in before the appointment and a non-normal punctuality distribution, so it does not support a zero-mean normal fit (https://pmc.ncbi.nlm.nih.gov/articles/PMC10714636/). |
 | Late-arrival grace | 15 minutes after the scheduled slot; the exact boundary is included | Team decision: an 08:00 appointment arriving at 08:15 remains eligible; a later arrival is rejected. A patient who arrives within the grace period keeps their place in the waiting queue. |
-| Booking requests | 20 per 16-slot session (4 additional requests; 25% above slot capacity) | Demand-pressure scenario to exercise the booking rule; not an observed clinic demand estimate. The simulation screen displays slots and requests together. |
+| Booking requests | 40 per 32-slot clinic day (8 additional requests; 25% above slot capacity) | Extends the prior 20 requests / 16 slots four-hour assumption across two blocks, preserving the same demand pressure. This is not an observed clinic demand estimate. |
 | Longest accepted mean wait | 15 minutes | Project evaluation criterion, equal to one slot; not a universal clinical standard. |
 | Priority patients | Ranks 1–11; lower rank number is higher priority; applies only among patients currently waiting and never interrupts an active consultation | Team-supplied categories. The public dataset has no priority-group field, so this is tested with synthetic labels and is not part of the prediction model or ordinary result estimates. |
 
-The generated consultation draw is capped at 3–15 minutes. The 5–10 minute band is typical, not a hard range. The requested simulation clock example uses 08:00–12:00; it is separate from historical appointment dates.
+The generated consultation draw is capped at 3–15 minutes. The 5–10 minute band is typical, not a hard range. The interactive simulation maps synthetic appointments across 08:00–17:00 and skips the selected lunch; this is separate from historical appointment dates. Earlier four-hour experiment and validation outputs have not been recomputed as full-day results.
 
 The web booking application's slot length is maintained by the CEN issue; this document covers the IEN simulation scenario.
 
 ## Open questions
 
 - Validate the target clinic's appointment interval, consultation-time distribution, lateness pattern, and wait criterion with the advisor or local data.
-- Confirm the synthetic simulation schedule with the advisor. The app stores an 08:00-based slot time in a separate row for each explicitly saved run; the value does not alter historical appointment dates, model features, or non-simulation calculations.
+- Confirm the synthetic full-day schedule with the advisor. The app stores an 08:00-based slot time, including the selected lunch break, in a separate row for each explicitly saved run; these values do not alter historical appointment dates, model features, or non-simulation calculations.
