@@ -31,12 +31,12 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px}
 .counter{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:7px 12px;box-shadow:var(--shadow)}.counter small{color:var(--mute);font-size:11px}
 .counter b{display:block;font-size:26px;line-height:1.1}.counter span{font-size:11px;color:var(--mute)}
 .c-done b{color:var(--done)}.c-wait b{color:var(--waiting)}.c-no b{color:var(--noshow)}.c-ob b{color:var(--ob)}.c-w b{color:var(--acc2)}.c-idle b{color:var(--mute)}
-.strip{display:grid;gap:5px}.slot{background:var(--soft);border-radius:9px;padding:4px 2px;text-align:center;min-height:78px}.slot small{display:block;font-size:11px;color:var(--mute);margin-bottom:4px}
+.strip{display:grid;gap:5px}.slot{background:var(--soft);border-radius:9px;padding:4px 2px;text-align:center;min-height:58px;min-width:0}.slot small{display:block;font-size:11px;color:var(--mute);margin-bottom:4px;white-space:nowrap}
 .slot .chips{display:flex;flex-direction:column;align-items:center;gap:4px}
 .chip{width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700;background:var(--planned);transition:background .25s,transform .25s;position:relative}
 .chip.waiting{background:var(--waiting)}.chip.inroom{background:var(--room);transform:scale(1.2);box-shadow:0 0 0 4px rgba(18,120,143,.25)}.chip.done{background:var(--done)}.chip.noshow{background:var(--noshow)}.chip.late{background:#805ad5}
 .chip.ob{outline:3px solid var(--ob);outline-offset:1px}.nowline{position:absolute;top:0;bottom:0;width:2px;background:var(--noshow);opacity:.7;pointer-events:none}
-.stripwrap{position:relative}
+.stripwrap{position:relative}.strip-row{margin-bottom:8px}.strip-row-head{display:flex;justify-content:space-between;gap:8px;margin:0 2px 3px;font-size:11px;color:var(--mute)}.strip-row-head b{color:var(--ink)}.lunch-gap{padding:4px 8px;margin:2px 0 8px;border-radius:7px;background:var(--line);color:var(--mute);font-size:11px;text-align:center}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--mute);margin-top:10px}.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 .rooms{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media (max-width:1000px){.rooms{grid-template-columns:1fr}}
 #viewD{display:flex;flex-direction:column;height:100%;min-height:0}.d-rooms{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr);gap:10px}.d-rooms>.card,.d-right>.card{min-height:0;overflow:auto;margin-bottom:0}.d-right{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto}.d-right>.card:first-child{flex:1 1 130px;min-height:130px;overflow:auto}.d-right>.card:last-child{flex:none;overflow:visible}.d-rooms>.card.room{overflow:auto}
@@ -120,9 +120,11 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
  <div class="counter c-w"><small>Ortalama bekleme</small><b id="cAvg">0</b><span>dakika (muayeneye girenler)</span></div>
  <div class="counter c-idle"><small>Oda boşta</small><b id="cIdle">0</b><span>dakika (mesai içinde)</span></div>
 </div>
-<div class="card"><h2 style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px">Randevu çizelgesi<span class="legend" style="margin:0"><span><i style="background:var(--planned)"></i>bekleniyor</span><span><i style="background:var(--waiting)"></i>bekleme alanında</span><span><i style="background:var(--room)"></i>muayenede</span><span><i style="background:var(--done)"></i>tamamlandı</span><span><i style="background:var(--noshow)"></i>gelmedi</span><span><i style="background:#fff;border:3px solid var(--ob)"></i>overbook</span></span></h2>
- <div class="stripwrap"><div class="strip" id="strip"></div><div class="nowline" id="nowline"></div></div>
- <div class="hint" id="noslot" style="margin-top:6px"></div></div>
+<div class="card"><h2 style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px"><span>Randevu çizelgesi</span><select id="lunchWindow" aria-label="Öğle arası" style="width:auto;padding:4px 7px;font-size:12px"><option value="720">Öğle arası: 12:00–13:00</option><option value="750">Öğle arası: 12:30–13:30</option></select><span class="legend" style="margin:0"><span><i style="background:var(--planned)"></i>bekleniyor</span><span><i style="background:var(--waiting)"></i>bekleme alanında</span><span><i style="background:var(--room)"></i>muayenede</span><span><i style="background:var(--done)"></i>tamamlandı</span><span><i style="background:var(--noshow)"></i>gelmedi</span><span><i style="background:#fff;border:3px solid var(--ob)"></i>overbook</span></span></h2>
+ <div class="strip-row"><div class="strip-row-head"><b>Sabah</b><span id="amRange"></span></div><div class="stripwrap"><div class="strip" id="stripAM"></div><div class="nowline" id="nowlineAM"></div></div></div>
+ <div class="lunch-gap" id="lunchLabel"></div>
+ <div class="strip-row"><div class="strip-row-head"><b>Öğleden sonra</b><span id="pmRange"></span></div><div class="stripwrap"><div class="strip" id="stripPM"></div><div class="nowline" id="nowlinePM" style="display:none"></div></div></div>
+ <div class="hint" id="noslot" style="margin-top:6px"></div><div class="hint">Bu simülasyon 08:00’de başlayan tek oturumu hesaplar. Öğleden sonra satırı, 17:00’ye kadar kalan çalışma saatlerini gösterir.</div></div>
 <div class="d-rooms">
  <div class="card room"><h2>Muayene odası</h2><div id="roomBox"></div></div>
  <div class="card room"><h2>Bekleme alanı</h2><div id="waitBox"></div></div>
@@ -204,14 +206,19 @@ function pickRoom(){let best=0,score=-1;const cnt={};for(const r of R.records){c
 function setupRoom(){const Sn=R.baseline.sessions;$('room').innerHTML=Array.from({length:Sn},(_,i)=>`<option value="${i}">${i+1}. oda</option>`).join('');
   if(sess>=Sn||R.cfg.day!==setupRoom.lastDay){sess=pickRoom();}setupRoom.lastDay=R.cfg.day;$('room').value=sess;load();}
 function load(){$('dayLabel').textContent=dayName(R.cfg.day);$('sumLine').textContent=summaryLine();sd={b:build(sess,'b'),r:build(sess,'r')};const v=sd[ver];t=0;playing=false;lastMin=-1;last=null;$('play').textContent='Simülasyonu başlat';drawStrip();update(true);cmpTable();}
-function drawStrip(){const v=sd[ver],st=$('strip');st.style.gridTemplateColumns=`repeat(${v.nSlots},minmax(0,1fr))`;
-  st.innerHTML=Array.from({length:v.nSlots},(_,s)=>`<div class="slot"><small>${fm(s*v.slotMin)}</small><div class="chips" id="sl${s}"></div></div>`).join('');
-  for(const p of v.ps){if(p.slot>=0){const c=document.createElement('div');c.className='chip'+(p.ob?' ob':'');c.id='chip'+p.n;c.textContent=p.n;c.title=`Hasta ${p.n}: ${p.age} yaşında, risk %${Math.round(p.risk*100)}`;$('sl'+p.slot).appendChild(c);}}
+function drawStrip(){const v=sd[ver],lunch=Number($('lunchWindow').value),lunchEnd=lunch+60,dayEnd=17*60;
+  const times=(start,end)=>{const a=[];for(let minute=start;minute<end;minute+=v.slotMin)a.push(minute);return a;};
+  const amTimes=times(8*60,lunch),pmTimes=times(lunchEnd,dayEnd);
+  const renderRow=(id,values)=>{const el=$(id);el.style.gridTemplateColumns=`repeat(${values.length},minmax(0,1fr))`;el.innerHTML=values.map((minute,i)=>`<div class="slot"><small>${fm(minute-480)}</small><div class="chips" id="${id}-${i}"></div></div>`).join('');};
+  renderRow('stripAM',amTimes);renderRow('stripPM',pmTimes);
+  $('amRange').textContent=`08:00–${fm(lunch-480)}`;$('pmRange').textContent=`${fm(lunchEnd-480)}–17:00`;
+  $('lunchLabel').textContent=`Öğle arası · ${fm(lunch-480)}–${fm(lunchEnd-480)}`;
+  for(const p of v.ps){if(p.slot>=0&&p.appt<lunch-480){const c=document.createElement('div');c.className='chip'+(p.ob?' ob':'');c.id='chip'+p.n;c.textContent=p.n;c.title=`Hasta ${p.n}: ${p.age} yaşında, risk %${Math.round(p.risk*100)}`;const slot=Math.floor(p.appt/v.slotMin);const target=$(`stripAM-${slot}`);if(target)target.appendChild(c);}}
   $('noslot').hidden=!v.noslot.length;$('noslot').innerHTML=v.noslot.length?`<b>${v.noslot.length} hastaya bu odada yer bulunamadı</b> (başka güne yazılır): ${v.noslot.map(p=>'Hasta '+p.n).join(', ')}.`:'';}
 const avCol=s=>({waiting:'var(--waiting)',room:'var(--room)'}[s]||'var(--planned)');
 function update(force){const v=sd[ver],T=v.T;const mi=Math.floor(t);
   $('clock').textContent=fm(t);$('progbar').style.width=Math.min(100,100*t/v.tEnd)+'%';
-  const nl=$('nowline'),sw=$('strip'),frac=Math.min(1,t/(v.nSlots*v.slotMin));nl.style.left=(sw.offsetLeft+frac*sw.offsetWidth)+'px';nl.style.display=t<=v.nSlots*v.slotMin?'':'none';
+  const nl=$('nowlineAM'),sw=$('stripAM'),amEnd=Number($('lunchWindow').value)-480,frac=Math.max(0,Math.min(1,t/amEnd));nl.style.left=(sw.offsetLeft+frac*sw.offsetWidth)+'px';nl.style.display=t<=amEnd?'':'none';
   let done=0,wait=[],room=null,no=0,lateCount=0,started=0,wsum=0;
   for(const p of v.ps){const c=$('chip'+p.n);let s='planned';
     if(p.st==='seen'){if(t>=p.end){s='done';done++;}else if(t>=p.start)s='room';else if(t>=p.ready)s='waiting';if(t>=p.start){started++;wsum+=p.start-p.ready;}if(s==='room')room=p;if(s==='waiting')wait.push(p);}
@@ -277,6 +284,7 @@ async function init(){META=await (await fetch('/api/meta')).json();
   $('presets').innerHTML=PRESETS.map((p,i)=>`<button class="pre" data-i="${i}">${p[0]}</button>`).join('');document.querySelectorAll('#presets button').forEach(b=>b.onclick=()=>{apply(PRESETS[b.dataset.i][1]);run();});
   ['threshold','costR','risk'].forEach(id=>$(id).oninput=sync);['day','risk','cap','limit','nSlots','slotMin','offset','buffer','zone','requests','svcMean','svcCv','late','seed','threshold','costR'].forEach(id=>$(id).addEventListener('change',schedule));
   document.querySelectorAll('#ruleSeg button').forEach(b=>b.addEventListener('click',schedule));
+  $('lunchWindow').addEventListener('change',()=>{if(sd)drawStrip();update(true);});
   $('tabD').onclick=()=>{if(R&&R.cfg.day!=='all'){$('viewD').hidden=false;$('viewO').hidden=true;$('tabD').classList.add('on');$('tabO').classList.remove('on');}else $('status').textContent='Oda görünümü için tek bir gün seçip "Uygula ve çalıştır"a basın.';};
   $('tabO').onclick=()=>{if(R){$('viewD').hidden=true;$('viewO').hidden=false;$('tabO').classList.add('on');$('tabD').classList.remove('on');}};
   $('savePlan').onclick=()=>run(true);
