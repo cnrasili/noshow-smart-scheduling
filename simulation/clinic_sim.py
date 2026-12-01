@@ -269,9 +269,7 @@ def simulate_session(
 
     session_end = cfg.session_wall_min
     last_end = max((e for _, e in busy), default=0.0)
-    work_intervals = (
-        [(0.0, lunch[0]), (lunch[1], session_end)] if lunch else [(0.0, session_end)]
-    )
+    work_intervals = [(0.0, lunch[0]), (lunch[1], session_end)] if lunch else [(0.0, session_end)]
     busy_in_session = sum(
         max(0.0, min(end, interval_end) - max(start, interval_start))
         for start, end in busy
