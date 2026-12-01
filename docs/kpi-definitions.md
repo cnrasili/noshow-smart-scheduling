@@ -35,4 +35,4 @@ The web booking application's slot length is maintained by the CEN issue; this d
 ## Open questions
 
 - Validate the target clinic's appointment interval, consultation-time distribution, lateness pattern, and wait criterion with the advisor or local data.
-- Decide how a simulation-only appointment-time value is assigned and stored. The Kaggle source has no time-of-day; any such value must be marked synthetic and excluded from model features and non-simulation calculations.
+- Confirm the synthetic simulation schedule with the advisor. The app stores an 08:00-based slot time in a separate row for each explicitly saved run; the value does not alter historical appointment dates, model features, or non-simulation calculations.

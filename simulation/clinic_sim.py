@@ -15,7 +15,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -172,8 +172,25 @@ def simulate_session(
     d: Draws,
     detail: bool = False,
     layout: Layout = DEFAULT_LAYOUT,
+    booked_slots: Sequence[Sequence[int]] | None = None,
+    appointment_times: Mapping[int, float] | None = None,
 ) -> dict:
-    slots, deferred = book(cfg, policy, d, layout)
+    if booked_slots is None:
+        if appointment_times is not None:
+            raise ValueError("appointment_times requires a precomputed booking plan")
+        slots, deferred = book(cfg, policy, d, layout)
+    else:
+        slots = [list(slot) for slot in booked_slots]
+        if len(slots) != cfg.n_slots:
+            raise ValueError("precomputed booking plan has the wrong number of slots")
+        assigned = [patient for slot in slots for patient in slot]
+        if len(assigned) != len(set(assigned)) or any(
+            patient < 0 or patient >= len(d.risk) for patient in assigned
+        ):
+            raise ValueError("precomputed booking plan has invalid patient indexes")
+        deferred = len(d.risk) - len(assigned)
+        if appointment_times is not None and set(appointment_times) != set(assigned):
+            raise ValueError("appointment_times must include every booked patient exactly once")
     env = simpy.Environment()
     room = simpy.PriorityResource(env, capacity=1)
     waits: list[float] = []
@@ -181,7 +198,7 @@ def simulate_session(
     log: list[dict] = []
     late_rejected: list[tuple[int, int, float, float]] = []
 
-    def patient(i: int, appt_time: float, arrival: float):
+    def patient(i: int, slot: int, appt_time: float, arrival: float):
         ready = max(appt_time, arrival)  # a consultation never starts before the appointment time
         yield env.timeout(ready)
         priority = int(d.priority_rank[i]) if d.priority_rank is not None else 11
@@ -191,7 +208,6 @@ def simulate_session(
             waits.append(start - ready)  # KPI: start - max(appointment time, arrival)
             yield env.timeout(d.service[i])
             busy.append((start, env.now))
-            slot = int(appt_time // cfg.slot_min + 1e-9)
             log.append(
                 {
                     "patient": i,
@@ -209,12 +225,16 @@ def simulate_session(
     for s, booked in enumerate(slots):
         for k, i in enumerate(booked):
             if d.shows[i]:
-                appt_time = (s + k * layout.offset) * cfg.slot_min
+                appt_time = (
+                    appointment_times[i]
+                    if appointment_times is not None
+                    else (s + k * layout.offset) * cfg.slot_min
+                )
                 arrival = max(0.0, appt_time + d.arrival_offset[i])
                 if arrival > appt_time + cfg.arrival_grace_min:
                     late_rejected.append((i, s, appt_time, arrival))
                     continue
-                env.process(patient(i, appt_time, arrival))
+                env.process(patient(i, s, appt_time, arrival))
                 seen += 1
     env.run()
 

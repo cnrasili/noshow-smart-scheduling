@@ -16,6 +16,7 @@ SQLAlchemy models and Alembic migrations shared by the web backend, the overbook
 | `noshow_db/models/service.py` | Predictions, overbooking decisions, reminders, A/B assignments |
 | `noshow_db/models/admin.py` | Administrator accounts, sessions and audit log of the admin service |
 | `noshow_db/models/dataset.py` | Appointment history of the public dataset |
+| `noshow_db/models/simulation.py` | Per-run synthetic appointment plans used only by the simulation |
 | `noshow_db/load_dataset.py` | Command that loads the public dataset |
 | `migrations/` | Alembic migration history |
 | `tests/` | Tests of the dataset loading, run with `pytest db` from the repository root |
@@ -41,3 +42,11 @@ python -m noshow_db.load_dataset
 ```
 
 Run from the repository root, the command reads `ml/data/raw/KaggleV2-May-2016.csv`; `--csv` selects another file. It stores every dataset patient once in `patients`, identified by `patient_number` (the dataset's `PatientId`) and with the attributes of their latest appointment, and every appointment in `dataset_appointments`. The rows the [dataset rules](../docs/features.md#dataset-rules) leave out are skipped. Records already in the database are left as they are, so running the command again changes nothing.
+
+## Simulation Plans
+
+The simulation can explicitly save a selected day's baseline and rule assignments in
+`simulation_runs` and `simulation_appointment_assignments`. Each save creates a new run.
+Synthetic times remain separate from historical appointment dates and model features. Apply
+the migrations and load the dataset before saving a plan; ordinary simulation runs do not
+write to the database.

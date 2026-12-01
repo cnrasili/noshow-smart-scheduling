@@ -68,7 +68,9 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 <aside class="side">
 <div class="sc">
 <div class="box"><h3>Hazır ayarlar</h3><div id="presets"></div></div>
-<div class="box"><h3>1. Gün</h3><label for="day">Gün</label><select id="day"></select><div class="hint" id="dataHint"></div></div>
+<div class="box"><h3>1. Gün</h3><label for="day">Gün</label><select id="day"></select><div class="hint" id="dataHint"></div>
+<button id="savePlan" type="button" style="width:100%;margin-top:8px">Bu günün simülasyon planını DB'ye kaydet</button>
+<div class="hint" id="saveHint">Her kayıt yeni bir simülasyon çalıştırması oluşturur.</div></div>
 <div class="box"><h3>2. Riski kim tahmin ediyor?</h3><select id="risk"></select><div class="hint" id="riskHint"></div></div>
 </div>
 <div class="sc">
@@ -173,9 +175,12 @@ function config(){const n=Number;return {day:$('day').value,risk:$('risk').value
   rule:{type:rule,threshold:n($('threshold').value),r:n($('costR').value),max_per_slot:n($('cap').value),daily_limit:n($('limit').value)},
   template:{n_slots:n($('nSlots').value),slot_min:n($('slotMin').value),offset:n($('offset').value),buffer:n($('buffer').value)||null,zone_start:n($('zone').value)||null},
   session:{requests:n($('requests').value),service_mean:n($('svcMean').value),service_cv:n($('svcCv').value),lateness_sd:n($('late').value),seed:n($('seed').value)}};}
-async function run(){const cfg=config(),st=$('status');st.className='';st.innerHTML='SimPy çalışıyor'+(cfg.day==='all'?' (27 günün hepsi, birkaç saniye sürer)':'')+'...';
-  try{const res=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cfg)});const j=await res.json();if(j.error)throw new Error(j.error);R=j;R.cfg=cfg;render();}
-  catch(e){st.className='err';st.textContent='Hata: '+e.message;}
+function syncSavePlanButton(){const all=$('day').value==='all';$('savePlan').disabled=all;$('saveHint').textContent=all?'DB planı kaydetmek için tek gün seçin.':'Her kayıt yeni bir simülasyon çalıştırması oluşturur.';}
+async function run(savePlan=false){const requestCfg=config(),cfg={...requestCfg},st=$('status');if(savePlan)cfg.persist_plan=true;st.className='';st.innerHTML='SimPy çalışıyor'+(cfg.day==='all'?' (27 günün hepsi, birkaç saniye sürer)':'')+'...';
+  if(savePlan){$('savePlan').disabled=true;$('saveHint').textContent='Plan DB’ye kaydediliyor...';}
+  try{const res=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cfg)});const j=await res.json();if(j.error)throw new Error(j.error);R=j;R.cfg=requestCfg;render();if(j.simulation_run_id)$('saveHint').textContent=`DB kaydı oluşturuldu · run #${j.simulation_run_id}`;}
+  catch(e){st.className='err';st.textContent='Hata: '+e.message;if(savePlan)$('saveHint').textContent='DB kaydı oluşturulamadı.';}
+  finally{if(savePlan)$('savePlan').disabled=$('day').value==='all';}
   }
 
 /* ---------- tabs ---------- */
@@ -260,7 +265,7 @@ function renderRows(){const PS=50,np=Math.max(1,Math.ceil(rows.length/PS));page=
 function ruleName(){const rl=R.cfg.rule;return {none:'Kural yok',threshold:`Eşik kuralı (risk ≥ %${Math.round(rl.threshold*100)})`,cost:`Maliyet kuralı (r = ${String(rl.r).replace('.',',')})`,ev:'Havayolu kuralı'}[rl.type];}
 function summaryLine(){const tp=R.cfg.template;return `Kural: ${ruleName()} · Risk: ${SRC_TR[R.cfg.risk]} · ${tp.n_slots} slot x ${tp.slot_min} dk`+(tp.offset?' · kaydırmalı':'')+(tp.buffer?' · tamponlu':'');}
 function render(){const resume=playing&&sd;renderOverview();const single=R.cfg.day!=='all';$('status').className='';
-  $('status').textContent=single?`Güncel: ${n0(R.baseline.appointments)} randevu ${n1(R.seconds)} saniyede simüle edildi. Bir odanın gününü başlatabilirsiniz.`:`Güncel: ${n0(R.baseline.appointments)} randevu ${n1(R.seconds)} saniyede simüle edildi.`;
+  $('status').textContent=single?`Güncel: ${n0(R.baseline.appointments)} randevu ${n1(R.seconds)} saniyede simüle edildi.${R.simulation_run_id?` DB run #${R.simulation_run_id} kaydedildi.`:''} Bir odanın gününü başlatabilirsiniz.`:`Güncel: ${n0(R.baseline.appointments)} randevu ${n1(R.seconds)} saniyede simüle edildi.`;
   if(single){$('viewD').hidden=false;$('viewO').hidden=true;$('tabD').classList.add('on');$('tabO').classList.remove('on');setupRoom();if(resume){playing=true;last=null;$('play').textContent='Duraklat';update(true);}}
   else{$('viewD').hidden=true;$('viewO').hidden=false;$('tabO').classList.add('on');$('tabD').classList.remove('on');}}
 
@@ -274,12 +279,14 @@ async function init(){META=await (await fetch('/api/meta')).json();
   document.querySelectorAll('#ruleSeg button').forEach(b=>b.addEventListener('click',schedule));
   $('tabD').onclick=()=>{if(R&&R.cfg.day!=='all'){$('viewD').hidden=false;$('viewO').hidden=true;$('tabD').classList.add('on');$('tabO').classList.remove('on');}else $('status').textContent='Oda görünümü için tek bir gün seçip "Uygula ve çalıştır"a basın.';};
   $('tabO').onclick=()=>{if(R){$('viewD').hidden=true;$('viewO').hidden=false;$('tabO').classList.add('on');$('tabD').classList.remove('on');}};
+  $('savePlan').onclick=()=>run(true);
   $('play').onclick=()=>{const v=sd[ver];if(t>=v.tEnd){t=0;lastMin=-1;}playing=!playing;last=null;$('play').textContent=playing?'Duraklat':(t>0?'Devam et':'Simülasyonu başlat');update(true);};
   $('step').onclick=()=>{const v=sd[ver];playing=false;$('play').textContent='Devam et';t=Math.min(v.tEnd,(Math.floor(t/15)+1)*15);update(true);};
   $('reset').onclick=()=>{t=0;playing=false;lastMin=-1;$('play').textContent='Simülasyonu başlat';update(true);};
   $('room').onchange=()=>{sess=Number($('room').value);load();};$('rnd').onclick=()=>{sess=Math.floor(Math.random()*R.baseline.sessions);$('room').value=sess;load();};
   $('vRule').onclick=()=>{ver='r';$('vRule').classList.add('on');$('vBase').classList.remove('on');load();};$('vBase').onclick=()=>{ver='b';$('vBase').classList.add('on');$('vRule').classList.remove('on');load();};
   $('fstatus').onchange=applyFilter;$('fsearch').oninput=applyFilter;$('prev').onclick=()=>{page=Math.max(0,page-1);renderRows();};$('next').onclick=()=>{page++;renderRows();};
+  $('day').addEventListener('change',syncSavePlanButton);syncSavePlanButton();
   apply(PRESETS[1][1]);requestAnimationFrame(frame);run();}
 init();
 </script></body></html>

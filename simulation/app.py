@@ -26,6 +26,8 @@ import tempfile
 import threading
 import time
 import webbrowser
+from datetime import datetime, timedelta
+from datetime import time as time_of_day
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -34,6 +36,7 @@ import pandas as pd
 from clinic_sim import (
     Layout,
     SessionConfig,
+    book,
     cost_rule,
     draw_session,
     expected_value_rule,
@@ -41,6 +44,7 @@ from clinic_sim import (
     simulate_session,
     threshold_rule,
 )
+from database_plan import PlanAssignment, persist_and_load_plan
 from sklearn.metrics import roc_auc_score
 
 HERE = Path(__file__).resolve().parent
@@ -177,7 +181,7 @@ def kpis(a):
     }
 
 
-def simulate_dates(dates, cfg: dict, detail: bool):
+def simulate_dates(dates, cfg: dict, detail: bool, persist_plan: bool = False):
     risk_col = SOURCES[cfg.get("risk", "rf")][0]
     base_cfg = session_config(cfg)
     rule_cfg = base_cfg
@@ -189,32 +193,48 @@ def simulate_dates(dates, cfg: dict, detail: bool):
     seed0 = int(cfg.get("session", {}).get("seed", 0))
     data = pool()
     per_day, records, tot0, tot1 = [], [], empty_acc(), empty_acc()
+    simulation_run_id = None
     for date in dates:
         day = data[data["AppointmentDay"] == date]
         seed = int(pd.Timestamp(date).strftime("%Y%m%d")) + seed0
         rng = np.random.default_rng(seed + 1)
         a0, a1 = empty_acc(), empty_acc()
-        for s, part in deal_sessions(day, rule_cfg.n_requests, seed):
-            draws = dataclasses.replace(
-                draw_session(dataclasses.replace(base_cfg, requests=len(part)), rng, None),
-                risk=part[risk_col].to_numpy(),
-                shows=(part["y"].to_numpy() == 0),
+
+        def simulate_part(s, part, draws, c0, c1, day_accumulators, totals, stored_plans=None):
+            plan_kwargs = (
+                (
+                    {
+                        "booked_slots": stored_plans[0].booked_slots,
+                        "appointment_times": stored_plans[0].appointment_minutes,
+                    },
+                    {
+                        "booked_slots": stored_plans[1].booked_slots,
+                        "appointment_times": stored_plans[1].appointment_minutes,
+                    },
+                )
+                if stored_plans is not None
+                else ({}, {})
             )
             r0 = simulate_session(
-                dataclasses.replace(base_cfg, requests=len(part)),
+                c0,
                 fixed_interval(),
                 draws,
                 detail=detail,
                 layout=base_layout,
+                **plan_kwargs[0],
             )
             r1 = simulate_session(
-                dataclasses.replace(rule_cfg, requests=len(part)),
+                c1,
                 policy,
                 draws,
                 detail=detail,
                 layout=rule_layout,
+                **plan_kwargs[1],
             )
-            for acc, tot, r, c in ((a0, tot0, r0, base_cfg), (a1, tot1, r1, rule_cfg)):
+            for acc, tot, r, c in (
+                (day_accumulators[0], totals[0], r0, base_cfg),
+                (day_accumulators[1], totals[1], r1, rule_cfg),
+            ):
                 add(acc, r, len(part), c.session_min)
                 add(tot, r, len(part), c.session_min)
             if detail:
@@ -245,10 +265,103 @@ def simulate_dates(dates, cfg: dict, detail: bool):
                             *rows[i],
                         ]
                     )
+
+        if persist_plan:
+            prepared = []
+            assignment_rows = []
+            appointment_numbers_by_session = {}
+            for s, part in deal_sessions(day, rule_cfg.n_requests, seed):
+                c0 = dataclasses.replace(base_cfg, requests=len(part))
+                c1 = dataclasses.replace(rule_cfg, requests=len(part))
+                draws = dataclasses.replace(
+                    draw_session(c0, rng, None),
+                    risk=part[risk_col].to_numpy(),
+                    shows=(part["y"].to_numpy() == 0),
+                )
+                appointment_numbers = [int(value) for value in part["AppointmentID"]]
+                appointment_numbers_by_session[s] = appointment_numbers
+                prepared.append((s, part, draws, c0, c1))
+
+                for policy_key, session_policy, session_cfg, layout in (
+                    ("baseline", fixed_interval(), c0, base_layout),
+                    ("rule", policy, c1, rule_layout),
+                ):
+                    slots, _ = book(session_cfg, session_policy, draws, layout)
+                    by_patient = {}
+                    for slot_index, patients in enumerate(slots):
+                        for position_in_slot, patient_index in enumerate(patients):
+                            scheduled_at = datetime.combine(
+                                pd.Timestamp(date).date(), time_of_day(8)
+                            ) + timedelta(
+                                minutes=(slot_index + position_in_slot * layout.offset)
+                                * session_cfg.slot_min
+                            )
+                            by_patient[patient_index] = (
+                                slot_index,
+                                position_in_slot,
+                                scheduled_at,
+                            )
+                    for patient_index, appointment_number in enumerate(appointment_numbers):
+                        slot = by_patient.get(patient_index)
+                        assignment_rows.append(
+                            PlanAssignment(
+                                policy_key=policy_key,
+                                session_index=s,
+                                appointment_number=appointment_number,
+                                slot_index=None if slot is None else slot[0],
+                                position_in_slot=None if slot is None else slot[1],
+                                scheduled_at=None if slot is None else slot[2],
+                            )
+                        )
+
+            simulation_run_id, stored_plans = persist_and_load_plan(
+                appointment_date=pd.Timestamp(date).date(),
+                parameters={
+                    "request": {k: v for k, v in cfg.items() if k != "persist_plan"},
+                    "session_start": "08:00",
+                    "baseline_template": {
+                        "n_slots": base_cfg.n_slots,
+                        "slot_min": base_cfg.slot_min,
+                    },
+                },
+                appointment_numbers_by_session=appointment_numbers_by_session,
+                assignments=assignment_rows,
+                slot_counts={"baseline": base_cfg.n_slots, "rule": rule_cfg.n_slots},
+            )
+            for s, part, draws, c0, c1 in prepared:
+                simulate_part(
+                    s,
+                    part,
+                    draws,
+                    c0,
+                    c1,
+                    (a0, a1),
+                    (tot0, tot1),
+                    (stored_plans[("baseline", s)], stored_plans[("rule", s)]),
+                )
+        else:
+            for s, part in deal_sessions(day, rule_cfg.n_requests, seed):
+                c0 = dataclasses.replace(base_cfg, requests=len(part))
+                c1 = dataclasses.replace(rule_cfg, requests=len(part))
+                draws = dataclasses.replace(
+                    draw_session(c0, rng, None),
+                    risk=part[risk_col].to_numpy(),
+                    shows=(part["y"].to_numpy() == 0),
+                )
+                simulate_part(s, part, draws, c0, c1, (a0, a1), (tot0, tot1))
         per_day.append(
             {"date": f"{pd.Timestamp(date):%d %b %Y}", "baseline": kpis(a0), "rule": kpis(a1)}
         )
-    return per_day, kpis(tot0), kpis(tot1), records, base_cfg, rule_cfg, risk_col
+    return (
+        per_day,
+        kpis(tot0),
+        kpis(tot1),
+        records,
+        base_cfg,
+        rule_cfg,
+        risk_col,
+        simulation_run_id,
+    )
 
 
 def risk_stats(dates, risk_col: str, rule: dict):
@@ -274,7 +387,19 @@ def run(cfg: dict) -> dict:
     day = cfg.get("day", "all")
     dates = all_dates if day == "all" else [pd.Timestamp(day)]
     detail = day != "all"
-    per_day, base, rule, records, base_cfg, rule_cfg, risk_col = simulate_dates(dates, cfg, detail)
+    persist_plan = bool(cfg.get("persist_plan", False))
+    if persist_plan and not detail:
+        raise ValueError("save a simulation plan for one selected day at a time")
+    (
+        per_day,
+        base,
+        rule,
+        records,
+        base_cfg,
+        rule_cfg,
+        risk_col,
+        simulation_run_id,
+    ) = simulate_dates(dates, cfg, detail, persist_plan=persist_plan)
     return {
         "baseline": base,
         "rule": rule,
@@ -284,6 +409,7 @@ def run(cfg: dict) -> dict:
         "risk": risk_stats(dates, risk_col, cfg.get("rule", {})),
         "days": len(dates),
         "requests": rule_cfg.n_requests,
+        "simulation_run_id": simulation_run_id,
         "seconds": round(time.time() - started, 1),
     }
 
