@@ -84,8 +84,10 @@ def decision_rows(d: dict) -> list[tuple[str, str, str]]:
         ),
         (
             "4. Consultation time (#9)",
-            f"Mean {d['service_mean_min']:g} min (range {lo:g}–{hi:g} min); slots of "
-            f"{d['slot_min']:g} min x {d['n_slots']} (common in Turkey; source to be added)",
+            f"Mean parameter {d['service_mean_min']:g} min (typical {lo:g}–{hi:g}; "
+            f"simulation draws capped at {d['service_simulation_bounds_min'][0]:g}–"
+            f"{d['service_simulation_bounds_min'][1]:g} min); "
+            f"{d['slot_min']:g}-min slots x {d['n_slots']} (project scenario)",
             "Team",
         ),
         (

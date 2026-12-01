@@ -133,6 +133,7 @@ def empty_acc():
         "appointments": 0,
         "seen": 0,
         "booked": 0,
+        "late_rejected": 0,
         "noslot": 0,
         "wait_min": 0.0,
         "idle_min": 0.0,
@@ -148,6 +149,7 @@ def add(acc, r, n_requests, session_min):
     acc["appointments"] += n_requests
     acc["seen"] += r["seen"]
     acc["booked"] += r["booked"]
+    acc["late_rejected"] += r["late_rejected"]
     acc["noslot"] += r["deferred"]
     acc["wait_min"] += r["mean_wait"] * r["seen"]
     acc["idle_min"] += r["idle"]
@@ -162,7 +164,8 @@ def kpis(a):
     return {
         "appointments": a["appointments"],
         "seen": a["seen"],
-        "noshow": a["booked"] - a["seen"],
+        "noshow": a["booked"] - a["seen"] - a["late_rejected"],
+        "late_rejected": a["late_rejected"],
         "noslot": a["noslot"],
         "wait": a["wait_min"] / max(a["seen"], 1),
         "wait_h": a["wait_min"] / 60,
@@ -227,6 +230,8 @@ def simulate_dates(dates, cfg: dict, detail: bool):
                         ]
                     for i, slot in r["no_shows"]:
                         rows[i][off] = int(slot)
+                    for i, slot, _, arrival in r["late_rejected_patients"]:
+                        rows[i][off : off + 2] = [int(slot), round(arrival, 1)]
                 for i, (_, rec) in enumerate(part.iterrows()):
                     records.append(
                         [

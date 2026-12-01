@@ -102,6 +102,8 @@ def simulate_day(
                     ]
                 for i, slot in r["no_shows"]:
                     rows[i][col] = int(slot)
+                for i, slot, _, arrival in r["late_rejected_patients"]:
+                    rows[i][col : col + 2] = [int(slot), round(arrival, 1)]
         for i, (_, rec) in enumerate(part.iterrows()):
             records.append(
                 [
@@ -172,7 +174,7 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mute);position:stic
 <div class="card"><canvas id="ci" width="560" height="190"></canvas></div>
 </div>
 <h2>Every record of the day</h2>
-<div class="bar"><select id="fstatus"><option value="all">All records</option><option value="seen">Seen (overbooking)</option><option value="noshow">No-show</option><option value="deferred">No slot (overbooking)</option><option value="ob">Overbooked</option></select>
+<div class="bar"><select id="fstatus"><option value="all">All records</option><option value="seen">Seen (overbooking)</option><option value="noshow">No-show</option><option value="late">Late after grace period</option><option value="deferred">No slot (overbooking)</option><option value="ob">Overbooked</option></select>
 <input id="fsearch" placeholder="Appointment ID" size="14"><span id="sessinfo"></span><button id="prev">&lt;</button><span id="pageinfo" style="color:var(--mute)"></span><button id="next">&gt;</button></div>
 <div class="card"><div class="scroll"><table id="rtable"></table></div></div>
 <p>Risk columns: random forest (RF), logistic regression (LR), rule R4. The simulation decides with __SRC__ at threshold __THR__. "Wait" is the simulated waiting time in minutes (fixed interval / overbooking). "No slot" = no free slot in the session, booked for another day.</p>
@@ -238,9 +240,9 @@ function frame(now){if(last===null)last=now;const dt=(now-last)/1000;last=now;
   if(playing){t+=dt*Number(document.getElementById('speed').value);if(t>=tEnd){t=tEnd;playing=false;document.getElementById('play').textContent='Replay';}}
   document.getElementById('clock').textContent=fm(t);document.getElementById('scrub').value=1000*t/tEnd;
   prep();tiles(document.getElementById('cf'),day.S.f,t);tiles(document.getElementById('co'),day.S.o,t);stats(document.getElementById('sf'),arr.f,day.policies.fixed.seen,t);stats(document.getElementById('so'),arr.o,day.policies[META.animate].seen,t);charts();requestAnimationFrame(frame);}
-function status(r){return r[14]<0?'No slot':(r[16]==null?'No-show':'Seen');}
+function status(r){return r[14]<0?'No slot':(r[16]==null?(r[7]?'No-show':'Late after grace period'):'Seen');}
 function applyFilter(){const f=document.getElementById('fstatus').value,q=document.getElementById('fsearch').value.trim();
-  rows=day.records.filter(r=>(f==='all'||(f==='seen'&&status(r)==='Seen')||(f==='noshow'&&status(r)==='No-show')||(f==='deferred'&&status(r)==='No slot')||(f==='ob'&&r[18]))&&(sessFilter<0||r[8]===sessFilter)&&(!q||String(r[0]).includes(q)));page=0;renderRows();}
+  rows=day.records.filter(r=>(f==='all'||(f==='seen'&&status(r)==='Seen')||(f==='noshow'&&status(r)==='No-show')||(f==='late'&&status(r)==='Late after grace period')||(f==='deferred'&&status(r)==='No slot')||(f==='ob'&&r[18]))&&(sessFilter<0||r[8]===sessFilter)&&(!q||String(r[0]).includes(q)));page=0;renderRows();}
 function renderRows(){const PS=50,np=Math.max(1,Math.ceil(rows.length/PS));page=Math.min(page,np-1);
   document.getElementById('pageinfo').textContent=(rows.length?page*PS+1:0)+'-'+Math.min(rows.length,(page+1)*PS)+' of '+rows.length;
   const w=(a,b)=>a==null?'-':f1(a-b);

@@ -45,4 +45,4 @@ python dashboard.py --risks ../ml/data/processed/risks_random_forest.csv    # KP
 
 - Policies: `fixed_interval`, `threshold_rule` (same logic as `overbooking-service/overbooking_service/rules.py`), `cost_rule` (R5-A: add a patient if P(shows >= capacity) < 1/(1+r), adapted from airline overbooking).
 - All policies see the same booking requests, show-ups, arrival offsets and service times in each replication, so differences are paired.
-- Defaults (16 slots of 15 min, mean consultation 12 min, CV 0.5, arrival sd 4 min, 4 extra requests, Beta(2, 8) risks) are **assumptions**, not measured values. Replace them with agreed values before drawing conclusions.
+- Defaults (16 slots of 15 min; log-normal service-time parameter mean 7.5 min, typical 5–10 min, draws bounded to 3–15 min, CV 0.5; arrival SD 4 min; 20 booking requests; 15-minute late-arrival grace; Beta(2, 8) risks) are **assumptions**, not measured clinic values.

@@ -28,8 +28,11 @@ import simpy
 class SessionConfig:
     n_slots: int = 16  # slots in the session
     slot_min: float = 15.0  # slot length (minutes)
-    service_mean: float = 7.5  # mean consultation time (minutes), decision of 17 October
+    service_mean: float = 7.5  # log-normal mean parameter before the configured bounds
     service_cv: float = 0.5  # coefficient of variation of consultation time
+    service_min: float = 3.0  # simulation lower bound (minutes)
+    service_max: float = 15.0  # simulation upper bound (minutes)
+    arrival_grace_min: float = 15.0  # a patient may arrive through the end of the slot
     punctuality_sd: float = 4.0  # sd of arrival offset around the slot start (minutes)
     extra_requests: int = 4  # booking requests beyond the number of slots (demand pressure)
     risk_alpha: float = 2.0  # Beta(a, b) no-show risk of a patient; mean = a / (a + b)
@@ -117,6 +120,7 @@ class Draws:
     shows: np.ndarray  # True if the patient attends
     arrival_offset: np.ndarray
     service: np.ndarray
+    priority_rank: np.ndarray | None = None  # 1 = highest priority; 11 = standard
 
 
 def draw_session(cfg: SessionConfig, rng: np.random.Generator, pool: pd.DataFrame | None) -> Draws:
@@ -129,7 +133,8 @@ def draw_session(cfg: SessionConfig, rng: np.random.Generator, pool: pd.DataFram
         risk = rows["p"].to_numpy()
         shows = (rows["y"].to_numpy() == 0) if "y" in rows else rng.random(n) >= risk
     sigma = np.sqrt(np.log(1 + cfg.service_cv**2))
-    service = np.maximum(3.0, rng.lognormal(np.log(cfg.service_mean) - sigma**2 / 2, sigma, n))
+    service = rng.lognormal(np.log(cfg.service_mean) - sigma**2 / 2, sigma, n)
+    service = np.clip(service, cfg.service_min, cfg.service_max)
     return Draws(risk, shows, rng.normal(0, cfg.punctuality_sd, n), service)
 
 
@@ -170,30 +175,33 @@ def simulate_session(
 ) -> dict:
     slots, deferred = book(cfg, policy, d, layout)
     env = simpy.Environment()
-    room = simpy.Resource(env, capacity=1)
+    room = simpy.PriorityResource(env, capacity=1)
     waits: list[float] = []
     busy: list[tuple[float, float]] = []
     log: list[dict] = []
+    late_rejected: list[tuple[int, int, float, float]] = []
 
-    def patient(i: int, appt_time: float):
-        arrival = max(0.0, appt_time + d.arrival_offset[i])
+    def patient(i: int, appt_time: float, arrival: float):
         ready = max(appt_time, arrival)  # a consultation never starts before the appointment time
         yield env.timeout(ready)
-        with room.request() as req:
+        priority = int(d.priority_rank[i]) if d.priority_rank is not None else 11
+        with room.request(priority=priority) as req:
             yield req
             start = env.now
             waits.append(start - ready)  # KPI: start - max(appointment time, arrival)
             yield env.timeout(d.service[i])
             busy.append((start, env.now))
+            slot = int(appt_time // cfg.slot_min + 1e-9)
             log.append(
                 {
                     "patient": i,
-                    "slot": int(appt_time // cfg.slot_min + 1e-9),
+                    "slot": slot,
                     "appointment": appt_time,
                     "arrival": arrival,
                     "start": start,
                     "end": env.now,
-                    "overbooked": len(slots[int(appt_time // cfg.slot_min + 1e-9)]) > 1,
+                    "priority_rank": priority,
+                    "overbooked": len(slots[slot]) > 1,
                 }
             )
 
@@ -201,7 +209,12 @@ def simulate_session(
     for s, booked in enumerate(slots):
         for k, i in enumerate(booked):
             if d.shows[i]:
-                env.process(patient(i, (s + k * layout.offset) * cfg.slot_min))
+                appt_time = (s + k * layout.offset) * cfg.slot_min
+                arrival = max(0.0, appt_time + d.arrival_offset[i])
+                if arrival > appt_time + cfg.arrival_grace_min:
+                    late_rejected.append((i, s, appt_time, arrival))
+                    continue
+                env.process(patient(i, appt_time, arrival))
                 seen += 1
     env.run()
 
@@ -213,6 +226,7 @@ def simulate_session(
         "seen": seen,
         "deferred": deferred,
         "overbooked_slots": sum(len(b) > 1 for b in slots),
+        "late_rejected": len(late_rejected),
         "mean_wait": float(np.mean(waits)) if waits else 0.0,
         "max_wait": float(np.max(waits)) if waits else 0.0,
         "idle": session_end - busy_in_session,  # minutes without a patient, within the session
@@ -222,6 +236,7 @@ def simulate_session(
     if detail:
         result["detail"] = log
         result["no_shows"] = [(i, s) for s, b in enumerate(slots) for i in b if not d.shows[i]]
+        result["late_rejected_patients"] = late_rejected
     return result
 
 
@@ -317,7 +332,7 @@ def main() -> None:
     pd.set_option("display.width", 200)
     print(
         f"{args.reps} sessions, {cfg.n_slots} slots x {cfg.slot_min:.0f} min, "
-        f"{cfg.n_slots + cfg.extra_requests} booking requests per session\n"
+        f"{cfg.n_requests} booking requests per session\n"
     )
     print("Mean +/- 95% CI per session\n", summarize(res, "fixed").to_string(), "\n")
     print(

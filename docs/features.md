@@ -30,6 +30,8 @@ Agreed on 15 October 2026. The public Medical Appointment No Shows dataset is th
 - Rows that cannot be stored as they are, as in the prediction model's cleaning step, are left out: 5 rows whose appointment day is before the booking day and 1 row with age −1. The project uses the remaining 110,521 appointments of 62,298 patients.
 - A patient's gender, scholarship, health attributes and neighbourhood are the same in all of their rows; the age differs by at most one year. The patient record takes the age of the patient's latest appointment.
 
+- The source contains appointment dates but no time-of-day. If simulation clock times are stored, they must be explicitly synthetic, isolated to simulation, and excluded from model features and non-simulation calculations. The current example session is 08:00–12:00 (16 x 15-minute slots); the per-row/session assignment and database representation remain to be decided before adding a persisted column.
+
 ## Required Booking Data
 
 To compute the features, the booking application stores the following data. The exact columns follow the agreed feature list.
