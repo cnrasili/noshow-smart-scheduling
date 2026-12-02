@@ -7,18 +7,9 @@
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![PostgreSQL 16](https://img.shields.io/badge/postgresql-16-4169E1?logo=postgresql&logoColor=white)
 
-> [!IMPORTANT]
-> **22 October 2026: recreate your local database.** The demo now has one department and the dataset's patients, and the national ID column is gone. A database that still holds the earlier demo does not take the new seed. Run from the repository root:
->
-> 1. `git pull`
-> 2. `docker compose down -v` (deletes the local database; the dataset is loaded again at start)
-> 3. `docker compose up --build -d`
-> 4. `docker compose exec web-backend python -m web_backend.seed`
-> 5. `docker compose exec admin-service python -m admin_service.create_admin --email admin@hospital.local`
-
 > An appointment booking system that predicts which patients will miss their appointment, overbooks only where the risk is high, and measures the effect with discrete-event simulation.
 
-Outpatient clinics lose capacity when patients miss their appointments without notice, while overbooking every slot uniformly leads to congestion, long waiting times and physician overtime. This project builds a working appointment booking application in which a machine learning model estimates each patient's no-show probability at booking time. Slots are overbooked selectively, only where the no-show risk is high, and patients receive automated confirmation and reminder messages. The resulting schedules are evaluated with discrete-event simulation to show that both patient waiting time and physician idle time improve compared with fixed-interval booking, and the system reports utilization, idle time and overtime on a separate administration screen.
+Outpatient clinics lose capacity when patients miss their appointments without notice, while overbooking every slot uniformly leads to congestion, long waiting times and physician overtime. This project builds a working appointment booking application in which a machine learning model estimates each patient's no-show probability at booking time. Slots are overbooked selectively, only where the no-show risk is high, and patients receive automated confirmation and reminder messages. The resulting schedules are evaluated with discrete-event simulation against fixed-interval booking: in a four-hour session the rule sees 2.8 more patients and cuts idle time by about 20 minutes, while the mean wait rises by less than a minute and stays within the accepted 15-minute limit ([results](docs/results-summary.md)). The system reports utilization, idle time and overtime on a separate administration screen.
 
 The project is developed as an interdisciplinary study combining industrial engineering (appointment template design, overbooking policy, simulation) and computer engineering (web application, model-serving API, reminder engine).
 
@@ -260,10 +251,10 @@ Components depend on each other through the files below. Changes to them are agr
 |---|---|
 | Booking application | Working: login by patient number, booking, cancellation, department views, attendance |
 | Overbooking service | Working: prediction, overbooking decision, messages, A/B test, KPIs |
-| Admin service | Working: administrator login, internal network restriction, KPI screen, account management, audit log |
+| Admin service | Working: administrator login, internal network restriction, KPI screen, A/B comparison, decisions page, SMS inbox, account management, audit log |
 | Prediction model | Delivered: random forest (`random_forest-v1`), installed in the overbooking service |
-| Overbooking rule | Default threshold; the final rule and threshold come from the simulation study |
-| Simulation | Single session, appointment templates and real appointment days; moving to one department without physicians (#61) |
+| Overbooking rule | Decided rule in place since PR #64: threshold 0.30, at most 4 extra bookings per 16-slot department day, at most 2 patients per slot |
+| Simulation | One department without physicians (#61): 16-slot sessions, real appointment days and a full-day interactive plan; validated with deterministic checks (#79); a day's plan can be saved to the database |
 
 ## Course
 
