@@ -2,5 +2,3 @@ simpy>=4.1
 numpy>=1.26
 pandas>=2.2
 matplotlib>=3.8
-# Shared models and PostgreSQL driver for explicitly saved simulation plans
--e ../db

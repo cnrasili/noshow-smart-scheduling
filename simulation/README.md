@@ -54,5 +54,6 @@ database run. The simulation reads that run's baseline and selected-rule slot as
 back from `simulation_appointment_assignments` before calculating results. It stores synthetic
 times at 08:00-based local clinic time and skips the selected lunch when placing afternoon slots;
 historical dates and model inputs stay unchanged.
-This action needs `DATABASE_URL`, the database migrations, and the public dataset loaded.
+This action needs the shared database models (`pip install -e db` from the repository root,
+Python 3.12 or later), `DATABASE_URL`, the database migrations, and the public dataset loaded.
 Changing settings or running the simulation normally does not write to the database.
