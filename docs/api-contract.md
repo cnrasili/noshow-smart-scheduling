@@ -17,10 +17,11 @@ All services use one PostgreSQL database with a single Alembic history in [`db/`
 
 | Tables | Written by | Read by |
 |---|---|---|
-| `patients`, `doctors`, `doctor_schedules`, `slots`, `appointments`, `user_accounts`, `auth_sessions` | Web backend | Overbooking service (`patients`, `doctors`, `doctor_schedules`, `slots`, `appointments`); admin service (`patients`, `doctors`, `doctor_schedules`, `user_accounts`) |
+| `patients`, `doctors`, `doctor_schedules`, `slots`, `appointments`, `user_accounts`, `auth_sessions`, `login_failures` | Web backend | Overbooking service (`patients`, `doctor_schedules`, `slots`, `appointments`); admin service (`patients`, `doctor_schedules`, `slots`, `appointments`, `user_accounts`) |
 | `predictions`, `booking_decisions`, `messages`, `ab_assignments` | Overbooking service | Admin service (`booking_decisions`, `messages`); web backend (`messages`) |
 | `admin_users`, `admin_sessions`, `admin_audit_log` | Admin service | — |
-| `dataset_appointments` | Dataset loading command | Overbooking service; web backend (the department's dataset days) |
+| `dataset_appointments` | Dataset loading command | Overbooking service; web backend (the department's dataset days); simulation (the appointments of a saved plan) |
+| `simulation_runs`, `simulation_appointment_assignments` | Simulation, only when a day's plan is saved ([simulation README](../simulation/README.md#save-a-simulation-plan)) | Simulation (reads the saved plan back) |
 
 ### Attendance
 
@@ -83,6 +84,8 @@ Errors:
 
 Called by the web backend before a patient is booked into a slot.
 
+The web backend applies its own checks first and answers `409` without calling the service when the patient already holds the slot, already has an appointment with the department on that day, or the slot is full. A patient may hold one appointment per department day since PR #78 (#74). Bookings of the same department day wait for each other until commit, so the daily overbook limit also holds under concurrent bookings.
+
 Request:
 
 ```json
@@ -100,7 +103,7 @@ Response:
   "allow": true,
   "overbook": true,
   "p_noshow": 0.34,
-  "reason": "Slot is booked; booked patient risk 0.41 >= 0.30; daily overbooks 1/2"
+  "reason": "Slot is booked; booked patient risk 0.41 >= 0.30; daily overbooks 1/4"
 }
 ```
 
