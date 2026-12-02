@@ -58,6 +58,8 @@ jobs:
         run: pytest db
       - name: Test simulation
         run: pytest simulation
+      - name: Test model pipeline
+        run: pytest ml
       - name: Test web backend
         run: pytest web/backend
         env:
