@@ -135,4 +135,5 @@ Earlier reproduction: 17 October 2026, `IEN` branch, Windows, Python 3.11.2, pan
 | Date | Person | Operating system | Python / pandas / scikit-learn | Commit (short) | Result (matches / differs) | Note |
 |---|---|---|---|---|---|---|
 | 2026-10-22 | Project manager | Windows 11 | 3.11.9 / 3.0.6 / 1.9.1 | `fd3c5f0` | Matches: the results summary, the waiting distribution and the experiment results are exactly the same; the model comparison (21 values) and the temporal leakage check (1 value) differ in the third decimal | The reports were regenerated in English by the translated scripts; the model files came out unchanged |
+| 2026-12-02 | Project manager | Windows 11 | 3.11.9 / 3.0.6 / 1.9.1 | `b33f050` | Matches: the data cleaning, the reports, the model comparison, the model files, the results summary and the waiting distribution are exactly the same; the temporal leakage check and one experiment-results row label had not been regenerated after PR #87 and were regenerated | Checked after PR #87; `simulation/requirements.txt` no longer installs `db`, so this guide's install step works again with Python 3.11 |
 | | | | | | | |
