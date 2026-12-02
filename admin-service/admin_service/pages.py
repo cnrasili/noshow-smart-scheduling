@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy import select
 
+from admin_service.decisions import unmarked_counts
 from admin_service.dependencies import AppSettings, CurrentAdmin, DbSession, Now, get_overbooking
 from admin_service.overbooking import OverbookingClient, OverbookingUnavailable
 from admin_service.templating import templates
@@ -33,14 +34,19 @@ def kpi_page(
     overbooking: Annotated[OverbookingClient, Depends(get_overbooking)],
     day: Annotated[date | None, Query(alias="date")] = None,
 ) -> Response:
-    day = day or now.astimezone(app_settings.clinic_timezone).date()
+    tz = app_settings.clinic_timezone
+    day = day or now.astimezone(tz).date()
+    first_day = day - timedelta(days=app_settings.dashboard_days - 1)
+    unmarked = unmarked_counts(session, first_day, day, tz, now)
 
     days, ab, error = [], None, None
     try:
         # The department's daily KPIs for the period ending on the selected date
         for offset in range(app_settings.dashboard_days - 1, -1, -1):
             current = day - timedelta(days=offset)
-            days.append({"date": current, "kpis": overbooking.kpi(current)})
+            days.append(
+                {"date": current, "kpis": overbooking.kpi(current), "unmarked": unmarked[current]}
+            )
         ab = overbooking.ab_summary()
     except OverbookingUnavailable:
         days, error = [], "Randevu karar servisine ulaşılamıyor; göstergeler gösterilemiyor."
@@ -52,6 +58,7 @@ def kpi_page(
             "admin": admin,
             "day": day,
             "today": days[-1]["kpis"] if days else None,
+            "unmarked": unmarked[day],
             "days": days,
             "ab": ab,
             "error": error,

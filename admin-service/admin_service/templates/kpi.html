@@ -25,7 +25,14 @@
     <div class="tile"><span>Ortalama bekleme</span><strong>{{ today.mean_wait_minutes | decimal }} dk</strong></div>
     <div class="tile"><span>Ek randevulu slot</span><strong>{{ today.overbooked_slots }}</strong></div>
     <div class="tile"><span>Muayene edilen hasta</span><strong>{{ today.patients_seen }}</strong></div>
+    <div class="tile"><span>Geliş kaydı girilmemiş</span><strong>{{ unmarked }}</strong></div>
   </div>
+  {% if unmarked %}
+  <p class="warning" role="status">
+    Bu günün {{ unmarked }} randevusunun saati geçti ama geliş kaydı girilmedi. Göstergeler yalnızca geliş kaydı girilmiş
+    randevuları sayar; kayıtlar girilene kadar doluluk düşük, boş süre yüksek görünür.
+  </p>
+  {% endif %}
   {% else %}
   <p class="empty">Bu tarihte slot yok.</p>
   {% endif %}
@@ -46,6 +53,7 @@
         <th scope="col">Ort. bekleme (dk)</th>
         <th scope="col">Ek randevulu slot</th>
         <th scope="col">Muayene</th>
+        <th scope="col">Kaydı girilmemiş</th>
       </tr>
     </thead>
     <tbody>
@@ -59,8 +67,9 @@
         <td>{{ row.kpis.mean_wait_minutes | decimal }}</td>
         <td>{{ row.kpis.overbooked_slots }}</td>
         <td>{{ row.kpis.patients_seen }}</td>
+        <td>{{ row.unmarked }}</td>
         {% else %}
-        <td colspan="6" class="muted">Slot yok</td>
+        <td colspan="7" class="muted">Slot yok</td>
         {% endif %}
       </tr>
       {% endfor %}

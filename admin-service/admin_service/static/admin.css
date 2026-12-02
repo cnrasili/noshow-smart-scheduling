@@ -207,6 +207,14 @@ button.secondary {
   color: #d9534f;
 }
 
+.warning {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #c98a1b;
+  border-radius: 6px;
+  color: var(--ink);
+}
+
 .form-page {
   max-width: 560px;
 }

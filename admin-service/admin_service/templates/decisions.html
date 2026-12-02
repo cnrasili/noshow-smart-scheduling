@@ -32,6 +32,7 @@
         <th scope="col">Tahmini gelmeme riski</th>
         <th scope="col">Karar</th>
         <th scope="col">Sonuç</th>
+        <th scope="col"><abbr title="Hatırlatma SMS'i gönderildiyse 1, gönderilmediyse 0">SMS_received</abbr></th>
       </tr>
     </thead>
     <tbody>
@@ -40,7 +41,7 @@
       {% if not slot.bookings and not slot.refusals %}
       <tr>
         <td>{{ hours }}</td>
-        <td colspan="4" class="muted">Boş</td>
+        <td colspan="5" class="muted">Boş</td>
       </tr>
       {% endif %}
       {% for booking in slot.bookings %}
@@ -56,6 +57,7 @@
           {% endif %}
         </td>
         <td><span class="outcome {{ booking.outcome }}">{{ outcomes[booking.outcome] }}</span></td>
+        <td>{{ booking.sms_received }}</td>
       </tr>
       {% endfor %}
       {% for patient, decision in slot.refusals %}
@@ -71,13 +73,53 @@
           </small>
         </td>
         <td class="muted">–</td>
+        <td class="muted">–</td>
       </tr>
       {% endfor %}
       {% endfor %}
     </tbody>
   </table>
+  <p class="muted">
+    SMS_received, veri setindeki sütunla aynı tanımdadır: hatırlatma SMS'i gönderilen randevuda 1, diğerlerinde 0. Kontrol
+    grubu hatırlatma almaz; onay SMS'i sayılmaz.
+  </p>
   {% else %}
   <p class="empty">Bu tarihte slot yok.</p>
+  {% endif %}
+</section>
+
+<section aria-label="Yaklaşan randevular">
+  <h2>Yaklaşan randevular</h2>
+  {% if upcoming %}
+  <p class="muted">
+    Henüz başlamamış {{ upcoming_total }} randevu{% if upcoming_total > upcoming | length %}; ilk {{ upcoming | length }} tanesi gösteriliyor{% endif %}.
+    Bir günün ayrıntısı için tarihe tıklayın.
+  </p>
+  <table class="decisions">
+    <thead>
+      <tr>
+        <th scope="col">Tarih</th>
+        <th scope="col">Saat</th>
+        <th scope="col">Hasta</th>
+        <th scope="col">Tahmini gelmeme riski</th>
+        <th scope="col">Karar</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in upcoming %}
+      {% set kind = decision_kind(row.decision) if row.decision else 'unknown' %}
+      <tr>
+        <td><a href="{{ url_for('decisions_page') }}?date={{ row.start.date().isoformat() }}">{{ row.start.strftime('%d.%m.%Y') }}</a></td>
+        <td>{{ row.start.strftime('%H:%M') }}–{{ row.end.strftime('%H:%M') }}</td>
+        <td>{{ row.patient }}</td>
+        <td>{% if row.decision %}{{ risk(row.decision) }}{% else %}<span class="muted">–</span>{% endif %}</td>
+        <td><span class="badge {{ kind }}">{{ decision_kinds[kind] }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">Henüz başlamamış randevu yok.</p>
   {% endif %}
 </section>
 

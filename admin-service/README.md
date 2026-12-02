@@ -31,8 +31,8 @@ A real hospital would also place the admin service behind a VPN or on a separate
 | Path | Content |
 |---|---|
 | `/login` | Administrator login |
-| `/kpi` | The department's schedule KPIs per day, the last days as chart and table, and the reminder A/B test |
-| `/decisions` | The model's predicted no-show risks and the booking decisions: the department's slots on a day with each patient's risk, the decision and the outcome; for the last 30 days the decisions by kind, the actual no-show rate per predicted risk band, and the outcomes of slots with an extra appointment |
+| `/kpi` | The department's schedule KPIs per day, the last days as chart and table, and the reminder A/B test. The KPIs count marked appointments only, so the page also shows how many started appointments have no attendance mark yet |
+| `/decisions` | The model's predicted no-show risks and the booking decisions: the department's slots on a day with each patient's risk, the decision, the outcome and `SMS_received`; the upcoming appointments with their decisions; for the last 30 days the decisions by kind, the actual no-show rate per predicted risk band, and the outcomes of slots with an extra appointment |
 | `/sms` | SMS inbox: the demo SMS of the overbooking service, newest first, with the patient number, kind, sending time, status and text; searched by patient number |
 | `/patients` | Patients with their dataset patient number, searched by name or patient number; a login account is opened for a dataset patient from the patient's row, and the password is reset for patients with an account |
 | `/department` | The one department, "Aile Hekimliği": its working hours and the password reset of its staff account. No doctor is named |

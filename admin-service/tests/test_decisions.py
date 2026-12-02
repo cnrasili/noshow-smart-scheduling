@@ -4,11 +4,12 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from admin_service.decisions import decision_kind
 from noshow_db.models.core import Appointment, Patient, Slot
-from noshow_db.models.service import BookingDecision
+from noshow_db.models.service import BookingDecision, Message
 
 DAY = date(2026, 11, 9)
 LATER = date(2026, 11, 11)
@@ -90,6 +91,29 @@ def clinic(session_factory: sessionmaker[Session]) -> None:
         book(low_risk, second, True)
         book(refused, last, None)
         book(risky, later, None)
+        session.flush()
+        appointment = {(a.patient_id, a.slot_id): a for a in session.scalars(select(Appointment))}
+
+        def message(patient: Patient, slot: Slot, kind: str, status: str) -> Message:
+            return Message(
+                appointment_id=appointment[(patient.id, slot.id)].id,
+                patient_id=patient.id,
+                kind=kind,
+                body="SMS",
+                appointment_start=slot.start_at,
+                send_at=slot.start_at - timedelta(days=1),
+                status=status,
+                attempts=1,
+            )
+
+        session.add_all(
+            [
+                message(extra, first, "reminder", "sent"),
+                message(low_risk, second, "confirmation", "sent"),
+                message(low_risk, second, "reminder", "cancelled"),
+                message(risky, later, "reminder", "pending"),
+            ]
+        )
         session.add_all(
             [
                 decision(risky, first, 0.62),
@@ -169,6 +193,43 @@ def test_extra_appointment_outcomes(client: TestClient, log_in, clinic):
     rows = re.findall(r"<td>([^<]+)</td>\s*<td>(\d+)</td>", html)
     assert ("En az bir hasta gelmedi; boşluk dolduruldu", "1") in rows
     assert ("Hepsi geldi; bekleme ya da fazla mesai oluştu", "0") in rows
+
+
+def booking_row(html: str, hours: str, patient: str) -> str:
+    found = re.search(rf"<tr>\s*<td>{hours}</td>\s*<td>Hasta {patient}</td>.*?</tr>", html, re.S)
+    assert found, f"row of {patient} at {hours} missing"
+    return found.group(0)
+
+
+def last_cell(row: str) -> str:
+    return re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)[-1].strip()
+
+
+def test_day_view_shows_sms_received(client: TestClient, log_in, clinic):
+    log_in()
+    html = client.get(f"/decisions?date={DAY}").text
+    assert "SMS_received" in html
+    # Only a sent reminder counts; the confirmation and a cancelled reminder do not
+    assert last_cell(booking_row(html, "09:00–09:20", EXTRA)) == "1"
+    assert last_cell(booking_row(html, "09:00–09:20", RISKY)) == "0"
+    assert last_cell(booking_row(html, "09:20–09:40", LOW_RISK)) == "0"
+
+
+def test_upcoming_appointments_are_listed_with_their_decisions(client: TestClient, log_in, clinic):
+    log_in()
+    # The page opens on today, a day before the upcoming appointment
+    html = client.get("/decisions").text
+    assert "Yaklaşan randevular" in html
+    assert "Henüz başlamamış 1 randevu" in html
+    assert f'/decisions?date={LATER}">11.11.2026</a>' in html
+    upcoming = html.split("Yaklaşan randevular", 1)[1]
+    assert f"Hasta {RISKY}" in upcoming and "%62,0" in upcoming
+
+
+def test_no_upcoming_appointments(client: TestClient, log_in, clinic, clock):
+    clock.now = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
+    log_in()
+    assert "Henüz başlamamış randevu yok." in client.get("/decisions").text
 
 
 def test_empty_log(client: TestClient, log_in):

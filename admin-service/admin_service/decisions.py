@@ -8,24 +8,35 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import HTMLResponse, Response
-from sqlalchemy import ColumnElement, and_, select
+from sqlalchemy import ColumnElement, and_, func, select
 from sqlalchemy.orm import Session
 
 from admin_service.dependencies import AppSettings, CurrentAdmin, DbSession, Now
 from admin_service.templating import templates
 from noshow_db.models.core import Appointment, Patient, Slot
-from noshow_db.models.service import BookingDecision
+from noshow_db.models.service import BookingDecision, Message
 
 router = APIRouter()
 
 PERIOD_DAYS = 30
 RISK_BANDS = 10
+UPCOMING_ROWS = 50
 
 
 @dataclass
 class Booking:
     patient: str
     outcome: str
+    decision: BookingDecision | None
+    # 1 when the appointment's reminder SMS was sent, 0 otherwise (API contract)
+    sms_received: int = 0
+
+
+@dataclass
+class UpcomingRow:
+    start: datetime
+    end: datetime
+    patient: str
     decision: BookingDecision | None
 
 
@@ -84,6 +95,33 @@ def outcome(attended: bool | None, start: datetime, now: datetime) -> str:
     return "unmarked" if start <= now else "upcoming"
 
 
+def granted_decisions(
+    session: Session, slot_ids: list[int]
+) -> dict[tuple[int, int], BookingDecision]:
+    """The latest grant per patient and slot; it belongs to the current appointment."""
+    granted: dict[tuple[int, int], BookingDecision] = {}
+    for decision in session.scalars(
+        select(BookingDecision)
+        .where(BookingDecision.slot_id.in_(slot_ids), BookingDecision.allow.is_(True))
+        .order_by(BookingDecision.id)
+    ):
+        granted[(decision.patient_id, decision.slot_id)] = decision
+    return granted
+
+
+def sent_reminders(session: Session, appointment_ids: list[int]) -> set[int]:
+    """Appointments whose reminder SMS was sent."""
+    return set(
+        session.scalars(
+            select(Message.appointment_id).where(
+                Message.appointment_id.in_(appointment_ids),
+                Message.kind == "reminder",
+                Message.status == "sent",
+            )
+        )
+    )
+
+
 def day_view(session: Session, day: date, tz: ZoneInfo, now: datetime) -> list[SlotRow]:
     """The department's slots on a day with their patients, decisions and refused requests."""
     slots = session.scalars(
@@ -94,19 +132,15 @@ def day_view(session: Session, day: date, tz: ZoneInfo, now: datetime) -> list[S
         for slot in slots
     }
 
-    granted: dict[tuple[int, int], BookingDecision] = {}
-    decisions = session.execute(
+    granted = granted_decisions(session, list(rows))
+    refusals = session.execute(
         select(BookingDecision, Patient.full_name)
         .outerjoin(Patient, Patient.id == BookingDecision.patient_id)
-        .where(BookingDecision.slot_id.in_(rows))
+        .where(BookingDecision.slot_id.in_(rows), BookingDecision.allow.is_(False))
         .order_by(BookingDecision.id)
     ).all()
-    for decision, name in decisions:
-        if decision.allow:
-            # The latest grant of a patient's slot belongs to the current appointment
-            granted[(decision.patient_id, decision.slot_id)] = decision
-        else:
-            rows[decision.slot_id].refusals.append((name or "–", decision))
+    for decision, name in refusals:
+        rows[decision.slot_id].refusals.append((name or "–", decision))
 
     appointments = session.execute(
         select(Appointment, Patient.full_name)
@@ -114,6 +148,7 @@ def day_view(session: Session, day: date, tz: ZoneInfo, now: datetime) -> list[S
         .where(Appointment.slot_id.in_(rows))
         .order_by(Appointment.id)
     ).all()
+    reminded = sent_reminders(session, [appointment.id for appointment, _ in appointments])
     for appointment, name in appointments:
         row = rows[appointment.slot_id]
         row.bookings.append(
@@ -121,9 +156,52 @@ def day_view(session: Session, day: date, tz: ZoneInfo, now: datetime) -> list[S
                 name,
                 outcome(appointment.attended, row.start, now),
                 granted.get((appointment.patient_id, appointment.slot_id)),
+                int(appointment.id in reminded),
             )
         )
     return list(rows.values())
+
+
+def upcoming(session: Session, tz: ZoneInfo, now: datetime) -> tuple[list[UpcomingRow], int]:
+    """Appointments that have not started yet with their decisions, earliest first."""
+    future = Slot.start_at > now
+    total = session.scalar(select(func.count()).select_from(Appointment).join(Slot).where(future))
+    rows = session.execute(
+        select(Appointment, Slot, Patient.full_name)
+        .join(Slot, Slot.id == Appointment.slot_id)
+        .join(Patient, Patient.id == Appointment.patient_id)
+        .where(future)
+        .order_by(Slot.start_at, Appointment.id)
+        .limit(UPCOMING_ROWS)
+    ).all()
+    granted = granted_decisions(session, [slot.id for _, slot, _ in rows])
+    return [
+        UpcomingRow(
+            as_utc(slot.start_at).astimezone(tz),
+            as_utc(slot.end_at).astimezone(tz),
+            name,
+            granted.get((appointment.patient_id, slot.id)),
+        )
+        for appointment, slot, name in rows
+    ], total
+
+
+def unmarked_counts(
+    session: Session, first_day: date, last_day: date, tz: ZoneInfo, now: datetime
+) -> Counter:
+    """Started appointments without an attendance mark, per clinic day."""
+    counts: Counter = Counter()
+    for (start,) in session.execute(
+        select(Slot.start_at)
+        .join(Appointment, Appointment.slot_id == Slot.id)
+        .where(
+            slots_between(first_day, last_day, tz),
+            Slot.start_at <= now,
+            Appointment.attended.is_(None),
+        )
+    ):
+        counts[as_utc(start).astimezone(tz).date()] += 1
+    return counts
 
 
 def period_decisions(
@@ -205,6 +283,7 @@ def decisions_page(
     first_day = day - timedelta(days=PERIOD_DAYS - 1)
 
     decisions = period_decisions(session, first_day, day, tz)
+    upcoming_rows, upcoming_total = upcoming(session, tz, now)
     kinds = Counter(decision_kind(d) for d in decisions)
     bands = risk_bands(session, decisions, first_day, day, tz)
     latest = decisions[-1] if decisions else None
@@ -235,5 +314,7 @@ def decisions_page(
                 for band in bands
             ],
             "extras": extra_outcomes(session, first_day, day, tz),
+            "upcoming": upcoming_rows,
+            "upcoming_total": upcoming_total,
         },
     )

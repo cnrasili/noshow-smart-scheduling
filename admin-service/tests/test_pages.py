@@ -3,6 +3,9 @@ import re
 from datetime import UTC, date, datetime
 
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session, sessionmaker
+
+from noshow_db.models.core import Appointment, Patient, Slot
 
 KPIS = {
     "utilization": 0.6,
@@ -26,6 +29,63 @@ def test_kpi_page_shows_the_department_on_the_selected_day(client: TestClient, l
     data = json.loads(re.search(r'id="kpi-data">(.*?)</script>', html).group(1))
     assert [row["date"] for row in data] == ["09.11", "10.11"]
     assert data[-1] == {"date": "10.11", "utilization": 60.0, "idle": 24.0, "overtime": 0.0}
+
+
+def test_kpi_page_counts_unmarked_appointments(
+    client: TestClient, log_in, overbooking, session_factory: sessionmaker[Session]
+):
+    # NOW is 12:00 in the clinic on 10 November
+    with session_factory() as session:
+        patients = [
+            Patient(
+                patient_number=str(n),
+                full_name=f"Hasta {n}",
+                email=f"{n}@hasta.sehirhastanesi.example",
+                age=40,
+                gender="F",
+            )
+            for n in (1, 2, 3, 4)
+        ]
+        hours = [(10, 6), (10, 7), (10, 13), (9, 8)]
+        slots = [
+            Slot(
+                doctor_id=1,
+                start_at=datetime(2026, 11, day, hour - 3, 0, tzinfo=UTC),
+                end_at=datetime(2026, 11, day, hour - 3, 15, tzinfo=UTC),
+            )
+            for day, hour in hours
+        ]
+        session.add_all(patients + slots)
+        session.flush()
+        # Started and unmarked, started and marked, not started yet, unmarked the day before
+        for patient, slot, attended in zip(patients, slots, [None, True, None, None], strict=True):
+            session.add(
+                Appointment(
+                    patient_id=patient.id,
+                    slot_id=slot.id,
+                    appointment_date=slot.start_at.date(),
+                    booking_date=date(2026, 11, 1),
+                    attended=attended,
+                )
+            )
+        session.commit()
+    overbooking.kpis[date(2026, 11, 10)] = KPIS
+    overbooking.kpis[date(2026, 11, 9)] = KPIS
+    log_in()
+    html = client.get("/kpi", params={"date": "2026-11-10"}).text
+    assert "<span>Geliş kaydı girilmemiş</span><strong>1</strong>" in html
+    assert "Bu günün 1 randevusunun saati geçti ama geliş kaydı girilmedi." in html
+    rows = re.findall(r"<tr>\s*<td>(\d\d\.11\.2026)</td>(.*?)</tr>", html, re.S)
+    last = {day: re.findall(r"<td[^>]*>(.*?)</td>", cells)[-1] for day, cells in rows}
+    assert (last["10.11.2026"], last["09.11.2026"]) == ("1", "1")
+
+
+def test_kpi_page_without_unmarked_appointments(client: TestClient, log_in, overbooking):
+    overbooking.kpis[date(2026, 11, 10)] = KPIS
+    log_in()
+    html = client.get("/kpi", params={"date": "2026-11-10"}).text
+    assert "<span>Geliş kaydı girilmemiş</span><strong>0</strong>" in html
+    assert "geliş kaydı girilmedi" not in html
 
 
 def test_kpi_page_defaults_to_today(client: TestClient, log_in, clock):
