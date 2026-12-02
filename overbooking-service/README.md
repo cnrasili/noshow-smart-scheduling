@@ -170,6 +170,18 @@ The default consultation length is the simulation's mean service time.
 | `kpi.service_minutes` | 7.5 | Consultation length in minutes |
 | `kpi.session` | `slots` | Session definition: `slots` or `schedule`; the final choice belongs to the session parameters decided with the simulation side |
 
+`tests/test_kpi_simulation.py` keeps the replay on the simulation's definitions: with patients on time and a fixed consultation time both give the same KPIs.
+
+## Analyses
+
+Three scripts in [`analysis/`](analysis/) check the service against the model and the simulation; each writes a document to `docs/`. Run them from the repository root after `ml/data/clean_data.py`, `ml/build_reports.py` and `ml/apply_decisions.py` have written their files to `ml/data/processed/`. Besides the service, they need the packages of the simulation and the ML scripts (`simpy`, `scipy`, `openpyxl`). The calibration check and the A/B check read `DATABASE_URL`: use a scratch database with the migrations applied and the dataset loaded.
+
+| Script | What it checks | Result |
+|---|---|---|
+| `python overbooking-service/analysis/kpi_comparison.py` | The KPI screen against the simulation on the 2,000 sessions of the main experiment, with the screen's assumptions and with the simulation's own | [`docs/kpi-comparison.md`](../docs/kpi-comparison.md) |
+| `python overbooking-service/analysis/calibration_check.py` | Calibration of the decided model's out-of-fold risks, and the service's features and risk against the model's for 2,000 dataset appointments | [`docs/calibration-check.md`](../docs/calibration-check.md) |
+| `python overbooking-service/analysis/ab_check.py` | Group balance and the reminder A/B flow with 200 test bookings; the test data is removed afterwards | [`docs/ab-check.md`](../docs/ab-check.md) |
+
 ## Demo Scenario
 
 The service generates no demo data. It works on the dataset patients and on the bookings made in the web application, so the decisions page, the KPI screen and the reminder A/B test fill as bookings are made and attendance is marked.
