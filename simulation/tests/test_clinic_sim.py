@@ -1,0 +1,116 @@
+from __future__ import annotations
+
+import numpy as np
+from simulation.clinic_sim import (
+    Draws,
+    SessionConfig,
+    book,
+    draw_session,
+    fixed_interval,
+    simulate_session,
+    threshold_rule,
+)
+
+
+def draws(
+    risk: list[float],
+    service: list[float],
+    arrival: list[float] | None = None,
+    priority: list[int] | None = None,
+) -> Draws:
+    size = len(risk)
+    return Draws(
+        risk=np.array(risk, dtype=float),
+        shows=np.ones(size, dtype=bool),
+        arrival_offset=np.array(arrival or [0.0] * size, dtype=float),
+        service=np.array(service, dtype=float),
+        priority_rank=None if priority is None else np.array(priority, dtype=int),
+    )
+
+
+def test_analytical_kpis_for_one_punctual_patient() -> None:
+    cfg = SessionConfig(n_slots=1, requests=1)
+    result = simulate_session(cfg, fixed_interval(), draws([0.0], [5.0]))
+    assert result["seen"] == 1
+    assert result["mean_wait"] == 0.0
+    assert result["idle"] == 10.0
+    assert result["overtime"] == 0.0
+    assert result["utilization"] == 1 / 3
+
+
+def test_late_patient_waits_for_patient_in_consultation() -> None:
+    cfg = SessionConfig(n_slots=1, requests=2)
+    result = simulate_session(
+        cfg,
+        threshold_rule(0.0, daily_limit=1),
+        draws([0.0, 0.0], [10.0, 10.0], [0.0, 5.0]),
+        detail=True,
+    )
+    assert result["seen"] == 2
+    assert result["late_rejected"] == 0
+    assert result["detail"][1]["start"] == 10.0
+    assert result["detail"][1]["start"] - result["detail"][1]["arrival"] == 5.0
+
+
+def test_grace_period_includes_deadline_and_rejects_after_it() -> None:
+    cfg = SessionConfig(n_slots=1, requests=1)
+    at_deadline = simulate_session(cfg, fixed_interval(), draws([0.0], [5.0], [15.0]), detail=True)
+    after_deadline = simulate_session(cfg, fixed_interval(), draws([0.0], [5.0], [15.01]))
+    assert at_deadline["seen"] == 1
+    assert at_deadline["detail"][0]["start"] == 15.0
+    assert after_deadline["seen"] == 0
+    assert after_deadline["late_rejected"] == 1
+
+
+def test_priority_only_reorders_waiting_patients() -> None:
+    cfg = SessionConfig(n_slots=1, requests=3)
+    result = simulate_session(
+        cfg,
+        threshold_rule(0.0, max_per_slot=3, daily_limit=2),
+        draws(
+            [0.0, 0.0, 0.0],
+            [5.0, 5.0, 5.0],
+            [0.0, 0.0, 3.0],
+            [11, 11, 1],
+        ),
+        detail=True,
+    )
+    starts = {row["patient"]: row["start"] for row in result["detail"]}
+    ends = {row["patient"]: row["end"] for row in result["detail"]}
+    assert starts == {0: 0.0, 1: 10.0, 2: 5.0}
+    assert ends[0] == 5.0  # the current consultation is not interrupted
+
+
+def test_threshold_fills_empty_slot_blocks_low_risk_and_obeys_daily_limit() -> None:
+    cfg = SessionConfig(n_slots=2, requests=4)
+    d = draws([0.1, 0.8, 0.8, 0.8], [5.0] * 4)
+    slots, deferred = book(
+        cfg,
+        threshold_rule(0.3, max_per_slot=2, daily_limit=1),
+        d,
+    )
+    assert slots == [[0], [1, 2]]
+    assert deferred == 1
+
+
+def test_extra_bookings_only_marks_added_patients_including_no_shows() -> None:
+    cfg = SessionConfig(n_slots=2, requests=4)
+    d = draws([0.0] * 4, [5.0] * 4)
+    d.shows = np.array([True, False, True, False])
+
+    result = simulate_session(
+        cfg,
+        threshold_rule(0.0, max_per_slot=2, daily_limit=2),
+        d,
+        detail=True,
+    )
+
+    assert result["overbooked_slots"] == 2
+    assert result["extra_bookings"] == [1, 3]
+
+
+def test_generated_service_times_stay_in_configured_bounds() -> None:
+    cfg = SessionConfig(requests=10_000)
+    service = draw_session(cfg, np.random.default_rng(42), None).service
+    assert service.min() >= 3.0
+    assert service.max() <= 15.0

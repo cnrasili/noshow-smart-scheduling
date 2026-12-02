@@ -9,8 +9,8 @@ This file is the **single record** of the project's decisions. The machine-reada
 |---|---|---|
 | 1. Model (#7) | Random forest (final); Decision tree for comparison under `ml/models/candidates/` | Team |
 | 2. Longest mean wait | 15 min (outpatient clinic) | Team |
-| 3. Rule setting (#8) | Threshold 30%, daily overbook limit 4, at most 2 patients per slot | Team |
-| 4. Consultation time (#9) | Mean 7.5 min (range 5–10 min); slots of 15 min x 16 (common in Turkey; source to be added) | Team |
+| 3. Rule setting (#8) | Threshold 30%, overbook limit 4 per 16-slot analytical session, at most 2 patients per slot | Team |
+| 4. Consultation time (#9) | Mean parameter 7.5 min (typical 5–10; simulation draws capped at 3–15 min); 15-min slots x 16 (project scenario) | Team |
 | 5. Single-doctor rule (#61) | Not applied; main README scope: one department, no physician named or assigned | Team |
 | 5b. Unit | The department: `Department` = General Practice (in every row of the cleaned data); no physician | Team |
 | 6. Reminder | Live A/B test + hypothetical scenario | Team |
@@ -25,7 +25,8 @@ This file is the **single record** of the project's decisions. The machine-reada
 Notes and derived values:
 
 - The **"15k" wait** was read as **15 minutes**. If that is wrong, row 2 and `wait_limit_min` have to change.
-- **Slots of 15 min x 16 slots (4 hours):** team decision (17 October 2026): in Turkey the appointment interval is generally 15 minutes; a source is still to be added. The first draft derived 10 min, which was withdrawn. The mean consultation is 7.5 min (the middle of the 5–10 range). The result for 10 min slots is in the sensitivity table ("10 min slots, 24 slots"). If the slot changes, `slot_min` and `n_slots` in `docs/decisions.json` change. The web application uses the same 15 min slots, 16 a day, since #59.
+- **Slots of 15 min x 16 slots (4 hours):** team decision (17 October 2026): a project scenario; no Turkey-wide standard is claimed. The first draft derived 10 min, which was withdrawn. The log-normal consultation-time parameter mean is 7.5 minutes, the midpoint of the team's typical 5–10-minute band; generated simulation draws are capped at 3–15 minutes. The result for 10 min slots is in the sensitivity table ("10 min slots, 24 slots"). If the slot changes, `slot_min` and `n_slots` in `docs/decisions.json` change. The interactive simulation extends this four-hour load ratio to a full 08:00–17:00 day: 32 slots and 40 requests, skipping a selected one-hour lunch. The web booking application's slot length is maintained by CEN.
+- The interactive full-day app scales the analytical cap from 4 to 8 overbook slots for 32 slots and 40 requests. The machine-readable four-hour decision in `docs/decisions.json` remains 4 for the analytical experiments.
 - The **reminder** choice is a proposal of the IEN side and needs the team's approval.
 - **Model: the random forest is final** (17 October 2026) and was handed over to CEN. The decision tree is kept for comparison only (section 2).
 - **Source search (17 October 2026):** news reports and Grand National Assembly documents support the 5–10 min consultation time indirectly; **no source was found for the 15 min slot** (the MHRS interval in state hospitals is reported to be 5 min), and none for the waiting limit. The decisions stay provisionally approved and have to be discussed with the advisor.
@@ -76,6 +77,25 @@ The command predicts the 27 days with the chosen model, passes the model through
 
 **10. Deadline and owners?** *Decision: 16 December 2026; the team moves it forward, not a single person.*
 
+## 6. Simulation rules confirmed on 1 December 2026
+
+- **Late arrival:** a slot's grace period ends 15 minutes after the scheduled time, inclusive. An 08:00 patient arriving by 08:15 keeps eligibility and waits behind a consultation already in progress. Arrival after 08:15 is rejected. The schedule of later slots does not shift.
+- **Priority queue:** lower rank number means higher priority among patients who are waiting. An active consultation is never interrupted. Kaggle has no priority-group field; the normal result runs have no synthetic priority labels. The queue behavior is demonstrated only with explicit synthetic test inputs and does not change the prediction model or the ordinary result estimates.
+
+| Rank | Patient group (team-supplied wording) |
+|---:|---|
+| 1 | Emergency cases |
+| 2 | Patients with disabilities |
+| 3 | Pregnant patients |
+| 4 | Patients aged 65 or older |
+| 5 | Children younger than 7 |
+| 6 | Martyrs' families, veterans, and their families |
+| 7 | Military personnel, retirees, and dependants |
+| 8 | Children with a protection measure under the Child Protection Law |
+| 9 | Women and children protected under the domestic-violence law or served by a women's shelter |
+| 10 | Judges and public prosecutors |
+| 11 | Standard patients |
+
 ## 5. Handed over to CEN
 
 1. **Model:** the random forest is installed on `main` (PR #65 and `0d5df95`: `ml/models/` and `overbooking-service/models/`, scikit-learn 1.9.1, `random_forest-v1`); the service's `dummy-v0` was removed.
@@ -83,3 +103,8 @@ The command predicts the 27 days with the chosen model, passes the model through
 3. **The 2 tests that expected `dummy-v0`** (`tests/test_predict_api.py`) were updated by the maintainer in `0d5df95`.
 4. **Rule code:** the service's `rules.decide` function and the simulation's rule make the same decision (no difference in 20,000 random slots); no code change is needed.
 5. **Connecting to the model through the API (CEN2):** the feature names are in `ml/models/feature_schema.json`.
+
+
+## 7. Parameter source review (1 December 2026)
+
+The Turkish family-practice survey reports a mean consultation time of 10.7 minutes, SD 4.64, and range 3–30 minutes. SD/mean is approximately 0.43, close to the project's rounded CV 0.5; its survey setting and 14.9% response rate do not validate the project's lower 7.5-minute mean or 3–15-minute simulation cap. A US primary-care cohort studied 15-minute appointment lengths, but that does not establish a Turkish schedule standard. The 4-minute punctuality SD, 20 requests per session, and 15-minute mean-wait criterion remain explicit project assumptions. See docs/kpi-definitions.md for sources and scope.

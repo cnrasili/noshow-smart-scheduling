@@ -15,7 +15,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -28,8 +28,13 @@ import simpy
 class SessionConfig:
     n_slots: int = 16  # slots in the session
     slot_min: float = 15.0  # slot length (minutes)
-    service_mean: float = 7.5  # mean consultation time (minutes), decision of 17 October
+    lunch_after_min: float | None = None  # active minutes after session start
+    lunch_duration_min: float = 60.0
+    service_mean: float = 7.5  # log-normal mean parameter before the configured bounds
     service_cv: float = 0.5  # coefficient of variation of consultation time
+    service_min: float = 3.0  # simulation lower bound (minutes)
+    service_max: float = 15.0  # simulation upper bound (minutes)
+    arrival_grace_min: float = 15.0  # a patient may arrive through the end of the slot
     punctuality_sd: float = 4.0  # sd of arrival offset around the slot start (minutes)
     extra_requests: int = 4  # booking requests beyond the number of slots (demand pressure)
     risk_alpha: float = 2.0  # Beta(a, b) no-show risk of a patient; mean = a / (a + b)
@@ -43,6 +48,25 @@ class SessionConfig:
     @property
     def session_min(self) -> float:
         return self.n_slots * self.slot_min
+
+    @property
+    def lunch_break(self) -> tuple[float, float] | None:
+        start = self.lunch_after_min
+        if start is None or not 0 < start < self.session_min or self.lunch_duration_min <= 0:
+            return None
+        return start, start + self.lunch_duration_min
+
+    @property
+    def session_wall_min(self) -> float:
+        return self.session_min + (self.lunch_duration_min if self.lunch_break else 0)
+
+    def slot_time_min(self, slot: int, position: int = 0, offset: float = 0.0) -> float:
+        lunch = self.lunch_break
+        if lunch:
+            morning_slots = int(lunch[0] // self.slot_min)
+            if slot >= morning_slots:
+                return lunch[1] + (slot - morning_slots + position * offset) * self.slot_min
+        return (slot + position * offset) * self.slot_min
 
 
 # --------------------------------------------------------------------------- booking policies
@@ -117,6 +141,7 @@ class Draws:
     shows: np.ndarray  # True if the patient attends
     arrival_offset: np.ndarray
     service: np.ndarray
+    priority_rank: np.ndarray | None = None  # 1 = highest priority; 11 = standard
 
 
 def draw_session(cfg: SessionConfig, rng: np.random.Generator, pool: pd.DataFrame | None) -> Draws:
@@ -129,7 +154,8 @@ def draw_session(cfg: SessionConfig, rng: np.random.Generator, pool: pd.DataFram
         risk = rows["p"].to_numpy()
         shows = (rows["y"].to_numpy() == 0) if "y" in rows else rng.random(n) >= risk
     sigma = np.sqrt(np.log(1 + cfg.service_cv**2))
-    service = np.maximum(3.0, rng.lognormal(np.log(cfg.service_mean) - sigma**2 / 2, sigma, n))
+    service = rng.lognormal(np.log(cfg.service_mean) - sigma**2 / 2, sigma, n)
+    service = np.clip(service, cfg.service_min, cfg.service_max)
     return Draws(risk, shows, rng.normal(0, cfg.punctuality_sd, n), service)
 
 
@@ -167,61 +193,109 @@ def simulate_session(
     d: Draws,
     detail: bool = False,
     layout: Layout = DEFAULT_LAYOUT,
+    booked_slots: Sequence[Sequence[int]] | None = None,
+    appointment_times: Mapping[int, float] | None = None,
 ) -> dict:
-    slots, deferred = book(cfg, policy, d, layout)
+    if booked_slots is None:
+        if appointment_times is not None:
+            raise ValueError("appointment_times requires a precomputed booking plan")
+        slots, deferred = book(cfg, policy, d, layout)
+    else:
+        slots = [list(slot) for slot in booked_slots]
+        if len(slots) != cfg.n_slots:
+            raise ValueError("precomputed booking plan has the wrong number of slots")
+        assigned = [patient for slot in slots for patient in slot]
+        if len(assigned) != len(set(assigned)) or any(
+            patient < 0 or patient >= len(d.risk) for patient in assigned
+        ):
+            raise ValueError("precomputed booking plan has invalid patient indexes")
+        deferred = len(d.risk) - len(assigned)
+        if appointment_times is not None and set(appointment_times) != set(assigned):
+            raise ValueError("appointment_times must include every booked patient exactly once")
     env = simpy.Environment()
-    room = simpy.Resource(env, capacity=1)
+    room = simpy.PriorityResource(env, capacity=1)
     waits: list[float] = []
     busy: list[tuple[float, float]] = []
     log: list[dict] = []
+    late_rejected: list[tuple[int, int, float, float]] = []
+    lunch = cfg.lunch_break
 
-    def patient(i: int, appt_time: float):
-        arrival = max(0.0, appt_time + d.arrival_offset[i])
+    def patient(i: int, slot: int, appt_time: float, arrival: float):
         ready = max(appt_time, arrival)  # a consultation never starts before the appointment time
         yield env.timeout(ready)
-        with room.request() as req:
-            yield req
-            start = env.now
-            waits.append(start - ready)  # KPI: start - max(appointment time, arrival)
-            yield env.timeout(d.service[i])
-            busy.append((start, env.now))
-            log.append(
-                {
-                    "patient": i,
-                    "slot": int(appt_time // cfg.slot_min + 1e-9),
-                    "appointment": appt_time,
-                    "arrival": arrival,
-                    "start": start,
-                    "end": env.now,
-                    "overbooked": len(slots[int(appt_time // cfg.slot_min + 1e-9)]) > 1,
-                }
-            )
+        priority = int(d.priority_rank[i]) if d.priority_rank is not None else 11
+        while True:
+            if lunch and lunch[0] <= env.now < lunch[1]:
+                yield env.timeout(lunch[1] - env.now)
+                continue
+            with room.request(priority=priority) as req:
+                yield req
+                if lunch and lunch[0] <= env.now < lunch[1]:
+                    continue
+                start = env.now
+                waits.append(start - ready)  # KPI: start - max(appointment time, arrival)
+                yield env.timeout(d.service[i])
+                busy.append((start, env.now))
+                log.append(
+                    {
+                        "patient": i,
+                        "slot": slot,
+                        "appointment": appt_time,
+                        "arrival": arrival,
+                        "start": start,
+                        "end": env.now,
+                        "priority_rank": priority,
+                        "overbooked": len(slots[slot]) > 1,
+                    }
+                )
+                break
 
     seen = 0
     for s, booked in enumerate(slots):
         for k, i in enumerate(booked):
             if d.shows[i]:
-                env.process(patient(i, (s + k * layout.offset) * cfg.slot_min))
+                appt_time = (
+                    appointment_times[i]
+                    if appointment_times is not None
+                    else cfg.slot_time_min(s, k, layout.offset)
+                )
+                arrival = max(0.0, appt_time + d.arrival_offset[i])
+                if arrival > appt_time + cfg.arrival_grace_min:
+                    late_rejected.append((i, s, appt_time, arrival))
+                    continue
+                env.process(patient(i, s, appt_time, arrival))
                 seen += 1
     env.run()
 
-    session_end = cfg.session_min
+    session_end = cfg.session_wall_min
     last_end = max((e for _, e in busy), default=0.0)
-    busy_in_session = sum(max(0.0, min(e, session_end) - min(s, session_end)) for s, e in busy)
+    work_intervals = [(0.0, lunch[0]), (lunch[1], session_end)] if lunch else [(0.0, session_end)]
+    busy_in_session = sum(
+        max(0.0, min(end, interval_end) - max(start, interval_start))
+        for start, end in busy
+        for interval_start, interval_end in work_intervals
+    )
+    busy_excluding_lunch = sum(
+        end - start - (max(0.0, min(end, lunch[1]) - max(start, lunch[0])) if lunch else 0.0)
+        for start, end in busy
+    )
     result = {
         "booked": sum(len(b) for b in slots),
         "seen": seen,
         "deferred": deferred,
         "overbooked_slots": sum(len(b) > 1 for b in slots),
+        "late_rejected": len(late_rejected),
         "mean_wait": float(np.mean(waits)) if waits else 0.0,
         "max_wait": float(np.max(waits)) if waits else 0.0,
-        "idle": session_end - busy_in_session,  # minutes without a patient, within the session
+        "idle": cfg.session_min - busy_in_session,  # excludes the lunch break
         "overtime": max(0.0, last_end - session_end),
-        "utilization": sum(e - s for s, e in busy) / session_end,
+        "utilization": busy_excluding_lunch / cfg.session_min,
     }
     if detail:
         result["detail"] = log
+        result["extra_bookings"] = [i for booked in slots for i in booked[1:]]
         result["no_shows"] = [(i, s) for s, b in enumerate(slots) for i in b if not d.shows[i]]
+        result["late_rejected_patients"] = late_rejected
     return result
 
 
@@ -317,7 +391,7 @@ def main() -> None:
     pd.set_option("display.width", 200)
     print(
         f"{args.reps} sessions, {cfg.n_slots} slots x {cfg.slot_min:.0f} min, "
-        f"{cfg.n_slots + cfg.extra_requests} booking requests per session\n"
+        f"{cfg.n_requests} booking requests per session\n"
     )
     print("Mean +/- 95% CI per session\n", summarize(res, "fixed").to_string(), "\n")
     print(

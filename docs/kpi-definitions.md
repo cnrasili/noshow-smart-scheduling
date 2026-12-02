@@ -1,8 +1,8 @@
 # KPI Definitions
 
-**Status:** Agreed on the IEN side on 17 October 2026 (review in pull request #62). The session parameters below are decisions of the team; slot length, consultation time and the other values still need an academic source, see `docs/decision-list.md`.
+**Status:** KPI definitions were agreed on the IEN side on 17 October 2026 (PR #62). Session values below are simulation scenarios, not measured characteristics of a specific clinic. Advisor face-validity review is still pending.
 
-The simulation and the KPI screen of the admin service use the same definitions so that their results can be compared.
+The simulation and the KPI screen of the admin service use the same KPI definitions.
 
 | KPI | Definition | Unit |
 |---|---|---|
@@ -13,21 +13,27 @@ The simulation and the KPI screen of the admin service use the same definitions 
 
 ## Unit
 
-The system is one department (`General Practice`); no physician is named or assigned. A session is one clinic room of the department; capacity and results belong to the department.
+The system is one department (General Practice); no physician is named or assigned. A session is one clinic room of the department; capacity and results belong to the department.
 
-## Session parameters (decided 17 October 2026)
+## Session parameters
 
-| Parameter | Value | Basis |
+| Parameter | Value | Source or reason |
 |---|---|---|
-| Slot length | 15 minutes | Usual appointment interval in Turkish outpatient clinics (team knowledge, source to be added) |
-| Slots per session | 16 (4 hours) | Half-day clinic session |
-| Consultation time | 5 to 10 minutes, mean 7.5, coefficient of variation 0.5 (log-normal) | State hospital outpatient practice (source to be added); the variation is an assumption |
-| Patient punctuality | Modelled: arrival offset with a standard deviation of 4 minutes; a consultation never starts before the appointment time | Assumption |
-| Session for the KPIs | First slot start to last slot end (`kpi.session: slots` in the overbooking service) | Service default |
-| Booking requests per session | Number of slots + 4 (simulation) | Assumption |
+| Slot length | 15 minutes | Project scenario. A five-practice US primary-care cohort studied 15-minute appointments, which supports plausibility but does not establish a Turkey-wide standard (https://pmc.ncbi.nlm.nih.gov/articles/PMC8900401/). |
+| Slots per clinic day | 32 x 15 minutes (8 open hours) | The interactive simulation spans 08:00–17:00 and skips a selected one-hour lunch. It displays 16 morning + 16 afternoon slots for a 12:00 lunch, or 18 + 14 for a 12:30 lunch. This is a scenario, not a measured clinic roster. |
+| Consultation time | Log-normal parameter mean 7.5 minutes, CV 0.5; typical band 5–10 minutes; generated values capped at 3–15 minutes | Project assumption with limited tails; 7.5 minutes is the midpoint of the team's typical range. A Turkish family-practice survey reported 10.7 minutes mean, SD 4.64, and range 3–30 (394 respondents; 14.9% response rate; survey conducted during the 2008 reform pilot). Its SD/mean is about 0.43, close to the rounded CV 0.5, but its setting and collection method do not validate this project's mean or bounds (https://pmc.ncbi.nlm.nih.gov/articles/PMC4911021/). |
+| Patient punctuality | Normal arrival offset with mean 0 and SD 4 minutes; appointment-time patients never start early | Simplifying assumption; no local arrival-time data. A 410,808-visit Italian outpatient study found 84.4% checked in before the appointment and a non-normal punctuality distribution, so it does not support a zero-mean normal fit (https://pmc.ncbi.nlm.nih.gov/articles/PMC10714636/). |
+| Late-arrival grace | 15 minutes after the scheduled slot; the exact boundary is included | Team decision: an 08:00 appointment arriving at 08:15 remains eligible; a later arrival is rejected. A patient who arrives within the grace period keeps their place in the waiting queue. |
+| Booking requests | 40 per 32-slot clinic day (8 additional requests; 25% above slot capacity) | Extends the prior 20 requests / 16 slots four-hour assumption across two blocks, preserving the same demand pressure. This is not an observed clinic demand estimate. |
+| Interactive overbook limit | Up to 8 extra bookings per 32-slot clinic day | Scales the four-hour analytical limit of 4 per 16 slots. The risk rule can still place fewer; this is a simulation default, not a measured clinic limit. |
+| Longest accepted mean wait | 15 minutes | Project evaluation criterion, equal to one slot; not a universal clinical standard. |
+| Priority patients | Ranks 1–11; lower rank number is higher priority; applies only among patients currently waiting and never interrupts an active consultation | Team-supplied categories. The public dataset has no priority-group field, so this is tested with synthetic labels and is not part of the prediction model or ordinary result estimates. |
 
-The web application currently uses 20-minute slots; they have to be aligned to 15 minutes.
+The generated consultation draw is capped at 3–15 minutes. The 5–10 minute band is typical, not a hard range. The interactive simulation maps synthetic appointments across 08:00–17:00 and skips the selected lunch; this is separate from historical appointment dates. Earlier four-hour experiment and validation outputs have not been recomputed as full-day results.
 
-## Open Questions
+The web booking application's slot length is maintained by the CEN issue; this document covers the IEN simulation scenario.
 
-- Source for the slot length and the consultation time
+## Open questions
+
+- Validate the target clinic's appointment interval, consultation-time distribution, lateness pattern, and wait criterion with the advisor or local data.
+- Confirm the synthetic full-day schedule with the advisor. The app stores an 08:00-based slot time, including the selected lunch break, in a separate row for each explicitly saved run; these values do not alter historical appointment dates, model features, or non-simulation calculations.

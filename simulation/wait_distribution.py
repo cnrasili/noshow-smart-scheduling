@@ -116,7 +116,7 @@ Wait = start of the consultation − max(appointment time, patient's arrival). T
 
 The rule sees **{extra:.2f} extra patients** per session; the cost is **{dwait:.1f} patient-minutes** of extra waiting in total and **{dover:.2f} min** of overtime. Per extra patient that is about **{dwait / extra:.1f} min** of total waiting and about **{dover / extra:.2f} min** of overtime.
 
-These figures depend on the simulation assumptions (across consultation times of 5–10 min the increase in waiting ranges from 0.4 to 2.2 min, `docs/experiment-results.md` section 4).
+These figures depend on the simulation assumptions (across log-normal service-time parameter means of 5–10 min, the increase in waiting ranges from 0.4 to 2.2 min, `docs/experiment-results.md` section 4).
 """
     REPORT.write_text(text, encoding="utf-8")
     print("Saved:", REPORT)

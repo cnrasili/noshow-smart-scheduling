@@ -31,12 +31,12 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px}
 .counter{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:7px 12px;box-shadow:var(--shadow)}.counter small{color:var(--mute);font-size:11px}
 .counter b{display:block;font-size:26px;line-height:1.1}.counter span{font-size:11px;color:var(--mute)}
 .c-done b{color:var(--done)}.c-wait b{color:var(--waiting)}.c-no b{color:var(--noshow)}.c-ob b{color:var(--ob)}.c-w b{color:var(--acc2)}.c-idle b{color:var(--mute)}
-.strip{display:grid;gap:5px}.slot{background:var(--soft);border-radius:9px;padding:4px 2px;text-align:center;min-height:78px}.slot small{display:block;font-size:11px;color:var(--mute);margin-bottom:4px}
+.strip{display:grid;gap:5px}.slot{background:var(--soft);border-radius:9px;padding:4px 2px;text-align:center;min-height:58px;min-width:0}.slot small{display:block;font-size:11px;color:var(--mute);margin-bottom:4px;white-space:nowrap}
 .slot .chips{display:flex;flex-direction:column;align-items:center;gap:4px}
 .chip{width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700;background:var(--planned);transition:background .25s,transform .25s;position:relative}
-.chip.waiting{background:var(--waiting)}.chip.inroom{background:var(--room);transform:scale(1.2);box-shadow:0 0 0 4px rgba(18,120,143,.25)}.chip.done{background:var(--done)}.chip.noshow{background:var(--noshow)}
+.chip.waiting{background:var(--waiting)}.chip.inroom{background:var(--room);transform:scale(1.2);box-shadow:0 0 0 4px rgba(18,120,143,.25)}.chip.done{background:var(--done)}.chip.noshow{background:var(--noshow)}.chip.late{background:#805ad5}
 .chip.ob{outline:3px solid var(--ob);outline-offset:1px}.nowline{position:absolute;top:0;bottom:0;width:2px;background:var(--noshow);opacity:.7;pointer-events:none}
-.stripwrap{position:relative}
+.stripwrap{position:relative}.strip-row{margin-bottom:8px}.strip-row-head{display:flex;justify-content:space-between;gap:8px;margin:0 2px 3px;font-size:11px;color:var(--mute)}.strip-row-head b{color:var(--ink)}.lunch-gap{padding:4px 8px;margin:2px 0 8px;border-radius:7px;background:var(--line);color:var(--mute);font-size:11px;text-align:center}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--mute);margin-top:10px}.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 .rooms{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media (max-width:1000px){.rooms{grid-template-columns:1fr}}
 #viewD{display:flex;flex-direction:column;height:100%;min-height:0}.d-rooms{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr);gap:10px}.d-rooms>.card,.d-right>.card{min-height:0;overflow:auto;margin-bottom:0}.d-right{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto}.d-right>.card:first-child{flex:1 1 130px;min-height:130px;overflow:auto}.d-right>.card:last-child{flex:none;overflow:visible}.d-rooms>.card.room{overflow:auto}
@@ -68,7 +68,9 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 <aside class="side">
 <div class="sc">
 <div class="box"><h3>Hazır ayarlar</h3><div id="presets"></div></div>
-<div class="box"><h3>1. Gün</h3><label for="day">Gün</label><select id="day"></select><div class="hint" id="dataHint"></div></div>
+<div class="box"><h3>1. Gün</h3><label for="day">Gün</label><select id="day"></select><div class="hint" id="dataHint"></div>
+<button id="savePlan" type="button" style="width:100%;margin-top:8px">Bu günün simülasyon planını DB'ye kaydet</button>
+<div class="hint" id="saveHint">Her kayıt yeni bir simülasyon çalıştırması oluşturur.</div></div>
 <div class="box"><h3>2. Riski kim tahmin ediyor?</h3><select id="risk"></select><div class="hint" id="riskHint"></div></div>
 </div>
 <div class="sc">
@@ -76,20 +78,20 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 <div id="pThreshold"><label>Risk eşiği <span class="val" id="vThreshold"></span></label><input type="range" id="threshold" min="0.05" max="0.6" step="0.01" value="0.30"></div>
 <div id="pCost"><label>Maliyet oranı r (bekleme / boşta kalma) <span class="val" id="vR"></span></label><input type="range" id="costR" min="0.1" max="3" step="0.1" value="0.5"></div>
 <div id="pLimits" class="grid2"><div><label>Slotta en çok hasta</label><select id="cap"><option>1</option><option selected>2</option><option>3</option></select></div>
-<div><label>Oturumda overbook slot</label><input type="number" id="limit" min="0" max="99" value="4"></div></div></div>
+<div><label>Günde overbook slot</label><input type="number" id="limit" min="0" max="99" value="8"></div></div></div>
 <div class="box"><details><summary>4. Randevu şablonu</summary>
-<div class="grid2"><div><label>Slot sayısı</label><input type="number" id="nSlots" min="4" max="40" value="16"></div><div><label>Slot süresi (dk)</label><input type="number" id="slotMin" min="5" max="60" value="15"></div>
+<div class="grid2"><div><label>Günlük slot sayısı</label><input type="number" id="nSlots" min="4" max="40" value="32"></div><div><label>Slot süresi (dk)</label><input type="number" id="slotMin" min="5" max="60" value="15"></div>
 <div><label>2. hasta ne kadar sonra</label><select id="offset"><option value="0">Aynı anda</option><option value="0.25">Slotun çeyreği</option><option value="0.5">Slotun yarısı</option></select></div>
 <div><label>Boş tampon slot no</label><input type="number" id="buffer" min="0" max="40" value="0"></div>
 <div><label>Overbook şu slottan sonra</label><input type="number" id="zone" min="0" max="40" value="0"></div></div>
-<div class="hint">0 = kapalı. Örnek şablonlar 240 dakikalıktır (16 x 15 veya 20 x 12).</div></details></div>
+<div class="hint">Varsayılan tam gün: 08:00–17:00, 1 saat öğle arası, 32 x 15 dakikalık slot.</div></details></div>
 <div class="box"><details><summary>5. Varsayımlar (veride yok)</summary>
-<div class="grid2"><div><label>Oturum başına randevu isteği</label><input type="number" id="requests" min="4" max="40" value="20"></div>
-<div><label>Muayene süresi ort. (dk)</label><input type="number" id="svcMean" min="3" max="40" step="0.5" value="7.5"></div>
+<div class="grid2"><div><label>Günlük talep (randevu isteği)</label><input type="number" id="requests" min="4" max="80" value="40"></div>
+<div><label>Muayene süresi log-normal ortalama parametresi (dk)</label><input type="number" id="svcMean" min="3" max="15" step="0.5" value="7.5"></div>
 <div><label>Muayene değişkenliği (CV)</label><input type="number" id="svcCv" min="0.1" max="1.5" step="0.1" value="0.5"></div>
 <div><label>Geç kalma sapması (dk)</label><input type="number" id="late" min="0" max="20" value="4"></div>
 <div><label>Rastgelelik tohumu</label><input type="number" id="seed" min="0" max="999" value="0"></div></div>
-<div class="hint">Veride hekim bilgisi, muayene süresi ve geç kalma yoktur. Sistem tek departmandır (General Practice); kapasite muayene odalarıyla temsil edilir ve bir günün hastaları odalara rastgele dağıtılır. Son iki değer simüle edilir.</div></details></div>
+<div class="hint">40 günlük talep / 32 slot, 16 slot / 20 talep olan 4 saatlik varsayımla aynı %25 ek talep baskısını korur. Muayene süreleri log-normal dağılımdan üretilir; 5–10 dk tipik aralık, çekilişler 3–15 dk ile sınırlıdır. Veride hekim bilgisi, muayene süresi ve geç kalma yoktur. Sistem tek departmandır (General Practice); kapasite muayene odalarıyla temsil edilir ve bir günün hastaları odalara rastgele dağıtılır. Son iki değer simüle edilir.</div></details></div>
 <div class="hint" style="margin-bottom:6px">Ayarlar değiştikçe simülasyon kendiliğinden yeniden hesaplanır.</div>
 </div>
 </aside>
@@ -113,13 +115,16 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
  <div class="counter c-done"><small>Muayene tamamlandı</small><b id="cDone">0</b><span id="cDoneS"></span></div>
  <div class="counter c-wait"><small>Bekleyen hasta</small><b id="cWait">0</b><span>şu an bekleme alanında</span></div>
  <div class="counter c-no"><small>Gelmeyen hasta</small><b id="cNo">0</b><span id="cNoS"></span></div>
+ <div class="counter c-late"><small>Slot sınırını aşan</small><b id="cLate">0</b><span>bugün kabul edilmedi</span></div>
  <div class="counter c-ob"><small>Açılan overbook</small><b id="cOb">0</b><span>fazladan yazılan hasta</span></div>
  <div class="counter c-w"><small>Ortalama bekleme</small><b id="cAvg">0</b><span>dakika (muayeneye girenler)</span></div>
  <div class="counter c-idle"><small>Oda boşta</small><b id="cIdle">0</b><span>dakika (mesai içinde)</span></div>
 </div>
-<div class="card"><h2 style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px">Randevu çizelgesi<span class="legend" style="margin:0"><span><i style="background:var(--planned)"></i>bekleniyor</span><span><i style="background:var(--waiting)"></i>bekleme alanında</span><span><i style="background:var(--room)"></i>muayenede</span><span><i style="background:var(--done)"></i>tamamlandı</span><span><i style="background:var(--noshow)"></i>gelmedi</span><span><i style="background:#fff;border:3px solid var(--ob)"></i>overbook</span></span></h2>
- <div class="stripwrap"><div class="strip" id="strip"></div><div class="nowline" id="nowline"></div></div>
- <div class="hint" id="noslot" style="margin-top:6px"></div></div>
+<div class="card"><h2 style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px"><span>Randevu çizelgesi</span><select id="lunchWindow" aria-label="Öğle arası" style="width:auto;padding:4px 7px;font-size:12px"><option value="720">Öğle arası: 12:00–13:00</option><option value="750">Öğle arası: 12:30–13:30</option></select><span class="legend" style="margin:0"><span><i style="background:var(--planned)"></i>bekleniyor</span><span><i style="background:var(--waiting)"></i>bekleme alanında</span><span><i style="background:var(--room)"></i>muayenede</span><span><i style="background:var(--done)"></i>tamamlandı</span><span><i style="background:var(--noshow)"></i>gelmedi</span><span><i style="background:#fff;border:3px solid var(--ob)"></i>overbook</span></span></h2>
+ <div class="strip-row"><div class="strip-row-head"><b>Sabah</b><span id="amRange"></span></div><div class="stripwrap"><div class="strip" id="stripAM"></div><div class="nowline" id="nowlineAM"></div></div></div>
+ <div class="lunch-gap" id="lunchLabel"></div>
+ <div class="strip-row"><div class="strip-row-head"><b>Öğleden sonra</b><span id="pmRange"></span></div><div class="stripwrap"><div class="strip" id="stripPM"></div><div class="nowline" id="nowlinePM" style="display:none"></div></div></div>
+ <div class="hint" id="noslot" style="margin-top:6px"></div><div class="hint">İki satır aynı odanın tam gününü gösterir. Öğle arasında yeni muayene başlamaz; öğleden sonraki hasta atamaları alt satırda yer alır.</div></div>
 <div class="d-rooms">
  <div class="card room"><h2>Muayene odası</h2><div id="roomBox"></div></div>
  <div class="card room"><h2>Bekleme alanı</h2><div id="waitBox"></div></div>
@@ -136,7 +141,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 <div class="card"><h2>Sonuç: "kural yok" ile karşılaştırma</h2><div class="kgrid" id="kpis"></div></div>
 <div class="card" id="allCard" hidden><h2>Gün gün sonuç</h2><p style="color:var(--mute);margin:0 0 8px">Bir güne tıklayın, o günü ayrıntılı çalıştırır.</p><div class="scroll"><table id="dtable"></table></div></div>
 <div class="card" id="recCard" hidden><h2>Günün tüm randevuları</h2>
- <div class="pager"><select id="fstatus" style="width:auto"><option value="all">Tümü</option><option value="seen">Görülenler (kuralla)</option><option value="noshow">Gelmeyenler</option><option value="deferred">Yeri olmayanlar (kuralla)</option><option value="ob">Overbook edilenler</option></select>
+ <div class="pager"><select id="fstatus" style="width:auto"><option value="all">Tümü</option><option value="seen">Görülenler (kuralla)</option><option value="noshow">Gelmeyenler</option><option value="late">Slot süresi geçtikten sonra gelen</option><option value="deferred">Yeri olmayanlar (kuralla)</option><option value="ob">Overbook edilenler</option></select>
  <input id="fsearch" placeholder="Randevu no" style="width:130px"><button id="prev">&lt;</button><span id="pageinfo" style="color:var(--mute)"></span><button id="next">&gt;</button></div>
  <div class="scroll"><table id="rtable"></table></div>
  <p style="color:var(--mute);font-size:12px">Risk sütunları her kaynağın gelmeme olasılığıdır: RF rastgele orman, LR lojistik regresyon, R1 hasta geçmişi, R2 cinsiyet, R3 yaş grubu, R4 birleşik kurallar, Makale: dengelenmiş sınıflandırıcı. Simülasyon, 2. adımda seçtiğinizi kullanır.</p></div>
@@ -150,9 +155,9 @@ const RULES={none:['Kural yok','Her slota en fazla bir hasta yazılır. Kimse fa
  cost:['Maliyet kuralı','Slotun zaten dolu olma ihtimali 1/(1+r)\'den küçükse bir hasta daha eklenir. r: bekleyen hastanın, boşta kalan odaya göre ne kadar daha kötü olduğu.'],
  ev:['Havayolu kuralı','Slota gelmesi beklenen hasta sayısı 1\'in altındaysa bir hasta daha eklenir (havayolu şirketlerinin mantığı).']};
 const PRESETS=[['Kural yok',{rule:'none'}],['Servis kuralı: eşik %30',{rule:'threshold',threshold:0.30,risk:'rf'}],['Maliyet kuralı r=0,5',{rule:'cost',costR:0.5,risk:'rf'}],
- ['Havayolu kuralı',{rule:'ev',risk:'rf'}],['Makale yöntemi',{rule:'threshold',threshold:0.5,cap:2,limit:99,risk:'paper'}],['Şablon 1: kısa slotlar',{rule:'none',nSlots:20,slotMin:12}],
+ ['Havayolu kuralı',{rule:'ev',risk:'rf'}],['Makale yöntemi',{rule:'threshold',threshold:0.5,cap:2,limit:99,risk:'paper'}],['Şablon 1: kısa slotlar',{rule:'none',nSlots:39,slotMin:12,requests:49}],
  ['Şablon 2: kaydırmalı',{rule:'threshold',threshold:0.40,risk:'rf',offset:0.5}],['Şablon 3: tampon + geç',{rule:'threshold',threshold:0.30,risk:'rf',buffer:9,zone:10}]];
-const DEFAULTS={rule:'none',risk:'rf',threshold:0.30,costR:0.5,cap:2,limit:4,nSlots:16,slotMin:15,offset:0,buffer:0,zone:0};
+const DEFAULTS={rule:'none',risk:'rf',threshold:0.30,costR:0.5,cap:2,limit:8,nSlots:32,slotMin:15,requests:40,offset:0,buffer:0,zone:0};
 const RISKIDX={rf:4,lr:5,r1:6,r2:7,r3:8,r4:9,paper:10};
 const SRC_TR={rf:'Rastgele orman',lr:'Lojistik regresyon',r1:'Kural R1: hasta geçmişi',r2:'Kural R2: cinsiyet',r3:'Kural R3: yaş grubu',r4:'Kural R4: birleşik kurallar',paper:'Makale yöntemi (dengelenmiş sınıflandırıcı)'};
 let META,R=null,rule='none',sess=0,ver='r',t=0,playing=false,last=null,sd=null,lastMin=-1,page=0,rows=[],recSess=-1;
@@ -165,16 +170,19 @@ const dayName=iso=>new Date(iso+'T00:00').toLocaleDateString('tr-TR',{weekday:'l
 function setRule(r){rule=r;document.querySelectorAll('#ruleSeg button').forEach(b=>b.classList.toggle('on',b.dataset.r===r));$('ruleHint').textContent=RULES[r][1];
   $('pThreshold').hidden=r!=='threshold';$('pCost').hidden=r!=='cost';$('pLimits').hidden=r==='none';}
 function apply(p){const v={...DEFAULTS,...p};setRule(v.rule);$('risk').value=v.risk;$('threshold').value=v.threshold;$('costR').value=v.costR;$('cap').value=v.cap;$('limit').value=v.limit;
-  $('nSlots').value=v.nSlots;$('slotMin').value=v.slotMin;$('offset').value=String(v.offset);$('buffer').value=v.buffer;$('zone').value=v.zone;sync();}
+  $('nSlots').value=v.nSlots;$('slotMin').value=v.slotMin;$('requests').value=v.requests;$('offset').value=String(v.offset);$('buffer').value=v.buffer;$('zone').value=v.zone;sync();}
 function sync(){$('vThreshold').textContent='%'+Math.round(Number($('threshold').value)*100);$('vR').textContent=Number($('costR').value).toLocaleString('tr-TR',{minimumFractionDigits:1});
   const s=META.sources[$('risk').value];$('riskHint').textContent=`AUC ${s.auc.toFixed(2).replace('.',',')} (0,5 şans, 1 mükemmel) · ortalama tahmin %${(s.mean*100).toFixed(0)}, gerçek oran %${(META.no_show_rate*100).toFixed(0)}`;}
 function config(){const n=Number;return {day:$('day').value,risk:$('risk').value,
   rule:{type:rule,threshold:n($('threshold').value),r:n($('costR').value),max_per_slot:n($('cap').value),daily_limit:n($('limit').value)},
   template:{n_slots:n($('nSlots').value),slot_min:n($('slotMin').value),offset:n($('offset').value),buffer:n($('buffer').value)||null,zone_start:n($('zone').value)||null},
-  session:{requests:n($('requests').value),service_mean:n($('svcMean').value),service_cv:n($('svcCv').value),lateness_sd:n($('late').value),seed:n($('seed').value)}};}
-async function run(){const cfg=config(),st=$('status');st.className='';st.innerHTML='SimPy çalışıyor'+(cfg.day==='all'?' (27 günün hepsi, birkaç saniye sürer)':'')+'...';
-  try{const res=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cfg)});const j=await res.json();if(j.error)throw new Error(j.error);R=j;R.cfg=cfg;render();}
-  catch(e){st.className='err';st.textContent='Hata: '+e.message;}
+  session:{requests:n($('requests').value),service_mean:n($('svcMean').value),service_cv:n($('svcCv').value),lateness_sd:n($('late').value),lunch_after_min:n($('lunchWindow').value)-480,lunch_duration_min:60,seed:n($('seed').value)}};}
+function syncSavePlanButton(){const all=$('day').value==='all';$('savePlan').disabled=all;$('saveHint').textContent=all?'DB planı kaydetmek için tek gün seçin.':'Her kayıt yeni bir simülasyon çalıştırması oluşturur.';}
+async function run(savePlan=false){const requestCfg=config(),cfg={...requestCfg},st=$('status');if(savePlan)cfg.persist_plan=true;st.className='';st.innerHTML='SimPy çalışıyor'+(cfg.day==='all'?' (27 günün hepsi, birkaç saniye sürer)':'')+'...';
+  if(savePlan){$('savePlan').disabled=true;$('saveHint').textContent='Plan DB’ye kaydediliyor...';}
+  try{const res=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cfg)});const j=await res.json();if(j.error)throw new Error(j.error);R=j;R.cfg=requestCfg;render();if(j.simulation_run_id)$('saveHint').textContent=`DB kaydı oluşturuldu · run #${j.simulation_run_id}`;}
+  catch(e){st.className='err';st.textContent='Hata: '+e.message;if(savePlan)$('saveHint').textContent='DB kaydı oluşturulamadı.';}
+  finally{if(savePlan)$('savePlan').disabled=$('day').value==='all';}
   }
 
 /* ---------- tabs ---------- */
@@ -182,63 +190,75 @@ function tab(which){const d=which==='D';$('tabD').classList.toggle('on',d);$('ta
   if(d&&R&&R.cfg.day==='all'){$('viewO').hidden=false;$('status').textContent='Oda görünümü için tek bir gün seçin. Aşağıda 27 günün toplamı var; bir güne tıklayın.';}}
 
 /* ---------- one room ---------- */
-function build(sIdx,which){const o=which==='b'?13:18,tpl=R.cfg.template,slotMin=which==='b'?15:tpl.slot_min,nSlots=which==='b'?16:tpl.n_slots,T=R.session_min[which==='b'?'baseline':'rule'];
+function build(sIdx,which){const o=which==='b'?13:18,tpl=R.cfg.template,slotMin=which==='b'?15:tpl.slot_min,nSlots=which==='b'?32:tpl.n_slots,T=R.session_wall_min[which==='b'?'baseline':'rule'],planned=R.session_min[which==='b'?'baseline':'rule'];
+  const lunchAfter=Number(R.cfg.session.lunch_after_min),lunchDuration=Number(R.cfg.session.lunch_duration_min||60),amSlots=Math.floor(lunchAfter/slotMin+1e-9),hasLunch=Number.isFinite(lunchAfter)&&lunchAfter<planned,lunchEnd=hasLunch?lunchAfter+lunchDuration:null;
+  const slotTime=s=>s<amSlots?s*slotMin:lunchAfter+lunchDuration+(s-amSlots)*slotMin;
   const ri=RISKIDX[R.cfg.risk],recs=R.records.filter(r=>r[12]===sIdx);
   const ps=recs.map((r,i)=>{const p={n:i+1,id:r[0],age:r[2],lead:r[3],risk:r[ri],y:r[11],slot:r[o],ready:r[o+1],start:r[o+2],end:r[o+3],ob:!!r[o+4]};
-    p.st=p.slot<0?'noslot':(p.start==null?'noshow':'seen');p.appt=p.slot>=0?p.slot*slotMin:null;return p;});
-  const seen=ps.filter(p=>p.st==='seen'),noshow=ps.filter(p=>p.st==='noshow'),noslot=ps.filter(p=>p.st==='noslot');
-  let busy=0,maxEnd=T;for(const p of seen){busy+=Math.max(0,Math.min(p.end,T)-Math.min(p.start,T));maxEnd=Math.max(maxEnd,p.end);}
+    p.st=p.slot<0?'noslot':(p.start==null?(p.y===0?'late':'noshow'):'seen');p.appt=p.slot>=0?slotTime(p.slot):null;return p;});
+  const seen=ps.filter(p=>p.st==='seen'),noshow=ps.filter(p=>p.st==='noshow'),late=ps.filter(p=>p.st==='late'),noslot=ps.filter(p=>p.st==='noslot');
+  const overlap=(s,e,a,b)=>Math.max(0,Math.min(e,b)-Math.max(s,a)),work=[[0,hasLunch?lunchAfter:T],...(hasLunch?[[lunchEnd,T]]:[])];
+  let busy=0,maxEnd=T;for(const p of seen){busy+=work.reduce((sum,[a,b])=>sum+overlap(p.start,p.end,a,b),0);maxEnd=Math.max(maxEnd,p.end);}
   const perSlot={};for(const p of ps)if(p.slot>=0)perSlot[p.slot]=(perSlot[p.slot]||0)+1;
-  const m={seen:seen.length,noshow:noshow.length,noslot:noslot.length,wait:seen.length?seen.reduce((a,p)=>a+p.start-p.ready,0)/seen.length:0,idle:T-busy,ot:Math.max(0,maxEnd-T),obPatients:ps.filter(p=>p.ob).length,obSlots:Object.values(perSlot).filter(c=>c>1).length};
+  const m={seen:seen.length,noshow:noshow.length,late_rejected:late.length,noslot:noslot.length,wait:seen.length?seen.reduce((a,p)=>a+p.start-p.ready,0)/seen.length:0,idle:planned-busy,ot:Math.max(0,maxEnd-T),obPatients:ps.filter(p=>p.ob).length,obSlots:Object.values(perSlot).filter(c=>c>1).length};
   const ev=[];for(const p of ps){if(p.st==='seen'){ev.push([p.ready,`Hasta ${p.n} geldi${p.ob?' (overbook ile eklenmişti)':''}`]);ev.push([p.start,`Hasta ${p.n} muayeneye alındı${p.start-p.ready>=1?` — ${n0(p.start-p.ready)} dk bekledi`:''}`]);ev.push([p.end,`Hasta ${p.n} muayeneden çıktı`]);}
     else if(p.st==='noshow')ev.push([p.appt,`Hasta ${p.n} gelmedi${p.ob?' (overbook ile eklenmişti)':''}`]);}
-  ev.sort((a,b)=>a[0]-b[0]);return {ps,seen,noshow,noslot,m,ev,T,slotMin,nSlots,tEnd:Math.max(T,maxEnd)+6};}
+  ev.sort((a,b)=>a[0]-b[0]);return {ps,seen,noshow,noslot,m,ev,T,planned,slotMin,nSlots,lunchAfter:hasLunch?lunchAfter:null,lunchEnd,tEnd:Math.max(T,maxEnd)+6};}
 function pickRoom(){let best=0,score=-1;const cnt={};for(const r of R.records){const s=r[12];cnt[s]=cnt[s]||0;if(r[22])cnt[s]+=10;if(r[20]==null&&r[18]>=0)cnt[s]+=1;}
   for(const s in cnt)if(cnt[s]>score){score=cnt[s];best=Number(s);}return best;}
 function setupRoom(){const Sn=R.baseline.sessions;$('room').innerHTML=Array.from({length:Sn},(_,i)=>`<option value="${i}">${i+1}. oda</option>`).join('');
   if(sess>=Sn||R.cfg.day!==setupRoom.lastDay){sess=pickRoom();}setupRoom.lastDay=R.cfg.day;$('room').value=sess;load();}
 function load(){$('dayLabel').textContent=dayName(R.cfg.day);$('sumLine').textContent=summaryLine();sd={b:build(sess,'b'),r:build(sess,'r')};const v=sd[ver];t=0;playing=false;lastMin=-1;last=null;$('play').textContent='Simülasyonu başlat';drawStrip();update(true);cmpTable();}
-function drawStrip(){const v=sd[ver],st=$('strip');st.style.gridTemplateColumns=`repeat(${v.nSlots},minmax(0,1fr))`;
-  st.innerHTML=Array.from({length:v.nSlots},(_,s)=>`<div class="slot"><small>${fm(s*v.slotMin)}</small><div class="chips" id="sl${s}"></div></div>`).join('');
-  for(const p of v.ps){if(p.slot>=0){const c=document.createElement('div');c.className='chip'+(p.ob?' ob':'');c.id='chip'+p.n;c.textContent=p.n;c.title=`Hasta ${p.n}: ${p.age} yaşında, risk %${Math.round(p.risk*100)}`;$('sl'+p.slot).appendChild(c);}}
+function drawStrip(){const v=sd[ver],lunch=480+Number(R.cfg.session.lunch_after_min),lunchEnd=lunch+Number(R.cfg.session.lunch_duration_min||60),dayEnd=17*60;
+  const times=(start,end)=>{const a=[];for(let minute=start;minute+v.slotMin<=end+1e-9;minute+=v.slotMin)a.push(minute);return a;};
+  const amTimes=times(8*60,lunch),pmTimes=times(lunchEnd,dayEnd);
+  const renderRow=(id,values)=>{const el=$(id);el.style.gridTemplateColumns=`repeat(${values.length},minmax(0,1fr))`;el.innerHTML=values.map((minute,i)=>`<div class="slot"><small>${fm(minute-480)}</small><div class="chips" id="${id}-${i}"></div></div>`).join('');};
+  renderRow('stripAM',amTimes);renderRow('stripPM',pmTimes);
+  $('amRange').textContent=`08:00–${fm(lunch-480)}`;$('pmRange').textContent=`${fm(lunchEnd-480)}–17:00`;
+  $('lunchLabel').textContent=`Öğle arası · ${fm(lunch-480)}–${fm(lunchEnd-480)}`;
+  const amSlots=amTimes.length;for(const p of v.ps){if(p.slot>=0){const isAm=p.slot<amSlots,slot=isAm?p.slot:p.slot-amSlots,target=$(`${isAm?'stripAM':'stripPM'}-${slot}`);if(target){const c=document.createElement('div');c.className='chip'+(p.ob?' ob':'');c.id='chip'+p.n;c.textContent=p.n;c.title=`Hasta ${p.n}: ${p.age} yaşında, risk %${Math.round(p.risk*100)}`;target.appendChild(c);}}}
   $('noslot').hidden=!v.noslot.length;$('noslot').innerHTML=v.noslot.length?`<b>${v.noslot.length} hastaya bu odada yer bulunamadı</b> (başka güne yazılır): ${v.noslot.map(p=>'Hasta '+p.n).join(', ')}.`:'';}
 const avCol=s=>({waiting:'var(--waiting)',room:'var(--room)'}[s]||'var(--planned)');
 function update(force){const v=sd[ver],T=v.T;const mi=Math.floor(t);
   $('clock').textContent=fm(t);$('progbar').style.width=Math.min(100,100*t/v.tEnd)+'%';
-  const nl=$('nowline'),sw=$('strip'),frac=Math.min(1,t/(v.nSlots*v.slotMin));nl.style.left=(sw.offsetLeft+frac*sw.offsetWidth)+'px';nl.style.display=t<=v.nSlots*v.slotMin?'':'none';
-  let done=0,wait=[],room=null,no=0,started=0,wsum=0;
+  const amLine=$('nowlineAM'),pmLine=$('nowlinePM'),amStrip=$('stripAM'),pmStrip=$('stripPM');
+  if(v.lunchAfter===null||t<v.lunchAfter){const frac=Math.max(0,Math.min(1,t/(v.lunchAfter||v.T)));amLine.style.left=(amStrip.offsetLeft+frac*amStrip.offsetWidth)+'px';amLine.style.display='';pmLine.style.display='none';}
+  else if(t<v.lunchEnd){amLine.style.display='none';pmLine.style.display='none';}
+  else{const frac=Math.max(0,Math.min(1,(t-v.lunchEnd)/(v.planned-v.lunchAfter))),sw=pmStrip;pmLine.style.left=(sw.offsetLeft+frac*sw.offsetWidth)+'px';pmLine.style.display='';amLine.style.display='none';}
+  let done=0,wait=[],room=null,no=0,lateCount=0,started=0,wsum=0;
   for(const p of v.ps){const c=$('chip'+p.n);let s='planned';
     if(p.st==='seen'){if(t>=p.end){s='done';done++;}else if(t>=p.start)s='room';else if(t>=p.ready)s='waiting';if(t>=p.start){started++;wsum+=p.start-p.ready;}if(s==='room')room=p;if(s==='waiting')wait.push(p);}
     else if(p.st==='noshow'&&t>=p.appt){s='noshow';no++;}
+    else if(p.st==='late'&&t>=p.ready){s='late';lateCount++;}
     if(c)c.className='chip'+(p.ob?' ob':'')+(s!=='planned'?' '+(s==='room'?'inroom':s):'');}
-  $('cDone').textContent=done;$('cDoneS').textContent='toplam '+v.m.seen+' hasta görülecek';$('cWait').textContent=wait.length;$('cNo').textContent=no;$('cNoS').textContent='toplam '+v.m.noshow+' hasta gelmeyecek';
+  $('cDone').textContent=done;$('cDoneS').textContent='toplam '+v.m.seen+' hasta görülecek';$('cWait').textContent=wait.length;$('cNo').textContent=no;$('cNoS').textContent='toplam '+v.m.noshow+' hasta gelmeyecek';$('cLate').textContent=lateCount;
   $('cOb').textContent=v.m.obPatients;$('cAvg').textContent=started?n1(wsum/started):'0';
-  let idle=0;if(ver){const iv=v.seen.map(p=>[p.start,p.end]);const lim=Math.min(t,T);let b=0;for(const [s,e] of iv)b+=Math.max(0,Math.min(e,lim)-Math.min(s,lim));idle=lim-b;}$('cIdle').textContent=n0(idle);
+  let idle=0;if(ver){const iv=v.seen.map(p=>[p.start,p.end]),lim=Math.min(t,T),work=[[0,v.lunchAfter??T],...(v.lunchAfter!==null?[[v.lunchEnd,T]]:[])];let b=0;for(const [s,e] of iv)for(const [a,z] of work)b+=Math.max(0,Math.min(e,z,lim)-Math.max(s,a));idle=Math.max(0,Math.min(v.planned,lim-(v.lunchAfter!==null?Math.max(0,Math.min(lim,v.lunchEnd)-v.lunchAfter):0))-b);}$('cIdle').textContent=n0(idle);
   if(force||mi!==lastMin){lastMin=mi;
     $('roomBox').innerHTML=room?`<div class="pc big"><div class="av" style="background:var(--room)">${room.n}</div><div class="meta"><b>Hasta ${room.n}${room.ob?'<span class="tag">overbook</span>':''}</b><small>${room.age} yaşında · gelmeme riski %${Math.round(room.risk*100)} · randevuya ${room.lead} gün önce yazılmış</small><div class="bar2"><i style="width:${Math.min(100,100*(t-room.start)/(room.end-room.start))}%"></i></div><small>${n0(Math.max(0,room.end-t))} dk kaldı</small></div></div>`
       :`<div class="empty">${t>=T&&done>=v.m.seen?'Mesai bitti, tüm hastalar görüldü.':(t>=T?'Mesai saati doldu.':'Oda yeni hastayı bekliyor.')}</div>`;
     $('waitBox').innerHTML=wait.length?wait.sort((a,b)=>a.ready-b.ready).map(p=>`<div class="pc"><div class="av" style="background:var(--waiting)">${p.n}</div><div class="meta"><b>Hasta ${p.n}${p.ob?'<span class="tag">overbook</span>':''}</b><small>${p.age} yaşında · risk %${Math.round(p.risk*100)}</small></div><div class="t">${n0(t-p.ready)} dk</div></div>`).join(''):'<div class="empty">Bekleyen hasta yok.</div>';
     const evs=v.ev.filter(e=>e[0]<=t).slice(-9).reverse();$('feed').innerHTML=evs.length?evs.map(e=>`<div><time>${fm(e[0])}</time>${e[1]}</div>`).join(''):'<div style="color:var(--mute)">Henüz bir şey olmadı.</div>';
     $('foot').textContent=t<=0?'Başlatmaya hazır':(t>=v.tEnd?'Gün bitti.':(playing?'Simülasyon çalışıyor...':'Duraklatıldı.'));}}
-function cmpTable(){const b=sd.b.m,r=sd.r.m;const rows=[['Görülen hasta',b.seen,r.seen,0,1],['Gelmeyen hasta',b.noshow,r.noshow,0,0],['Yeri bulunamayan',b.noslot,r.noslot,0,-1],['Ort. bekleme (dk)',b.wait,r.wait,1,-1],['Oda boşta (dk)',b.idle,r.idle,0,-1],['Mesai aşımı (dk)',b.ot,r.ot,0,-1]];
+function cmpTable(){const b=sd.b.m,r=sd.r.m;const rows=[['Görülen hasta',b.seen,r.seen,0,1],['Gelmeyen hasta',b.noshow,r.noshow,0,0],['Slot süresini aşan',b.late_rejected,r.late_rejected,0,0],['Yeri bulunamayan',b.noslot,r.noslot,0,-1],['Ort. bekleme (dk)',b.wait,r.wait,1,-1],['Oda boşta (dk)',b.idle,r.idle,0,-1],['Mesai aşımı (dk)',b.ot,r.ot,0,-1]];
   $('cmp').innerHTML='<table><tr><th></th><th>Kural yok</th><th>Seçilen kural</th><th>Fark</th></tr>'+rows.map(([l,x,y,d,g])=>{const df=y-x,cls=(Math.abs(df)<1e-9||g===0)?'neu':(df*g>0?'good':'bad'),f=d?n1:n0;
     return `<tr><td>${l}</td><td>${f(x)}</td><td>${f(y)}</td><td class="${cls}">${df>=0?'+':''}${f(df)}</td></tr>`;}).join('')+'</table>';}
 function frame(now){if(last===null)last=now;const dt=(now-last)/1000;last=now;
   if(playing&&sd){t+=dt*Number($('speed').value);const v=sd[ver];if(t>=v.tEnd){t=v.tEnd;playing=false;$('play').textContent='Yeniden oynat';}update(false);}requestAnimationFrame(frame);}
 
 /* ---------- overview ---------- */
-const KP=[['seen','Görülen hasta',1],['noshow','Gelmeyen (yazılıp gelmeyen)',0],['noslot','Yeri bulunamayan',-1],['wait','Ortalama bekleme (dk)',-1],['wait_h','Toplam bekleme (saat)',-1],['idle_h','Oda boşta (saat)',-1],['ot_h','Mesai aşımı (saat)',-1],['utilization','Oda doluluğu',1]];
+const KP=[['seen','Görülen hasta',1],['noshow','Gelmeyen (yazılıp gelmeyen)',0],['late_rejected','Slot süresini aşan',0],['noslot','Yeri bulunamayan',-1],['wait','Ortalama bekleme (dk)',-1],['wait_h','Toplam bekleme (saat)',-1],['idle_h','Oda boşta (saat)',-1],['ot_h','Mesai aşımı (saat)',-1],['utilization','Oda doluluğu',1]];
 function delta(k,good,v,b){const d=v-b,p=b?100*d/b:null,cls=(Math.abs(d)<1e-9||good===0)?'neu':((d*good>0)?'good':'bad'),dec=['wait','wait_h','idle_h','ot_h'].includes(k);
   return {txt:`${d>=0?'+':''}${dec?n1(d):n0(d)} (${p===null?'-':(p>=0?'+':'')+n1(p)+'%'})`,cls};}
 function renderOverview(){const c=R.cfg,rl=c.rule,tp=c.template;
   const dayTxt=c.day==='all'?`27 günün hepsi`:dayName(c.day);
-  const ruleTxt={none:'kural yok',threshold:`eşik %${Math.round(rl.threshold*100)}, slotta en çok ${rl.max_per_slot} hasta, oturumda ${rl.daily_limit} overbook slot`,cost:`maliyet kuralı r = ${rl.r}, slotta en çok ${rl.max_per_slot} hasta, oturumda ${rl.daily_limit} overbook slot`,ev:`havayolu kuralı, slotta en çok ${rl.max_per_slot} hasta, oturumda ${rl.daily_limit} overbook slot`}[rl.type];
-  $('summary').innerHTML=`<b>${dayTxt}</b>: ${n0(R.baseline.appointments)} gerçek randevu, ${n0(R.baseline.sessions)} oda oturumuna (en çok ${R.requests} randevu isteği) dağıtıldı.<br>Risk tahmini: <b>${SRC_TR[c.risk]}</b>. Kural: <b>${ruleTxt}</b>. Şablon: <b>${tp.n_slots} slot x ${tp.slot_min} dk</b>${tp.offset?`, 2. hasta slotun %${tp.offset*100}'i kadar sonra`:''}${tp.buffer?`, ${tp.buffer}. slot boş`:''}${tp.zone_start?`, overbook ${tp.zone_start}. slottan sonra`:''}. ${n1(R.seconds)} saniyede hesaplandı.`;
+  const ruleTxt={none:'kural yok',threshold:`eşik %${Math.round(rl.threshold*100)}, slotta en çok ${rl.max_per_slot} hasta, günde ${rl.daily_limit} overbook slot`,cost:`maliyet kuralı r = ${rl.r}, slotta en çok ${rl.max_per_slot} hasta, günde ${rl.daily_limit} overbook slot`,ev:`havayolu kuralı, slotta en çok ${rl.max_per_slot} hasta, günde ${rl.daily_limit} overbook slot`}[rl.type];
+  $('summary').innerHTML=`<b>${dayTxt}</b>: ${n0(R.baseline.appointments)} gerçek randevu, ${n0(R.baseline.sessions)} oda günlük planına dağıtıldı.<br>Talep varsayımı: oda başına günde ${R.requests} randevu isteği; şablon kapasitesi: ${tp.n_slots} slot x ${tp.slot_min} dk.<br>Risk tahmini: <b>${SRC_TR[c.risk]}</b>. Kural: <b>${ruleTxt}</b>${tp.offset?`, 2. hasta slotun %${tp.offset*100}'i kadar sonra`:''}${tp.buffer?`, ${tp.buffer}. slot boş`:''}${tp.zone_start?`, overbook ${tp.zone_start}. slottan sonra`:''}. ${n1(R.seconds)} saniyede hesaplandı.`;
   const k=R.risk;$('riskCards').innerHTML=[['Randevu sayısı',n0(k.n),'gerçek kayıt'],['AUC',k.auc===null?'-':k.auc.toFixed(3).replace('.',','),'sıralama kalitesi'],['Ortalama tahmin','%'+n1(k.mean_risk*100),'gerçek oran %'+n1(k.no_show_rate*100)],['En yüksek risk','%'+Math.round(k.max_risk*100),'en riskli hasta']]
     .concat(k.flagged_share!==undefined?[['Eşiğin üstündekiler','%'+n1(k.flagged_share*100),'kural yalnız bunlara işler']]:[]).map(x=>`<div class="kc"><h4>${x[0]}</h4><div class="v">${x[1]}</div><div class="s">${x[2]}</div></div>`).join('');
   $('riskNote').hidden=!(k.mean_risk>k.no_show_rate*1.5);$('riskNote').textContent='Ortalama tahmin gerçek gelmeme oranından çok yüksek: bu olasılıklar kalibre değil, gerçek olasılık bekleyen kurallar gereğinden fazla overbook eder.';
   $('kpis').innerHTML=KP.map(([key,label,good])=>{const m=key==='utilization'?100:1,v=R.rule[key]*m,b=R.baseline[key]*m,dd=delta(key,good,v,b),dec=['wait','wait_h','idle_h','ot_h'].includes(key),show=x=>key==='utilization'?'%'+n1(x):(dec?n1(x):n0(x));
-    const share=['seen','noshow','noslot'].includes(key)?`<div class="s">randevuların %${n1(100*R.rule[key]/R.rule.appointments)}'i</div>`:'';
+    const share=['seen','noshow','late_rejected','noslot'].includes(key)?`<div class="s">randevuların %${n1(100*R.rule[key]/R.rule.appointments)}'i</div>`:'';
     return `<div class="kc"><h4>${label}</h4><div class="v">${show(v)}</div>${share}<div class="s">kural yok: ${show(b)}</div><div class="d ${dd.cls}">${dd.txt}</div></div>`;}).join('');
   const all=c.day==='all';$('allCard').hidden=!all;$('recCard').hidden=all;
   if(all){const hd='<tr><th>Gün</th><th>Randevu</th><th>Görülen: kural yok</th><th>Görülen: kural</th><th>Fark</th><th>Bekleme: kural yok</th><th>Bekleme: kural</th><th>Fark</th><th>Boşta (sa): kural yok</th><th>Boşta (sa): kural</th><th>Fark</th></tr>';
@@ -247,9 +267,9 @@ function renderOverview(){const c=R.cfg,rl=c.rule,tp=c.template;
     $('dtable').innerHTML=hd+row('Tüm günler',R.baseline,R.rule,'tot','')+R.per_day.map((d,i)=>row(d.date,d.baseline,d.rule,'clk',META.dates[i])).join('');
     document.querySelectorAll('#dtable tr.clk').forEach(tr=>tr.onclick=()=>{$('day').value=tr.dataset.day;run();});}
   else{recSess=-1;page=0;applyFilter();}}
-const status=r=>r[18]<0?'Yeri yok':(r[20]==null?'Gelmedi':'Görüldü');
+const status=r=>r[18]<0?'Yeri yok':(r[20]==null?(r[11]===0?'Slot süresi geçti':'Gelmedi'):'Görüldü');
 function applyFilter(){const f=$('fstatus').value,q=$('fsearch').value.trim();
-  rows=R.records.filter(r=>(f==='all'||(f==='seen'&&status(r)==='Görüldü')||(f==='noshow'&&status(r)==='Gelmedi')||(f==='deferred'&&status(r)==='Yeri yok')||(f==='ob'&&r[22]))&&(!q||String(r[0]).includes(q)));page=0;renderRows();}
+  rows=R.records.filter(r=>(f==='all'||(f==='seen'&&status(r)==='Görüldü')||(f==='noshow'&&status(r)==='Gelmedi')||(f==='late'&&status(r)==='Slot süresi geçti')||(f==='deferred'&&status(r)==='Yeri yok')||(f==='ob'&&r[22]))&&(!q||String(r[0]).includes(q)));page=0;renderRows();}
 function renderRows(){const PS=50,np=Math.max(1,Math.ceil(rows.length/PS));page=Math.min(page,np-1);$('pageinfo').textContent=(rows.length?page*PS+1:0)+'-'+Math.min(rows.length,(page+1)*PS)+' / '+rows.length;
   const w=(a,b)=>a==null?'-':n1(a-b),pc=x=>'%'+Math.round(x*100);
   $('rtable').innerHTML='<tr><th>Randevu no</th><th>Alındı</th><th>Yaş</th><th>Gün önce</th><th>RF</th><th>LR</th><th>R1</th><th>R2</th><th>R3</th><th>R4</th><th>Makale</th><th>Geldi mi</th><th>Oda</th><th>Slot (kural yok)</th><th>Bekleme</th><th>Slot (kural)</th><th>Bekleme</th><th>Overbook</th><th>Durum</th></tr>'+
@@ -258,7 +278,7 @@ function renderRows(){const PS=50,np=Math.max(1,Math.ceil(rows.length/PS));page=
 function ruleName(){const rl=R.cfg.rule;return {none:'Kural yok',threshold:`Eşik kuralı (risk ≥ %${Math.round(rl.threshold*100)})`,cost:`Maliyet kuralı (r = ${String(rl.r).replace('.',',')})`,ev:'Havayolu kuralı'}[rl.type];}
 function summaryLine(){const tp=R.cfg.template;return `Kural: ${ruleName()} · Risk: ${SRC_TR[R.cfg.risk]} · ${tp.n_slots} slot x ${tp.slot_min} dk`+(tp.offset?' · kaydırmalı':'')+(tp.buffer?' · tamponlu':'');}
 function render(){const resume=playing&&sd;renderOverview();const single=R.cfg.day!=='all';$('status').className='';
-  $('status').textContent=single?`Güncel: ${n0(R.baseline.appointments)} randevu ${n1(R.seconds)} saniyede simüle edildi. Bir odanın gününü başlatabilirsiniz.`:`Güncel: ${n0(R.baseline.appointments)} randevu ${n1(R.seconds)} saniyede simüle edildi.`;
+  $('status').textContent=single?`Güncel: ${n0(R.baseline.appointments)} randevu ${n1(R.seconds)} saniyede simüle edildi.${R.simulation_run_id?` DB run #${R.simulation_run_id} kaydedildi.`:''} Bir odanın gününü başlatabilirsiniz.`:`Güncel: ${n0(R.baseline.appointments)} randevu ${n1(R.seconds)} saniyede simüle edildi.`;
   if(single){$('viewD').hidden=false;$('viewO').hidden=true;$('tabD').classList.add('on');$('tabO').classList.remove('on');setupRoom();if(resume){playing=true;last=null;$('play').textContent='Duraklat';update(true);}}
   else{$('viewD').hidden=true;$('viewO').hidden=false;$('tabO').classList.add('on');$('tabD').classList.remove('on');}}
 
@@ -268,16 +288,18 @@ async function init(){META=await (await fetch('/api/meta')).json();
   $('risk').innerHTML=Object.entries(META.sources).map(([k,s])=>`<option value="${k}">${SRC_TR[k]} (AUC ${s.auc.toFixed(2).replace('.',',')})</option>`).join('');
   $('ruleSeg').innerHTML=Object.entries(RULES).map(([k,v])=>`<button data-r="${k}">${v[0]}</button>`).join('');document.querySelectorAll('#ruleSeg button').forEach(b=>b.onclick=()=>setRule(b.dataset.r));
   $('presets').innerHTML=PRESETS.map((p,i)=>`<button class="pre" data-i="${i}">${p[0]}</button>`).join('');document.querySelectorAll('#presets button').forEach(b=>b.onclick=()=>{apply(PRESETS[b.dataset.i][1]);run();});
-  ['threshold','costR','risk'].forEach(id=>$(id).oninput=sync);['day','risk','cap','limit','nSlots','slotMin','offset','buffer','zone','requests','svcMean','svcCv','late','seed','threshold','costR'].forEach(id=>$(id).addEventListener('change',schedule));
+  ['threshold','costR','risk'].forEach(id=>$(id).oninput=sync);['day','risk','cap','limit','nSlots','slotMin','offset','buffer','zone','requests','svcMean','svcCv','late','seed','threshold','costR','lunchWindow'].forEach(id=>$(id).addEventListener('change',schedule));
   document.querySelectorAll('#ruleSeg button').forEach(b=>b.addEventListener('click',schedule));
   $('tabD').onclick=()=>{if(R&&R.cfg.day!=='all'){$('viewD').hidden=false;$('viewO').hidden=true;$('tabD').classList.add('on');$('tabO').classList.remove('on');}else $('status').textContent='Oda görünümü için tek bir gün seçip "Uygula ve çalıştır"a basın.';};
   $('tabO').onclick=()=>{if(R){$('viewD').hidden=true;$('viewO').hidden=false;$('tabO').classList.add('on');$('tabD').classList.remove('on');}};
+  $('savePlan').onclick=()=>run(true);
   $('play').onclick=()=>{const v=sd[ver];if(t>=v.tEnd){t=0;lastMin=-1;}playing=!playing;last=null;$('play').textContent=playing?'Duraklat':(t>0?'Devam et':'Simülasyonu başlat');update(true);};
   $('step').onclick=()=>{const v=sd[ver];playing=false;$('play').textContent='Devam et';t=Math.min(v.tEnd,(Math.floor(t/15)+1)*15);update(true);};
   $('reset').onclick=()=>{t=0;playing=false;lastMin=-1;$('play').textContent='Simülasyonu başlat';update(true);};
   $('room').onchange=()=>{sess=Number($('room').value);load();};$('rnd').onclick=()=>{sess=Math.floor(Math.random()*R.baseline.sessions);$('room').value=sess;load();};
   $('vRule').onclick=()=>{ver='r';$('vRule').classList.add('on');$('vBase').classList.remove('on');load();};$('vBase').onclick=()=>{ver='b';$('vBase').classList.add('on');$('vRule').classList.remove('on');load();};
   $('fstatus').onchange=applyFilter;$('fsearch').oninput=applyFilter;$('prev').onclick=()=>{page=Math.max(0,page-1);renderRows();};$('next').onclick=()=>{page++;renderRows();};
+  $('day').addEventListener('change',syncSavePlanButton);syncSavePlanButton();
   apply(PRESETS[1][1]);requestAnimationFrame(frame);run();}
 init();
 </script></body></html>

@@ -30,6 +30,7 @@ METRICS = {  # key: (label, unit, higher_is_better)
     "overtime": ("Overtime", "min", False),
     "utilization": ("Utilization", "of session", True),
     "overbooked_slots": ("Overbooked slots", "per session", None),
+    "late_rejected": ("Late after grace", "per session", False),
 }
 POLICIES = [  # name, policy, oracle?
     ("Fixed interval", fixed_interval(), False),
@@ -172,7 +173,9 @@ def main() -> None:
     )
     config = (
         f"{args.reps} simulated sessions per policy · {cfg.n_slots} slots × {cfg.slot_min:.0f} min · "
-        f"mean consultation {cfg.service_mean:g} min · {cfg.n_slots + cfg.extra_requests} booking requests per session · "
+        f"log-normal service-time parameter mean {cfg.service_mean:g} min "
+        f"(draws {cfg.service_min:g}–{cfg.service_max:g} min) · "
+        f"{cfg.n_requests} booking requests per session · "
         "parameters are assumptions"
     )
     html = (

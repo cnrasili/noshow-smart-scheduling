@@ -63,9 +63,20 @@ def run_day(cfg: SessionConfig, policy, draws, info=None) -> dict:
         }
         for i, s in r["no_shows"]
     ]
+    late_rejected = [
+        {
+            "id": int(i) + 1,
+            "slot": int(s),
+            "arrival": arrival,
+            "risk": round(float(draws.risk[i]), 3),
+            **(info[i] if info else {}),
+        }
+        for i, s, _, arrival in r["late_rejected_patients"]
+    ]
     return {
         "patients": patients,
         "noshows": noshows,
+        "late_rejected": late_rejected,
         "seen": r["seen"],
         "mean_wait": r["mean_wait"],
         "idle": r["idle"],
@@ -99,6 +110,13 @@ def print_trace(name: str, day: dict) -> None:
             f"patient {n['id']:>2} does NOT show up (slot {n['slot'] + 1}, risk {n['risk']:.2f}{real(n)})",
         )
         for n in day["noshows"]
+    ]
+    events += [
+        (
+            n["arrival"],
+            f"patient {n['id']:>2} arrived after the 15-minute grace period and was not accepted",
+        )
+        for n in day["late_rejected"]
     ]
     print(f"\n--- SimPy event log: {name} ---")
     for t, text in sorted(events, key=lambda e: e[0]):
