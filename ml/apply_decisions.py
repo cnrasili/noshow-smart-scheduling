@@ -78,7 +78,8 @@ def decision_rows(d: dict) -> list[tuple[str, str, str]]:
         ("2. Longest mean wait", f"{d['wait_limit_min']} min (outpatient clinic)", "Team"),
         (
             "3. Rule setting (#8)",
-            f"Threshold {round(100 * d['threshold'])}%, daily overbook limit {d['daily_limit']}, "
+            f"Threshold {round(100 * d['threshold'])}%, overbook limit {d['daily_limit']} "
+            f"per {d['n_slots']}-slot analytical session, "
             f"at most {d['max_per_slot']} patients per slot",
             "Team",
         ),
