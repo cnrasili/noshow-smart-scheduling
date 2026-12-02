@@ -46,9 +46,10 @@ The project is developed as an interdisciplinary study combining industrial engi
 | **Selective overbooking** | A booked slot accepts an extra patient only when every booked patient is likely to miss the appointment, within the slot capacity and a daily limit. Every decision is logged with its reason. |
 | **Confirmation and reminders** | A confirmation SMS is sent at booking and a reminder SMS before the appointment; cancelled appointments stop their reminders. The SMS are demo messages addressed by the patient number and shown in the admin service; no phone number or e-mail address is used. |
 | **Reminder A/B test** | Patients are split into reminder and control groups; the no-show rates of the groups are compared with a two-proportion z-test. |
-| **Admin service** | Separate administration screen reachable only from the internal network, with its own administrator accounts, login protection and audit log. Opens login accounts for dataset patients. Shows the department's utilization, idle time, overtime, mean waiting time and overbooked slots per day, the reminder A/B test and the demo SMS sent to patients. |
-| **Simulation** | SimPy model of a clinic session that compares fixed-interval booking, overbooking rules and appointment templates on real appointment days. |
+| **Admin service** | Separate administration screen reachable only from the internal network, with its own administrator accounts, login protection and audit log. Opens login accounts for dataset patients. Shows the department's utilization, idle time, overtime, mean waiting time and overbooked slots per day with the number of appointments not marked yet, the model's decisions including upcoming appointments, the reminder A/B test and the demo SMS sent to patients. |
+| **Simulation** | SimPy model of a clinic session that compares fixed-interval booking, overbooking rules and appointment templates on real appointment days, and an interactive full clinic day with a lunch break, late arrivals and priority patients; validated with deterministic checks. |
 | **Model reports** | Data cleaning, logistic regression and random forest, AUC and calibration reports. |
+| **Analyses** | Scripts that compare the KPI screen with the simulation, check the model's calibration and the service's risks, and test the reminder A/B flow end to end; their results are in `docs/`. |
 
 ## Architecture
 
@@ -172,12 +173,12 @@ Default settings work without configuration. To change them, copy `.env.example`
 |---|---|
 | [`web/frontend/`](web/frontend/) | Patient and department interfaces |
 | [`web/backend/`](web/backend/) | Booking API, login, slot generation, demo data |
-| [`overbooking-service/`](overbooking-service/) | Model-serving REST API, overbooking rule engine, reminder jobs, A/B logging, KPI calculation |
-| [`admin-service/`](admin-service/) | Administration screen: administrator login, KPI screen, audit log |
+| [`overbooking-service/`](overbooking-service/) | Model-serving REST API, overbooking rule engine, reminder jobs, A/B logging, KPI calculation, analysis scripts |
+| [`admin-service/`](admin-service/) | Administration screen: administrator login, KPI screen, decisions page, SMS inbox, audit log |
 | [`db/`](db/) | Shared SQLAlchemy models and Alembic migrations |
 | [`ml/`](ml/) | Data preparation, no-show prediction model (logistic regression / random forest), AUC and calibration |
-| [`simulation/`](simulation/) | Appointment templates, overbooking policies, SimPy discrete-event simulation |
-| [`docs/`](docs/) | Shared contracts between components: API, model features, KPI definitions |
+| [`simulation/`](simulation/) | Appointment templates, overbooking policies, SimPy discrete-event simulation and its validation |
+| [`docs/`](docs/) | Shared contracts between components (API, model features, KPI definitions, decisions) and the generated results and checks |
 
 Each folder has its own README with setup and usage details.
 
@@ -188,11 +189,11 @@ Each component can also be run without Docker with Python 3.12 or newer and Node
 ```bash
 ruff check .
 ruff format --check .
-pytest web/backend overbooking-service admin-service
+pytest db web/backend overbooking-service admin-service simulation ml
 cd web/frontend && npm run lint && npm run format:check && npm test && npm run build
 ```
 
-Tests that need PostgreSQL run only when `NOSHOW_TEST_DATABASE_URL` points to a disposable database (see the [web backend README](web/backend/README.md)); CI starts one for them.
+The simulation and model pipeline tests also need `numpy`, `pandas` and `simpy`. Tests that need PostgreSQL run only when `NOSHOW_TEST_DATABASE_URL` points to a disposable database (see the [web backend README](web/backend/README.md)); CI starts one for them.
 
 ### Pinned Versions
 
@@ -201,7 +202,7 @@ The Docker images and CI install the exact Python package versions in [`constrai
 To upgrade, create a fresh Python 3.12 environment, install all components without the constraints file, run all checks above, and save the result:
 
 ```bash
-pip install ruff -e db -e "web/backend[dev]" -e "overbooking-service[dev]" -e "admin-service[dev]"
+pip install ruff numpy pandas simpy -e db -e "web/backend[dev]" -e "overbooking-service[dev]" -e "admin-service[dev]"
 pip freeze --exclude-editable > constraints.txt
 ```
 
@@ -233,6 +234,7 @@ Components depend on each other through the files below. Changes to them are agr
 | [Model features](docs/features.md) | Prediction model, overbooking service and web backend |
 | [Model export](ml/export_model.py) | Prediction model and overbooking service |
 | [KPI definitions](docs/kpi-definitions.md) | Simulation and KPI screen |
+| [Decisions](docs/decision-list.md) (`docs/decisions.json`) | Simulation, model pipeline and the overbooking service's settings |
 
 ## Workflow
 
@@ -250,8 +252,8 @@ Components depend on each other through the files below. Changes to them are agr
 | Component | Status |
 |---|---|
 | Booking application | Working: login by patient number, booking, cancellation, department views, attendance |
-| Overbooking service | Working: prediction, overbooking decision, messages, A/B test, KPIs |
-| Admin service | Working: administrator login, internal network restriction, KPI screen, A/B comparison, decisions page, SMS inbox, account management, audit log |
+| Overbooking service | Working: prediction, overbooking decision, messages, A/B test, KPIs; checked against the model and the simulation ([KPI comparison](docs/kpi-comparison.md), [calibration](docs/calibration-check.md), [A/B check](docs/ab-check.md)) |
+| Admin service | Working: administrator login, internal network restriction, KPI screen with the appointments not marked yet, A/B comparison, decisions page with upcoming appointments, SMS inbox, account management, audit log |
 | Prediction model | Delivered: random forest (`random_forest-v1`), installed in the overbooking service |
 | Overbooking rule | Decided rule in place since PR #64: threshold 0.30, at most 4 extra bookings per 16-slot department day, at most 2 patients per slot |
 | Simulation | One department without physicians (#61): 16-slot sessions, real appointment days and a full-day interactive plan; validated with deterministic checks (#79); a day's plan can be saved to the database |
