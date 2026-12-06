@@ -32,7 +32,7 @@ Bu, “herkesi daha hızlı muayene eden” veya “kimin gelmeyeceğini bilen�
 1. **Tahmin:** Bu randevuya gelmeme olasılığı nedir?
 2. **Karar:** Dolu slot kontrollü olarak bir ek hastayı alabilir mi?
 3. **Değerlendirme:** Ek hasta almak bekleme, oda boşluğu ve mesai aşımını nasıl değiştirir?
-4. **Sınırlama:** Veri Brezilya’dan; saat, talep, gecikme ve muayene süresi varsayımsal; danışman yüz geçerliği görüşmesi gerekiyor.
+4. **Sınırlama:** Veri Brezilya’dan; saat, talep, gecikme ve muayene süresi varsayımsal. Danışman senaryoya yüz geçerliği verdi; yerel ölçümle istatistiksel doğrulama yapılmadı.
 
 ---
 
@@ -325,7 +325,7 @@ Ayrıntılı kaynak ve sınırlama notları: [KPI tanımları](kpi-definitions.m
 
 ### Öncelikli hasta
 
-Öncelik sadece **bekleyen kişiler arasında** uygulanır. Küçük rank numarası daha yüksek önceliktir. Devam eden muayene kesilmez. Veri kümesinde bu etiketler olmadığı için ana sonuç koşularına sentetik öncelik etiketi eklenmez; davranış ayrı test girdisiyle gösterilir.
+Öncelik bekleyenler arasında rank numarasıyla sıralanır; küçük numara daha yüksek önceliktir. **Hayatı tehdit eden acil vaka** açıkça işaretlendiyse devam eden muayeneyi keser. Acil vaka bittikten sonra bölünen hasta kalan muayene süresine devam eder ve olağan bekleyen hastalardan önce yeniden alınır. Başka bir hayatı tehdit eden acil vaka gelirse bu devam eden hizmeti yeniden bölebilir. Rank 1 etiketi tek başına muayeneyi bölmez. Bekleme KPI'ı ilk muayene başlangıcına kadar ölçülür; kesinti süresi bu ortalamaya eklenmez. Veri kümesinde bu etiketler olmadığı için bu davranış sentetik test girdisiyle gösterilir; ana sonuç koşularını değiştirmez.
 
 | Rank | Ekipçe verilen grup adı |
 |---:|---|
@@ -351,9 +351,9 @@ Küçük, elle hesaplanabilir senaryolar mekanik ve aritmetik kontrollerdir:
 - Risk 0, 16 slot ve 20 istek: 16 planlı, 4 ertelenmiş, overbook yok.
 - Eşik 0 ve günlük limit 4: 20 planlı, 4 overbook slot.
 - 08.15 geliş kabul; 08.15:01 geliş reddedilir.
-- Rank 1 hasta bekliyorsa sıradaki olur, ama aktif hastanın muayenesi kesilmez.
+- Hayatı tehdit eden vaka, 2. dakikada devam eden 10 dakikalık muayeneyi böler; 3 dakikalık acil işlemden sonra önceki muayene 13. dakikada tamamlanır. Sıradan rank 1 hastası ise yalnızca bekleyenler arasında öne geçer.
 
-Bunlar simülasyon kodunun beklenen kuralları uyguladığını doğrular; belirli bir kliniği temsil ettiğini kanıtlamaz. Danışman yüz geçerliği incelemesi proje belgesinde hâlâ bekliyor.
+Bunlar simülasyon kodunun beklenen kuralları uyguladığını doğrular; belirli bir kliniği temsil ettiğini tek başına kanıtlamaz. Danışman yüz geçerliği geri bildirimi 6 Aralık 2026'da alındı; yerel ölçümle istatistiksel doğrulama değildir.
 
 Kaynak: [simulation-validation.md](simulation-validation.md), [simülasyon çekirdeği](../simulation/clinic_sim.py), [interaktif uygulama](../simulation/app.py), [arayüz](../simulation/ui/app.html).
 
@@ -467,7 +467,7 @@ Ortam hazırlanmış ve çalışıyor ise:
 5. **Simülasyon ekranını aç:** “Kural yok” ve eşik kuralını aynı koşulda karşılaştır. Tam gün 32/40 ve öğle arası varsayımını açıkla.
 6. **Bir slotu incele:** Overbook işaretini ve bekleme akışını göster. 08.15’in dahil olduğunu belirt.
 7. **Sonuç tablosuna dön:** +2,78 hasta; +0,83 dk bekleme; −20,14 dk boş zaman; +0,17 dk mesai aşımı.
-8. **Sınırlamayla bitir:** “Bunlar 16/20 dört saatlik senaryo sonuçları; yerel klinik ölçümü ve danışman yüz geçerliği gerekiyor.”
+8. **Sınırlamayla bitir:** “Bunlar 16/20 dört saatlik senaryo sonuçları. Danışman senaryoyu uygun buldu; yerel ölçümle istatistiksel doğrulama yapılmadı.”
 
 Canlı demo takılırsa sonuç uydurmayın; önceden ekran görüntüsü ve sonuç tablosu yedeği tutun. Bu rehber hazırlanırken canlı arayüz başlatılmadı; çalışma durumu yeniden doğrulanmadı.
 
@@ -515,7 +515,7 @@ Pozitif ve sağa çarpık süreler üretebilen bir senaryo dağılımı olarak s
 08.15’e kadar slot hakkı korunur. Devam eden muayene bitince sıraya katılır; 08.15 dahil, sonrasında reddedilir. Sonraki slotlar kaymaz.
 
 ### Öncelikli hasta devam eden hastayı böler mi?
-Hayır. Öncelik bekleyenler arasında sıralama yapar; aktif muayene kesilmez. Ana sonuç koşularında sentetik öncelik grubu yoktur.
+Yalnızca açıkça işaretlenmiş hayatı tehdit eden acil vaka böler. Acil vaka bitince önceki hasta kalan muayenesine devam eder. Sıradan rank 1 hastası aktif muayeneyi kesmez; sadece bekleyenler arasında öne geçer. Bu ayrı, sentetik bir doğrulama senaryosudur.
 
 ### Neden 32 slot var?
 İnteraktif ekran 08.00–17.00’den bir saat öğle arasını çıkarır. 8 açık saat × saatte 4 slot = 32.
@@ -533,7 +533,7 @@ Hayır. Demo mesajı DB’de ve yönetim ekranında gösteriliyor; telefon ağı
 Hayır. Sistem grupları ve sonuç özetini destekleyen yapıyı içeriyor. Simülasyondaki SMS etkileri varsayımsal; gerçek etki ölçülmüş değil.
 
 ### Simülasyon doğrulaması kliniği doğruluyor mu?
-Hayır. Elle hesaplanabilir örneklerde mekanik kuralları kontrol ediyor. Gerçek klinik davranışı için danışman yüz geçerliği ve yerel veri gerekir.
+Tek başına hayır. Elle hesaplanabilir örneklerde mekanik kuralları kontrol ediyor. Danışman senaryoya yüz geçerliği verdi; gerçek klinik davranışı için yerel ölçüm gerekir.
 
 ### Model geleceği gördü mü?
 Ana model test ayrımı tarih sırasına göre. Hasta geçmişi rezervasyondan önceki kayıtları sayar. Ancak simülasyon risk havuzunun round-robin gün katlamasında bazı erken gün tahminleri için sonraki günlerin eğitimde bulunduğu görüldü. Earlier-days-only kontrolünde AUC 0,731’den 0,729’a; simülasyon farkları çok az değişmiş. Bu sınırlama raporda açıklanıyor.
@@ -569,30 +569,27 @@ Kök [README](../README.md) bekleme ve boş zamanın ikisinin de iyileştiğini 
 
 ---
 
-## 17. Danışmana sorulacak açık konular
+## 17. Danışman geri bildirimi ve kalan doğrulamalar
 
-Karar listesi bazı varsayımların akademik gerekçesi/danışman onayını takip işi olarak tanımlıyor:
+6 Aralık 2026 tarihli danışman geri bildirimi:
 
-1. Hedef birim için 15 dakika slot uygun senaryo mu; yerel/kurumsal veri var mı?
-2. 7,5 dakika hizmet parametresi ve 5–10 dakika tipik aralık kabul ediliyor mu?
-3. 3–15 dakika sınırı ve log-normal dağılım savunulabilir mi; yerel ölçümle hangi dağılım seçilmeli?
-4. Ortalama 0, standart sapma 4 dakika normal geliş sapması gerçekçi mi?
-5. 4 saatte 20 ve tam günde 40 talep varsayımı nasıl gerekçelendirilmeli?
-6. 15 dakika ortalama bekleme hedefi yeterli mi; 90./95. yüzdelik ve 15 dakika aşım oranı da ana ölçüt olsun mu?
-7. Jüride ana deney 16/20 mi olmalı, yoksa 32/40 tam gün sonuçları da üretilip raporlanmalı mı?
-8. Öncelik grupları ve rank sırası kurum/danışman onayı alıyor mu; sadece simülasyon demosunda mı kalmalı?
-9. Brezilya verisinin Türkiye’ye aktarılabilir olmadığı sınırlaması yeterince açık mı; yerel veri erişilebilir mi?
-10. Simülasyon yüz geçerliği incelemesi hangi görüşmede yapılacak ve geri bildirim nasıl kaydedilecek?
+1. Simülasyon senaryosu hedef birimi yansıtıyor.
+2. Öğle arası 12.00–13.00 olacak.
+3. Tam gün ekranı ölçekli kullanılacak: 32 slot, 40 talep, en fazla 8 ek randevu.
+4. Muayene süresi dağılımı ve seçilen değerler bu senaryo için uygun bulundu. Projedeki parametreler: log-normal dağılım, 7,5 dakika parametre ortalaması, CV 0,5; 5–10 dakika tipik aralık, çekilişlerde 3–15 dakika sınırı.
+5. Sonuçları birlikte yorumlamamız uygun bulundu: ortalama görülen hasta sayısı +2,78, ortalama bekleme +0,83 dakika, boş zaman −20,14 dakika, mesai aşımı +0,17 dakika.
+6. Hayatı tehdit eden acil vaka devam eden muayeneyi böler. Acil vaka bittikten sonra hasta kalan muayenesine devam eder. Bu, sentetik bir simülasyon kuralıdır.
+7. 16 slot/20 talep dört saatlik analitik deney ile 32 slot/40 talep tam gün etkileşimli ekran ayrımı uygun bulundu; sonuçları tek deney gibi göstermeyin.
 
-Netleşmeyen varsayımları “literatürle kesin kanıtlandı” veya “danışman onayladı” diye sunmayın.
+Bu görüşme senaryoya yüz geçerliği sağlar; yerel ölçümle istatistiksel doğrulama sağlamaz. Yerel randevu/geliş/muayene verisi, öncelik kategorilerinin kurumca onayı ve ölçülmüş klinik sonuçlar hâlâ yoktur. Bu nedenle netleşmeyen varsayımları “literatürle kesin kanıtlandı” diye sunmayın.
 
 ### Paylaşılan IEN iş listesiyle kaynakta görünen durum
 
 Takım duyurusunda #79 ve #81 için 4 Aralık, #80 için 11 Aralık hedefi verilmişti. GitHub issue’larının güncel açık/kapalı durumu bu rehber hazırlanırken yeniden sorgulanmadı.
 
-- **#79 simülasyon doğrulaması ve talep varsayımı:** Simülasyon ekranında 40 istek / 32 slot varsayımı gösteriliyor; elle hesaplanabilir kontroller simulation-validation.md içinde. Danışman yüz geçerliği hâlâ bekliyor. Bu nedenle kod kontrolü tamamlanmış olsa da klinik senaryo doğrulanmış sayılmaz.
-- **#81 seans parametrelerinin akademik dayanağı:** 15 dakika slot, 7,5 dakika muayene, 4 dakika geliş sapması, 20 istek ve 15 dakika ortalama bekleme hedefinin kaynak değerlendirmesi karar/KPI belgelerinde yer alıyor. Bu kaynaklar doğrudan hedef klinik doğrulaması değildir; danışman doğrulaması hâlâ gerekiyor.
-- **#80 simülasyon ve model testleri:** Daha önce bu çalışma ağacında “python -m pytest simulation ml” komutu 11 testle geçmişti; bu belge yazılırken yeniden çalıştırılmadı. Güncel CI workflow’u pytest simulation çalıştırıyor, fakat pytest ml adımı yok. Bu yüzden ML testlerinin CI’da da çalıştığını söylemeyin.
+- **#79 simülasyon doğrulaması ve talep varsayımı:** Simülasyon ekranında 40 istek / 32 slot varsayımı gösteriliyor; elle hesaplanabilir kontroller simulation-validation.md içinde. Danışman yüz geçerliği 6 Aralık 2026'da alındı. Bu geri bildirim yerel ölçüm veya istatistiksel klinik doğrulama değildir.
+- **#81 seans parametrelerinin akademik dayanağı:** Kaynak değerlendirmesi karar/KPI belgelerinde yer alıyor. Danışman muayene süresi dağılımı ve değerleri uygun buldu; kaynaklar yerel kliniğe istatistiksel uyum göstermez.
+- **#80 simülasyon ve model testleri:** Bu güncellemede .\.venv\Scripts\python.exe simulation/validate_simulation.py komutu 8/8 kontrolü geçti; .\.venv\Scripts\python.exe -m pytest simulation/tests/test_clinic_sim.py -q komutu 8 testi geçti. Tam pytest simulation ml paketi bu değişiklikte yeniden çalıştırılmadı. Güncel CI workflow’u pytest simulation çalıştırıyor, fakat pytest ml adımı yok.
 
 ---
 

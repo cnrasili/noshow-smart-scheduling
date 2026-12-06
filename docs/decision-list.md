@@ -29,8 +29,8 @@ Notes and derived values:
 - The interactive full-day app scales the analytical cap from 4 to 8 overbook slots for 32 slots and 40 requests. The machine-readable four-hour decision in `docs/decisions.json` remains 4 for the analytical experiments.
 - The **reminder** choice is a proposal of the IEN side and needs the team's approval.
 - **Model: the random forest is final** (17 October 2026) and was handed over to CEN. The decision tree is kept for comparison only (section 2).
-- **Source search (17 October 2026):** news reports and Grand National Assembly documents support the 5–10 min consultation time indirectly; **no source was found for the 15 min slot** (the MHRS interval in state hospitals is reported to be 5 min), and none for the waiting limit. The decisions stay provisionally approved and have to be discussed with the advisor.
-- **The assumptions are provisionally approved (17 October 2026).** Slot length, consultation time, lateness, demand and the 15 min waiting limit are approved for now; **the academic justification and source (the advisor's approval) follow later.** Until then the reports call them "assumptions". Sources are needed for: the 5–10 min consultation time, the variability of 0.5, the lateness of 4 min, the demand (slots + 4 requests) and the 10 min slot.
+- **Source search (17 October 2026):** news reports and Grand National Assembly documents support the 5–10 min consultation time indirectly; **no source was found for the 15 min slot** (the MHRS interval in state hospitals is reported to be 5 min), and none for the waiting limit. The advisor reviewed the scenario on 6 December; the feedback is face validity, not a local statistical fit or universal standard.
+- **The assumptions were provisionally approved on 17 October 2026.** On 6 December, the advisor said the scenario reflects the target clinic and found the consultation-time distribution and selected values suitable. These remain scenario assumptions: the feedback does not establish a local statistical fit or a Turkey-wide standard.
 - **Scope update (maintainer, 17 October 2026, main `README.md`):** the system has one department, and no physician is named or assigned; capacity and results belong to the department. This agrees with decision 5, and the simulation follows it.
 - **Department level (17 October 2026):** every row of the cleaned data (`appointments_clean.xlsx`) has the column `Department` = `General Practice` (written by `ml/data/clean_data.py`; it is not a column of the dataset and not a model feature). The simulation and the IEN documents describe the department instead of physicians: a **clinic room (session)** takes the place of a "doctor"; the appointments of a day are dealt to the department's clinic rooms, and the number of rooms is an assumption.
 - **The end-to-end test and the final demo are not IEN tasks;** they are separate work together with CEN (row 12).
@@ -77,10 +77,22 @@ The command predicts the 27 days with the chosen model, passes the model through
 
 **10. Deadline and owners?** *Decision: 16 December 2026; the team moves it forward, not a single person.*
 
-## 6. Simulation rules confirmed on 1 December 2026
+## 6. Simulation rules confirmed on 1 December and updated on 6 December 2026
 
 - **Late arrival:** a slot's grace period ends 15 minutes after the scheduled time, inclusive. An 08:00 patient arriving by 08:15 keeps eligibility and waits behind a consultation already in progress. Arrival after 08:15 is rejected. The schedule of later slots does not shift.
-- **Priority queue:** lower rank number means higher priority among patients who are waiting. An active consultation is never interrupted. Kaggle has no priority-group field; the normal result runs have no synthetic priority labels. The queue behavior is demonstrated only with explicit synthetic test inputs and does not change the prediction model or the ordinary result estimates.
+- **Priority queue (updated 6 December 2026):** lower rank number means higher priority among patients who are waiting. An explicitly flagged life-threatening emergency interrupts an active consultation; the interrupted patient resumes the remaining service immediately after the emergency, ahead of ordinary waiting patients. A further life-threatening emergency may interrupt it again. Rank 1 alone does not preempt. Kaggle has no priority-group field; these rules use explicit synthetic inputs and do not change the prediction model or ordinary result estimates.
+
+### Advisor review on 6 December 2026
+
+1. The scenario reflects the target clinic.
+2. Use 12:00–13:00 as the lunch break.
+3. Scale the interactive scenario to a full day: 32 slots, 40 requests, and an 8-booking overbook limit.
+4. The consultation-time distribution and its selected values are suitable for this scenario.
+5. The interpretation of the analytical results is appropriate: more patients seen and less idle time come with a small increase in mean wait and overtime.
+6. A life-threatening emergency interrupts the active consultation.
+7. Keep the four-hour analytical results (16 slots/20 requests) separate from the full-day interactive scenario (32/40).
+
+This is advisor face-validity feedback, not a statistical fit to measured local clinic data.
 
 | Rank | Patient group (team-supplied wording) |
 |---:|---|

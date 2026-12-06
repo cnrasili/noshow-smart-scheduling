@@ -287,7 +287,12 @@ def exp_sensitivity(cfg, pool, reps, d):
         def tf(draws, rng):
             risk = np.clip(draws.risk * factor, 0.0, 0.95)
             return cs.Draws(
-                risk, rng.random(len(risk)) >= risk, draws.arrival_offset, draws.service
+                risk,
+                rng.random(len(risk)) >= risk,
+                draws.arrival_offset,
+                draws.service,
+                priority_rank=draws.priority_rank,
+                life_threatening=draws.life_threatening,
             )
 
         return tf
@@ -314,7 +319,14 @@ def exp_reminder(cfg, pool, reps, d):
             reminded = rng.random(len(draws.risk)) < 0.5  # half of the patients (A/B design)
             flip = reminded & ~draws.shows & (rng.random(len(draws.risk)) < effect)
             risk = np.where(reminded, draws.risk * (1 - effect), draws.risk)
-            return cs.Draws(risk, draws.shows | flip, draws.arrival_offset, draws.service)
+            return cs.Draws(
+                risk,
+                draws.shows | flip,
+                draws.arrival_offset,
+                draws.service,
+                priority_rank=draws.priority_rank,
+                life_threatening=draws.life_threatening,
+            )
 
         cases = {
             "fixed": (cfg, cs.fixed_interval(), cs.DEFAULT_LAYOUT),
