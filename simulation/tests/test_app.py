@@ -96,6 +96,21 @@ def test_run_path_rejects_emergency_during_lunch(app_module, monkeypatch) -> Non
         app_module.run(cfg)
 
 
+def test_automatic_emergency_interrupts_an_active_consultation(app_module, monkeypatch) -> None:
+    monkeypatch.setattr(app_module, "pool", one_appointment)
+    cfg = run_config()
+    cfg["emergency"] = {"enabled": True, "auto_time": True, "duration": 3}
+
+    result = app_module.run(cfg)
+
+    assert result["emergency"]["automatic"] is True
+    assert result["emergency"]["time"].startswith("08:")
+    for policy in ("baseline", "rule"):
+        event = result["emergency"]["events"][0][policy]
+        assert event["interruption_count"] == 1
+        assert event["interrupted_appointment_id"] == 123
+
+
 def test_saved_plan_reuses_emergency_event_read_back_from_database(app_module, monkeypatch) -> None:
     monkeypatch.setattr(app_module, "pool", one_appointment)
     cfg = run_config()
@@ -127,3 +142,24 @@ def test_saved_plan_reuses_emergency_event_read_back_from_database(app_module, m
     assert result["simulation_run_id"] == 17
     assert result["emergency"]["time"] == "08:04"
     assert result["emergency"]["events"][0]["baseline"]["start"] == 4.0
+
+
+def test_saved_plan_persists_automatic_emergency_time(app_module, monkeypatch) -> None:
+    monkeypatch.setattr(app_module, "pool", one_appointment)
+    cfg = run_config()
+    cfg["emergency"] = {"enabled": True, "auto_time": True, "duration": 3}
+    cfg["persist_plan"] = True
+    plan = SimpleNamespace(booked_slots=[[0]] + [[] for _ in range(31)], appointment_minutes={0: 0})
+
+    def save_and_reload(**kwargs):
+        event = kwargs["parameters"]["emergency_event"]
+        assert event["automatic"] is True
+        assert event["auto_time"] is False
+        return 17, {("baseline", 0): plan, ("rule", 0): plan}, kwargs["parameters"]
+
+    monkeypatch.setattr(app_module, "persist_and_load_plan", save_and_reload)
+    result = app_module.run(cfg)
+
+    assert result["simulation_run_id"] == 17
+    assert result["emergency"]["automatic"] is True
+    assert result["emergency"]["events"][0]["baseline"]["interruption_count"] == 1

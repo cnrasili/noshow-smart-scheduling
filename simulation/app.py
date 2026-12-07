@@ -388,6 +388,14 @@ def simulate_dates(
                             )
                         )
 
+            if effective_emergency is not None and effective_emergency.get("auto_time"):
+                if not prepared:
+                    raise ValueError("automatic emergency demo needs a session with patients")
+                _, _, emergency_draws, _, emergency_cfg = prepared[0]
+                effective_emergency = choose_emergency_time(
+                    effective_emergency, emergency_cfg, policy, emergency_draws, rule_layout
+                )
+
             simulation_run_id, stored_plans, stored_parameters = persist_and_load_plan(
                 appointment_date=pd.Timestamp(date).date(),
                 parameters={
@@ -401,7 +409,9 @@ def simulate_dates(
                         "slot_min": base_cfg.slot_min,
                     },
                     "emergency_event": (
-                        {"kind": "life_threatening", **emergency} if emergency is not None else None
+                        {"kind": "life_threatening", **effective_emergency}
+                        if effective_emergency is not None
+                        else None
                     ),
                 },
                 appointment_numbers_by_session=appointment_numbers_by_session,
@@ -418,6 +428,7 @@ def simulate_dates(
                 effective_emergency = {
                     key: stored_event[key] for key in ("arrival", "duration", "time")
                 }
+                effective_emergency["automatic"] = bool(stored_event.get("automatic", False))
             else:
                 effective_emergency = None
             for s, part, draws, c0, c1 in prepared:
@@ -441,6 +452,12 @@ def simulate_dates(
                     risk=part[risk_col].to_numpy(),
                     shows=(part["y"].to_numpy() == 0),
                 )
+                if s == 0 and effective_emergency is not None and effective_emergency.get(
+                    "auto_time"
+                ):
+                    effective_emergency = choose_emergency_time(
+                        effective_emergency, c1, policy, draws, rule_layout
+                    )
                 simulate_part(
                     s,
                     part,
@@ -490,20 +507,55 @@ def parse_emergency_config(cfg: dict, day) -> dict | None:
         return None
     if day == "all":
         raise ValueError("show a synthetic emergency on one selected day at a time")
+    auto_time = bool(request.get("auto_time", False))
     try:
-        time_text = str(request["time"])
-        parsed = datetime.strptime(time_text, "%H:%M")
-        arrival = parsed.hour * 60 + parsed.minute - 8 * 60
         duration = float(request["duration"])
+        if auto_time:
+            time_text, arrival = None, None
+        else:
+            time_text = str(request["time"])
+            parsed = datetime.strptime(time_text, "%H:%M")
+            arrival = parsed.hour * 60 + parsed.minute - 8 * 60
     except (KeyError, TypeError, ValueError) as exc:
         raise ValueError("enter an emergency time and a duration from 3 to 15 minutes") from exc
-    if not 0 <= arrival < 540:
+    if not auto_time and not 0 <= arrival < 540:
         raise ValueError("the synthetic emergency must arrive between 08:00 and 17:00")
-    if 240 <= arrival < 300:
+    if not auto_time and 240 <= arrival < 300:
         raise ValueError("the synthetic emergency cannot arrive during the 12:00–13:00 lunch break")
     if not np.isfinite(duration) or not 3 <= duration <= 15:
         raise ValueError("synthetic emergency duration must be between 3 and 15 minutes")
-    return {"arrival": float(arrival), "duration": duration, "time": time_text}
+    parsed = {
+        "arrival": None if arrival is None else float(arrival),
+        "duration": duration,
+        "time": time_text,
+    }
+    if auto_time:
+        parsed["auto_time"] = True
+    return parsed
+
+
+def choose_emergency_time(
+    emergency: dict, cfg: SessionConfig, policy, draws, layout: Layout
+) -> dict:
+    """Place the demo event inside a real consultation so the interruption is visible."""
+    preview = simulate_session(cfg, policy, draws, detail=True, layout=layout)
+    intervals = sorted(
+        (float(start), float(end))
+        for patient in preview["detail"]
+        for start, end in patient["service_intervals"]
+    )
+    for start, end in intervals:
+        arrival = float(np.floor(start) + 1)
+        if start < arrival < end:
+            minute_of_day = 8 * 60 + int(arrival)
+            return {
+                **{key: value for key, value in emergency.items() if key != "auto_time"},
+                "arrival": arrival,
+                "time": f"{minute_of_day // 60:02d}:{minute_of_day % 60:02d}",
+                "auto_time": False,
+                "automatic": True,
+            }
+    raise ValueError("automatic emergency demo needs an active consultation")
 
 
 def run(cfg: dict) -> dict:
@@ -547,6 +599,9 @@ def run(cfg: dict) -> dict:
             "enabled": effective_emergency is not None,
             "time": effective_emergency["time"] if effective_emergency else None,
             "duration": effective_emergency["duration"] if effective_emergency else None,
+            "automatic": effective_emergency.get("automatic", False)
+            if effective_emergency
+            else False,
             "events": emergency_events,
         },
         "seconds": round(time.time() - started, 1),
