@@ -161,9 +161,15 @@ def build_layout(t: dict) -> Layout:
     n = int(t.get("n_slots", 32))
     buffer = t.get("buffer")
     zone = t.get("zone_start")
+    zone_end = t.get("zone_end")
+    overbook_slots = None
+    if zone or zone_end:
+        first_overbook_slot = int(zone) - 1 if zone else 0
+        last_overbook_slot = min(int(zone_end), n) if zone_end else n
+        overbook_slots = frozenset(range(first_overbook_slot, last_overbook_slot))
     return Layout(
         blocked=frozenset([int(buffer) - 1] if buffer else []),
-        overbook_slots=frozenset(range(int(zone) - 1, n)) if zone else None,
+        overbook_slots=overbook_slots,
         offset=float(t.get("offset", 0.0)),
     )
 

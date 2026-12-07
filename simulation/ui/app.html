@@ -94,7 +94,8 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 <div class="grid2"><div><label>Günlük slot sayısı</label><input type="number" id="nSlots" min="4" max="40" value="32"></div><div><label>Slot süresi (dk)</label><input type="number" id="slotMin" min="5" max="60" value="15"></div>
 <div><label>2. hasta ne kadar sonra</label><select id="offset"><option value="0">Aynı anda</option><option value="0.25">Slotun çeyreği</option><option value="0.5">Slotun yarısı</option></select></div>
 <div><label>Boş tampon slot no</label><input type="number" id="buffer" min="0" max="40" value="0"></div>
-<div><label>Overbook şu slottan sonra</label><input type="number" id="zone" min="0" max="40" value="0"></div></div>
+<div><label>Overbook başlangıç slotu (0: ilk slot)</label><input type="number" id="zone" min="0" max="40" value="0"></div>
+<div><label>Overbook son slotu (0: gün sonu)</label><input type="number" id="zoneEnd" min="0" max="40" value="0"></div></div>
 <div class="hint">Varsayılan tam gün: 08:00–17:00, 1 saat öğle arası, 32 x 15 dakikalık slot.</div></details></div>
 <div class="box"><details><summary>5. Varsayımlar (veride yok)</summary>
 <div class="grid2"><div><label>Günlük talep (randevu isteği)</label><input type="number" id="requests" min="4" max="80" value="40"></div>
@@ -170,9 +171,9 @@ const RULES={none:['Kural yok','Her slota en fazla bir hasta yazılır. Kimse fa
  cost:['Maliyet kuralı','Slotun zaten dolu olma ihtimali 1/(1+r)\'den küçükse bir hasta daha eklenir. r: bekleyen hastanın, boşta kalan odaya göre ne kadar daha kötü olduğu.'],
  ev:['Havayolu kuralı','Slota gelmesi beklenen hasta sayısı 1\'in altındaysa bir hasta daha eklenir (havayolu şirketlerinin mantığı).']};
 const PRESETS=[['Kural yok',{rule:'none'}],['Servis kuralı: eşik %30',{rule:'threshold',threshold:0.30,risk:'rf'}],['Maliyet kuralı r=0,5',{rule:'cost',costR:0.5,risk:'rf'}],
- ['Havayolu kuralı',{rule:'ev',risk:'rf'}],['Makale yöntemi',{rule:'threshold',threshold:0.5,cap:2,limit:99,risk:'paper'}],['Şablon 1: kısa slotlar',{rule:'none',nSlots:39,slotMin:12,requests:49}],
- ['Şablon 2: kaydırmalı',{rule:'threshold',threshold:0.40,risk:'rf',offset:0.5}],['Şablon 3: tampon + geç',{rule:'threshold',threshold:0.30,risk:'rf',buffer:9,zone:10}]];
-const DEFAULTS={rule:'none',risk:'rf',threshold:0.30,costR:0.5,cap:2,limit:8,nSlots:32,slotMin:15,requests:40,offset:0,buffer:0,zone:0};
+ ['Havayolu kuralı',{rule:'ev',risk:'rf'}],['Makale yöntemi',{rule:'threshold',threshold:0.5,cap:2,limit:99,risk:'paper'}],['Şablon 1: kısa slotlar',{rule:'none',nSlots:40,slotMin:12,requests:50}],
+ ['Şablon 2: kaydırmalı',{rule:'threshold',threshold:0.40,risk:'rf',nSlots:32,slotMin:15,requests:40,offset:0.5}],['Şablon 3: tampon + geç',{rule:'threshold',threshold:0.30,risk:'rf',nSlots:32,slotMin:15,requests:40,buffer:16,zone:17,zoneEnd:31}]];
+const DEFAULTS={rule:'none',risk:'rf',threshold:0.30,costR:0.5,cap:2,limit:8,nSlots:32,slotMin:15,requests:40,offset:0,buffer:0,zone:0,zoneEnd:0};
 const RISKIDX={rf:4,lr:5,r1:6,r2:7,r3:8,r4:9,paper:10};
 const SRC_TR={rf:'Rastgele orman',lr:'Lojistik regresyon',r1:'Kural R1: hasta geçmişi',r2:'Kural R2: cinsiyet',r3:'Kural R3: yaş grubu',r4:'Kural R4: birleşik kurallar',paper:'Makale yöntemi (dengelenmiş sınıflandırıcı)'};
 let META,R=null,rule='none',sess=0,ver='r',t=0,playing=false,last=null,sd=null,lastMin=-1,page=0,rows=[],recSess=-1;
@@ -185,12 +186,12 @@ const dayName=iso=>new Date(iso+'T00:00').toLocaleDateString('tr-TR',{weekday:'l
 function setRule(r){rule=r;document.querySelectorAll('#ruleSeg button').forEach(b=>b.classList.toggle('on',b.dataset.r===r));$('ruleHint').textContent=RULES[r][1];
   $('pThreshold').hidden=r!=='threshold';$('pCost').hidden=r!=='cost';$('pLimits').hidden=r==='none';}
 function apply(p){const v={...DEFAULTS,...p};setRule(v.rule);$('risk').value=v.risk;$('threshold').value=v.threshold;$('costR').value=v.costR;$('cap').value=v.cap;$('limit').value=v.limit;
-  $('nSlots').value=v.nSlots;$('slotMin').value=v.slotMin;$('requests').value=v.requests;$('offset').value=String(v.offset);$('buffer').value=v.buffer;$('zone').value=v.zone;sync();}
+  $('nSlots').value=v.nSlots;$('slotMin').value=v.slotMin;$('requests').value=v.requests;$('offset').value=String(v.offset);$('buffer').value=v.buffer;$('zone').value=v.zone;$('zoneEnd').value=v.zoneEnd;sync();}
 function sync(){$('vThreshold').textContent='%'+Math.round(Number($('threshold').value)*100);$('vR').textContent=Number($('costR').value).toLocaleString('tr-TR',{minimumFractionDigits:1});
   const s=META.sources[$('risk').value];$('riskHint').textContent=`AUC ${s.auc.toFixed(2).replace('.',',')} (0,5 şans, 1 mükemmel) · ortalama tahmin %${(s.mean*100).toFixed(0)}, gerçek oran %${(META.no_show_rate*100).toFixed(0)}`;}
 function config(){const n=Number;return {day:$('day').value,risk:$('risk').value,
   rule:{type:rule,threshold:n($('threshold').value),r:n($('costR').value),max_per_slot:n($('cap').value),daily_limit:n($('limit').value)},
-  template:{n_slots:n($('nSlots').value),slot_min:n($('slotMin').value),offset:n($('offset').value),buffer:n($('buffer').value)||null,zone_start:n($('zone').value)||null},
+  template:{n_slots:n($('nSlots').value),slot_min:n($('slotMin').value),offset:n($('offset').value),buffer:n($('buffer').value)||null,zone_start:n($('zone').value)||null,zone_end:n($('zoneEnd').value)||null},
   session:{requests:n($('requests').value),service_mean:n($('svcMean').value),service_cv:n($('svcCv').value),lateness_sd:n($('late').value),seed:n($('seed').value)}};}
 function syncSavePlanButton(){const all=$('day').value==='all';$('savePlan').disabled=all;
   $('saveHint').textContent=all?'DB planı kaydetmek için tek gün seçin.':'Seçili günün slotları ve varsa veri kümesindeki acil olay DB koşu kaydına yazılır.';}
@@ -289,7 +290,7 @@ function delta(k,good,v,b){const d=v-b,p=b?100*d/b:null,cls=(Math.abs(d)<1e-9||g
 function renderOverview(){const c=R.cfg,rl=c.rule,tp=c.template;
   const dayTxt=c.day==='all'?`27 günün hepsi`:dayName(c.day);
   const ruleTxt={none:'kural yok',threshold:`eşik %${Math.round(rl.threshold*100)}, slotta en çok ${rl.max_per_slot} hasta, günde ${rl.daily_limit} overbook slot`,cost:`maliyet kuralı r = ${rl.r}, slotta en çok ${rl.max_per_slot} hasta, günde ${rl.daily_limit} overbook slot`,ev:`havayolu kuralı, slotta en çok ${rl.max_per_slot} hasta, günde ${rl.daily_limit} overbook slot`}[rl.type];
-  $('summary').innerHTML=`<b>${dayTxt}</b>: ${n0(R.baseline.appointments)} gerçek randevu, ${n0(R.baseline.sessions)} oda günlük planına dağıtıldı.<br>Talep varsayımı: oda başına günde ${R.requests} randevu isteği; şablon kapasitesi: ${tp.n_slots} slot x ${tp.slot_min} dk.<br>Risk tahmini: <b>${SRC_TR[c.risk]}</b>. Kural: <b>${ruleTxt}</b>${tp.offset?`, 2. hasta slotun %${tp.offset*100}'i kadar sonra`:''}${tp.buffer?`, ${tp.buffer}. slot boş`:''}${tp.zone_start?`, overbook ${tp.zone_start}. slottan sonra`:''}. ${n1(R.seconds)} saniyede hesaplandı.`;
+  $('summary').innerHTML=`<b>${dayTxt}</b>: ${n0(R.baseline.appointments)} gerçek randevu, ${n0(R.baseline.sessions)} oda günlük planına dağıtıldı.<br>Talep varsayımı: oda başına günde ${R.requests} randevu isteği; şablon kapasitesi: ${tp.n_slots} slot x ${tp.slot_min} dk.<br>Risk tahmini: <b>${SRC_TR[c.risk]}</b>. Kural: <b>${ruleTxt}</b>${tp.offset?`, 2. hasta slotun %${tp.offset*100}'i kadar sonra`:''}${tp.buffer?`, ${tp.buffer}. slot boş`:''}${tp.zone_start||tp.zone_end?`, overbook ${tp.zone_start||1}–${tp.zone_end||tp.n_slots}. slotlar arasında`:''}. ${n1(R.seconds)} saniyede hesaplandı.`;
   const k=R.risk;$('riskCards').innerHTML=[['Randevu sayısı',n0(k.n),'gerçek kayıt'],['AUC',k.auc===null?'-':k.auc.toFixed(3).replace('.',','),'sıralama kalitesi'],['Ortalama tahmin','%'+n1(k.mean_risk*100),'gerçek oran %'+n1(k.no_show_rate*100)],['En yüksek risk','%'+Math.round(k.max_risk*100),'en riskli hasta']]
     .concat(k.flagged_share!==undefined?[['Eşiğin üstündekiler','%'+n1(k.flagged_share*100),'kural yalnız bunlara işler']]:[]).map(x=>`<div class="kc"><h4>${x[0]}</h4><div class="v">${x[1]}</div><div class="s">${x[2]}</div></div>`).join('');
   $('riskNote').hidden=!(k.mean_risk>k.no_show_rate*1.5);$('riskNote').textContent='Ortalama tahmin gerçek gelmeme oranından çok yüksek: bu olasılıklar kalibre değil, gerçek olasılık bekleyen kurallar gereğinden fazla overbook eder.';
@@ -312,7 +313,7 @@ function renderRows(){const PS=50,np=Math.max(1,Math.ceil(rows.length/PS));page=
    rows.slice(page*PS,(page+1)*PS).map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${pc(r[4])}</td><td>${pc(r[5])}</td><td>${pc(r[6])}</td><td>${pc(r[7])}</td><td>${pc(r[8])}</td><td>${pc(r[9])}</td><td>${pc(r[10])}</td><td>${r[11]?'hayır':'evet'}</td><td>${r[12]+1}</td><td>${r[13]<0?'-':r[13]+1}</td><td>${w(r[15],r[14])}</td><td>${r[18]<0?'-':r[18]+1}</td><td>${w(r[20],r[19])}</td><td>${r[22]?'evet':''}</td><td>${status(r)}</td></tr>`).join('');}
 
 function ruleName(){const rl=R.cfg.rule;return {none:'Kural yok',threshold:`Eşik kuralı (risk ≥ %${Math.round(rl.threshold*100)})`,cost:`Maliyet kuralı (r = ${String(rl.r).replace('.',',')})`,ev:'Havayolu kuralı'}[rl.type];}
-function summaryLine(){const tp=R.cfg.template;return `Kural: ${ruleName()} · Risk: ${SRC_TR[R.cfg.risk]} · ${tp.n_slots} slot x ${tp.slot_min} dk`+(tp.offset?' · kaydırmalı':'')+(tp.buffer?' · tamponlu':'');}
+function summaryLine(){const tp=R.cfg.template;return `Kural: ${ruleName()} · Risk: ${SRC_TR[R.cfg.risk]} · ${tp.n_slots} slot x ${tp.slot_min} dk`+(tp.offset?' · kaydırmalı':'')+(tp.buffer?` · ${tp.buffer}. slot tampon`:'')+(tp.zone_start||tp.zone_end?` · overbook ${tp.zone_start||1}–${tp.zone_end||tp.n_slots}. slotlar`:'');}
 function render(){const resume=playing&&sd;renderOverview();const single=R.cfg.day!=='all';$('eventLogOpen').hidden=!single;$('compareOpen').hidden=!single;$('status').className='';
   $('status').textContent=single?`Güncel: ${n0(R.baseline.appointments)} randevu ${n1(R.seconds)} saniyede simüle edildi.${R.simulation_run_id?` DB run #${R.simulation_run_id} kaydedildi.`:''} Bir odanın gününü başlatabilirsiniz.`:`Güncel: ${n0(R.baseline.appointments)} randevu ${n1(R.seconds)} saniyede simüle edildi.`;
   if(single){$('viewD').hidden=false;$('viewO').hidden=true;$('tabD').classList.add('on');$('tabO').classList.remove('on');setupRoom();if(resume){playing=true;last=null;$('play').textContent='Duraklat';update(true);}}
@@ -324,7 +325,7 @@ async function init(){META=await (await fetch('/api/meta')).json();
   $('risk').innerHTML=Object.entries(META.sources).map(([k,s])=>`<option value="${k}">${SRC_TR[k]} (AUC ${s.auc.toFixed(2).replace('.',',')})</option>`).join('');
   $('ruleSeg').innerHTML=Object.entries(RULES).map(([k,v])=>`<button data-r="${k}">${v[0]}</button>`).join('');document.querySelectorAll('#ruleSeg button').forEach(b=>b.onclick=()=>setRule(b.dataset.r));
   $('presets').innerHTML=PRESETS.map((p,i)=>`<button class="pre" data-i="${i}">${p[0]}</button>`).join('');document.querySelectorAll('#presets button').forEach(b=>b.onclick=()=>{apply(PRESETS[b.dataset.i][1]);run();});
-  ['threshold','costR','risk'].forEach(id=>$(id).oninput=sync);['day','risk','cap','limit','nSlots','slotMin','offset','buffer','zone','requests','svcMean','svcCv','late','seed','threshold','costR'].forEach(id=>$(id).addEventListener('change',schedule));
+  ['threshold','costR','risk'].forEach(id=>$(id).oninput=sync);['day','risk','cap','limit','nSlots','slotMin','offset','buffer','zone','zoneEnd','requests','svcMean','svcCv','late','seed','threshold','costR'].forEach(id=>$(id).addEventListener('change',schedule));
   document.querySelectorAll('#ruleSeg button').forEach(b=>b.addEventListener('click',schedule));
   $('tabD').onclick=()=>{if(R&&R.cfg.day!=='all'){$('viewD').hidden=false;$('viewO').hidden=true;$('tabD').classList.add('on');$('tabO').classList.remove('on');}else $('status').textContent='Oda görünümü için tek bir gün seçip "Uygula ve çalıştır"a basın.';};
   $('tabO').onclick=()=>{if(R){$('viewD').hidden=true;$('viewO').hidden=false;$('tabO').classList.add('on');$('tabD').classList.remove('on');}};
