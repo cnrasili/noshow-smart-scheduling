@@ -10,9 +10,9 @@
 .top h1{margin:0;font-size:21px;font-weight:700}.top p{margin:2px 0 8px;opacity:.9;font-size:13px}
 .tabs{display:flex;gap:6px}.tabs button{border:0;background:rgba(255,255,255,.16);color:#fff;padding:9px 18px;border-radius:10px 10px 0 0;font-size:14px;font-weight:600;cursor:pointer}
 .tabs button.on{background:var(--bg);color:var(--ink)}
-.layout{display:grid;grid-template-columns:minmax(520px,32vw) minmax(0,1fr);gap:14px;width:100%;max-width:1800px;margin:0 auto;padding:12px 18px;flex:1;min-height:0}.side{overflow:auto;min-height:0;padding-right:4px}main{min-height:0;overflow:auto;display:flex;flex-direction:column}
+.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;width:100%;max-width:1800px;margin:0 auto;padding:12px 18px;flex:1;min-height:0}.side{overflow:auto;min-height:0;padding-right:4px}main{min-width:0;min-height:0;overflow:auto;display:flex;flex-direction:column}
 .side{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start;align-content:start}.side .sc{display:flex;flex-direction:column;gap:10px;min-width:0}.side .box{margin:0}
-.side .grid2{grid-template-columns:1fr 1fr}@media (max-width:1250px){.layout{grid-template-columns:330px minmax(0,1fr)}.side{grid-template-columns:1fr}}
+.side .grid2{grid-template-columns:1fr 1fr}@media (max-width:1250px){.layout{grid-template-columns:minmax(0,1fr)}.side{grid-template-columns:1fr}}
 @media (max-width:1050px),(max-height:700px){body{height:auto;overflow:auto}.layout{grid-template-columns:1fr;height:auto}.side,main{overflow:visible}#viewD{height:auto!important}.d-rooms{grid-template-columns:1fr!important}}
 .side .box,.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
 .side .box{padding:12px 14px;margin-bottom:12px}.side h3{margin:0 0 8px;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--mute)}
@@ -59,13 +59,23 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 .clock{font-size:34px}.ctrl .ctl.sub{margin-top:8px}.pc.big{padding:10px}.empty{padding:16px 4px!important}
 #cmp{overflow-x:auto}#cmp th,#cmp td{padding:4px 5px;font-size:12px}
 [hidden]{display:none!important}
+.settings-open{margin-left:auto;width:44px;height:44px;padding:0;display:grid;place-items:center;border:1px solid rgba(255,255,255,.3);border-radius:10px;background:rgba(255,255,255,.16);color:#fff}.settings-open svg,#settingsClose svg{width:20px;height:20px}
+.settings-open:focus-visible,#settingsClose:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+#settingsDialog{width:min(920px,calc(100vw - 32px));max-height:calc(100vh - 40px);padding:0;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);box-shadow:var(--shadow);overflow:hidden}
+#settingsDialog::backdrop{background:rgba(0,0,0,.58);backdrop-filter:blur(2px)}
+.settings-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}.settings-head h2{margin:0;font-size:16px}
+#settingsClose{width:44px;height:44px;padding:0;display:grid;place-items:center;flex:none}
+#settingsDialog .side{max-height:calc(100vh - 108px);overflow:auto;padding:12px 16px 16px;grid-template-columns:1fr 1fr}
+@media (max-width:700px){#settingsDialog{width:calc(100vw - 20px);max-height:calc(100vh - 20px)}#settingsDialog .side{max-height:calc(100vh - 88px);grid-template-columns:1fr}}
 </style></head><body>
 <div class="top">
 <h1>Akıllı Randevu Simülasyonu</h1>
-<p>Bir polikliniğin gün içindeki hasta akışını 15 dakikalık adımlarla izleyin; soldaki ayarlar değiştikçe sonuç kendiliğinden güncellenir.</p>
-<div class="tabs"><button id="tabD" class="on">Bir odanın günü</button><button id="tabO">Tüm odalar ve sonuçlar</button></div>
+<p>Bir polikliniğin gün içindeki hasta akışını 15 dakikalık adımlarla izleyin; ayarları sağ üstteki çarktan açın.</p>
+<div class="tabs"><button id="tabD" class="on">Bir odanın günü</button><button id="tabO">Tüm odalar ve sonuçlar</button><button id="settingsOpen" class="settings-open" type="button" aria-label="Simülasyon ayarlarını aç" title="Simülasyon ayarları"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33h-.08a1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51h-.08a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82v-.08a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1v-.08a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div>
 </div>
 <div class="layout">
+<dialog id="settingsDialog" aria-labelledby="settingsTitle">
+<div class="settings-head"><h2 id="settingsTitle">Simülasyon ayarları</h2><button id="settingsClose" type="button" aria-label="Ayarları kapat" title="Kapat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
 <aside class="side">
 <div class="sc">
 <div class="box"><h3>Hazır ayarlar</h3><div id="presets"></div></div>
@@ -98,6 +108,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 <div class="hint" style="margin-bottom:6px">Ayarlar değiştikçe simülasyon kendiliğinden yeniden hesaplanır.</div>
 </div>
 </aside>
+</dialog>
 
 <main>
 <div id="status">Hesaplanıyor...</div>
@@ -318,6 +329,9 @@ async function init(){META=await (await fetch('/api/meta')).json();
   document.querySelectorAll('#ruleSeg button').forEach(b=>b.addEventListener('click',schedule));
   $('tabD').onclick=()=>{if(R&&R.cfg.day!=='all'){$('viewD').hidden=false;$('viewO').hidden=true;$('tabD').classList.add('on');$('tabO').classList.remove('on');}else $('status').textContent='Oda görünümü için tek bir gün seçip "Uygula ve çalıştır"a basın.';};
   $('tabO').onclick=()=>{if(R){$('viewD').hidden=true;$('viewO').hidden=false;$('tabO').classList.add('on');$('tabD').classList.remove('on');}};
+  const settingsDialog=$('settingsDialog');$('settingsOpen').onclick=()=>{settingsDialog.showModal();$('settingsClose').focus();};
+  $('settingsClose').onclick=()=>settingsDialog.close();settingsDialog.addEventListener('click',e=>{if(e.target===settingsDialog)settingsDialog.close();});
+  settingsDialog.addEventListener('close',()=>$('settingsOpen').focus());
   $('savePlan').onclick=()=>run(true);
   $('play').onclick=()=>{const v=sd[ver];if(t>=v.tEnd){t=0;lastMin=-1;}playing=!playing;last=null;$('play').textContent=playing?'Duraklat':(t>0?'Devam et':'Simülasyonu başlat');update(true);};
   $('step').onclick=()=>{const v=sd[ver];playing=false;$('play').textContent='Devam et';t=Math.min(v.tEnd,Math.floor(t)+1);update(true);};$('nextWait').onclick=jumpToNextWait;$('reshuffle').onclick=()=>{$('seed').value=(Number($('seed').value)+1)%1000;run();};
