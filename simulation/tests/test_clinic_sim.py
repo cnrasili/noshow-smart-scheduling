@@ -106,7 +106,31 @@ def test_life_threatening_emergency_pauses_and_resumes_consultation() -> None:
     assert rows[2]["start"] == 2.0
     assert rows[2]["end"] == 5.0
     assert rows[1]["start"] == 13.0  # resumed care comes before ordinary waiting patients
+    assert rows[0]["service_intervals"] == [[0.0, 2.0], [5.0, 13.0]]
+    assert result["emergency"] is None
     assert result["overtime"] == 3.0
+
+
+def test_synthetic_emergency_event_is_reported_separately() -> None:
+    cfg = SessionConfig(n_slots=1, requests=1)
+    result = simulate_session(
+        cfg,
+        fixed_interval(),
+        draws([0.0], [10.0]),
+        detail=True,
+        emergency={"arrival": 2.0, "duration": 3.0},
+    )
+
+    assert result["detail"][0]["service_intervals"] == [[0.0, 2.0], [5.0, 13.0]]
+    assert result["detail"][0]["interruptions"] == 1
+    assert result["emergency"] == {
+        "arrival": 2.0,
+        "duration": 3.0,
+        "start": 2.0,
+        "end": 5.0,
+        "interrupted_patient": 0,
+        "interruption_count": 1,
+    }
 
 
 def test_threshold_fills_empty_slot_blocks_low_risk_and_obeys_daily_limit() -> None:

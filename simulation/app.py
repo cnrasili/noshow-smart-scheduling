@@ -1,4 +1,4 @@
-"""Interactive daily simulation: choose a date, lunch window, risk source, booking rule and template,
+"""Interactive daily simulation: choose a date, risk source, booking rule and template,
 then SimPy assigns that day's real appointment records across a synthetic 08:00–17:00 schedule.
 
     python app.py              # opens the simulation in its own window (like a desktop program)
@@ -112,8 +112,8 @@ def session_config(cfg: dict) -> SessionConfig:
     s, t = cfg.get("session", {}), cfg.get("template", {})
     n_slots = int(t.get("n_slots", 32))
     slot_min = float(t.get("slot_min", 15))
-    lunch_after = float(s.get("lunch_after_min", 240))
-    lunch_duration = float(s.get("lunch_duration_min", 60))
+    lunch_after = 240.0
+    lunch_duration = 60.0
     available_slots = int(lunch_after // slot_min) + int((480 - lunch_after) // slot_min)
     if n_slots > available_slots:
         raise ValueError(
@@ -123,7 +123,7 @@ def session_config(cfg: dict) -> SessionConfig:
     return SessionConfig(
         n_slots=n_slots,
         slot_min=slot_min,
-        lunch_after_min=float(s.get("lunch_after_min", 240)),
+        lunch_after_min=lunch_after,
         lunch_duration_min=lunch_duration,
         service_mean=float(s.get("service_mean", 7.5)),
         service_cv=float(s.get("service_cv", 0.5)),
@@ -194,7 +194,13 @@ def kpis(a):
     }
 
 
-def simulate_dates(dates, cfg: dict, detail: bool, persist_plan: bool = False):
+def simulate_dates(
+    dates,
+    cfg: dict,
+    detail: bool,
+    persist_plan: bool = False,
+    emergency: dict | None = None,
+):
     risk_col = SOURCES[cfg.get("risk", "rf")][0]
     base_cfg = session_config(cfg)
     rule_cfg = base_cfg
@@ -205,7 +211,7 @@ def simulate_dates(dates, cfg: dict, detail: bool, persist_plan: bool = False):
     policy = build_policy(cfg.get("rule", {}))
     seed0 = int(cfg.get("session", {}).get("seed", 0))
     data = pool()
-    per_day, records, tot0, tot1 = [], [], empty_acc(), empty_acc()
+    per_day, records, emergency_events, tot0, tot1 = [], [], [], empty_acc(), empty_acc()
     simulation_run_id = None
     for date in dates:
         day = data[data["AppointmentDay"] == date]
@@ -214,6 +220,11 @@ def simulate_dates(dates, cfg: dict, detail: bool, persist_plan: bool = False):
         a0, a1 = empty_acc(), empty_acc()
 
         def simulate_part(s, part, draws, c0, c1, day_accumulators, totals, stored_plans=None):
+            session_emergency = (
+                {key: emergency[key] for key in ("arrival", "duration")}
+                if emergency is not None and s == 0
+                else None
+            )
             plan_kwargs = (
                 (
                     {
@@ -234,6 +245,7 @@ def simulate_dates(dates, cfg: dict, detail: bool, persist_plan: bool = False):
                 draws,
                 detail=detail,
                 layout=base_layout,
+                emergency=session_emergency,
                 **plan_kwargs[0],
             )
             r1 = simulate_session(
@@ -242,8 +254,28 @@ def simulate_dates(dates, cfg: dict, detail: bool, persist_plan: bool = False):
                 draws,
                 detail=detail,
                 layout=rule_layout,
+                emergency=session_emergency,
                 **plan_kwargs[1],
             )
+            if session_emergency is not None:
+
+                def event_for(result):
+                    event = result["emergency"].copy()
+                    interrupted = event["interrupted_patient"]
+                    event["interrupted_appointment_id"] = (
+                        int(part.iloc[interrupted]["AppointmentID"])
+                        if interrupted is not None
+                        else None
+                    )
+                    return event
+
+                emergency_events.append(
+                    {
+                        "session": s,
+                        "baseline": event_for(r0),
+                        "rule": event_for(r1),
+                    }
+                )
             for acc, tot, r, c in (
                 (day_accumulators[0], totals[0], r0, base_cfg),
                 (day_accumulators[1], totals[1], r1, rule_cfg),
@@ -252,6 +284,11 @@ def simulate_dates(dates, cfg: dict, detail: bool, persist_plan: bool = False):
                 add(tot, r, len(part), c.session_min)
             if detail:
                 rows = [[-1, None, None, None, 0] * 2 for _ in range(len(part))]
+                service_intervals = {
+                    0: [[] for _ in range(len(part))],
+                    5: [[] for _ in range(len(part))],
+                }
+                interruption_counts = {0: [0] * len(part), 5: [0] * len(part)}
                 for off, r in ((0, r0), (5, r1)):
                     extra_bookings = set(r["extra_bookings"])
                     for p in r["detail"]:
@@ -262,6 +299,11 @@ def simulate_dates(dates, cfg: dict, detail: bool, persist_plan: bool = False):
                             round(p["end"], 1),
                             int(p["patient"] in extra_bookings),
                         ]
+                        service_intervals[off][p["patient"]] = [
+                            [round(start, 1), round(end, 1)]
+                            for start, end in p["service_intervals"]
+                        ]
+                        interruption_counts[off][p["patient"]] = p["interruptions"]
                     for i, slot in r["no_shows"]:
                         rows[i][off] = int(slot)
                     for i, slot, _, arrival in r["late_rejected_patients"]:
@@ -279,6 +321,10 @@ def simulate_dates(dates, cfg: dict, detail: bool, persist_plan: bool = False):
                             int(rec["y"]),
                             s,
                             *rows[i],
+                            service_intervals[0][i],
+                            service_intervals[5][i],
+                            interruption_counts[0][i],
+                            interruption_counts[5][i],
                         ]
                     )
 
@@ -377,6 +423,7 @@ def simulate_dates(dates, cfg: dict, detail: bool, persist_plan: bool = False):
         kpis(tot0),
         kpis(tot1),
         records,
+        emergency_events,
         base_cfg,
         rule_cfg,
         risk_col,
@@ -400,6 +447,30 @@ def risk_stats(dates, risk_col: str, rule: dict):
     return out
 
 
+def parse_emergency_config(cfg: dict, day, persist_plan: bool) -> dict | None:
+    request = cfg.get("emergency", {})
+    if not request.get("enabled"):
+        return None
+    if day == "all":
+        raise ValueError("show a synthetic emergency on one selected day at a time")
+    if persist_plan:
+        raise ValueError("disable the synthetic emergency before saving a plan to the database")
+    try:
+        time_text = str(request["time"])
+        parsed = datetime.strptime(time_text, "%H:%M")
+        arrival = parsed.hour * 60 + parsed.minute - 8 * 60
+        duration = float(request["duration"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError("enter an emergency time and a duration from 3 to 15 minutes") from exc
+    if not 0 <= arrival < 540:
+        raise ValueError("the synthetic emergency must arrive between 08:00 and 17:00")
+    if 240 <= arrival < 300:
+        raise ValueError("the synthetic emergency cannot arrive during the 12:00–13:00 lunch break")
+    if not np.isfinite(duration) or not 3 <= duration <= 15:
+        raise ValueError("synthetic emergency duration must be between 3 and 15 minutes")
+    return {"arrival": float(arrival), "duration": duration, "time": time_text}
+
+
 def run(cfg: dict) -> dict:
     started = time.time()
     data = pool()
@@ -410,16 +481,18 @@ def run(cfg: dict) -> dict:
     persist_plan = bool(cfg.get("persist_plan", False))
     if persist_plan and not detail:
         raise ValueError("save a simulation plan for one selected day at a time")
+    emergency = parse_emergency_config(cfg, day, persist_plan)
     (
         per_day,
         base,
         rule,
         records,
+        emergency_events,
         base_cfg,
         rule_cfg,
         risk_col,
         simulation_run_id,
-    ) = simulate_dates(dates, cfg, detail, persist_plan=persist_plan)
+    ) = simulate_dates(dates, cfg, detail, persist_plan=persist_plan, emergency=emergency)
     return {
         "baseline": base,
         "rule": rule,
@@ -434,6 +507,12 @@ def run(cfg: dict) -> dict:
         "days": len(dates),
         "requests": rule_cfg.n_requests,
         "simulation_run_id": simulation_run_id,
+        "emergency": {
+            "enabled": emergency is not None,
+            "time": emergency["time"] if emergency else None,
+            "duration": emergency["duration"] if emergency else None,
+            "events": emergency_events,
+        },
         "seconds": round(time.time() - started, 1),
     }
 
