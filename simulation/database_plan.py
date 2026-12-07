@@ -30,7 +30,7 @@ def persist_and_load_plan(
     assignments: Sequence[PlanAssignment],
     slot_counts: Mapping[str, int],
     session_factory: Callable[[], Any] | None = None,
-) -> tuple[int, dict[tuple[str, int], StoredSessionPlan]]:
+) -> tuple[int, dict[tuple[str, int], StoredSessionPlan], dict[str, Any]]:
     """Save one isolated run, then rebuild its plans from the rows read back from DB."""
     if not appointment_numbers_by_session or not slot_counts:
         raise ValueError("a simulation plan needs appointments and policy slot counts")
@@ -150,6 +150,12 @@ def persist_and_load_plan(
             if len(stored) != len(assignments):
                 raise RuntimeError("saved simulation plan is incomplete")
 
+            stored_parameters = session.scalar(
+                select(SimulationRun.parameters).where(SimulationRun.id == run_id)
+            )
+            if not isinstance(stored_parameters, dict):
+                raise RuntimeError("saved simulation parameters are missing")
+
             assigned_by_plan: dict[tuple[str, int], set[int]] = {key: set() for key in plans}
             for row in stored:
                 key = (row.policy_key, row.session_index)
@@ -180,4 +186,4 @@ def persist_and_load_plan(
                     patient_index for _, patient_index in patients
                 ]
 
-    return run_id, plans
+    return run_id, plans, stored_parameters

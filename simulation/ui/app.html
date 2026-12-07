@@ -94,7 +94,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 <div class="hint">40 günlük talep / 32 slot, 16 slot / 20 talep olan 4 saatlik varsayımla aynı %25 ek talep baskısını korur. Muayene süreleri log-normal dağılımdan üretilir; 5–10 dk tipik aralık, çekilişler 3–15 dk ile sınırlıdır. Veride hekim bilgisi, muayene süresi ve geç kalma yoktur. Sistem tek departmandır (General Practice); kapasite muayene odalarıyla temsil edilir ve bir günün hastaları odalara rastgele dağıtılır. Son iki değer simüle edilir.</div></details></div>
 <div class="box"><h3>6. Acil vaka demosu</h3><label style="display:flex;align-items:center;gap:7px"><input type="checkbox" id="emergencyEnabled" style="width:auto">Sentetik, hayatı tehdit eden acil vaka ekle</label>
 <div class="grid2"><div><label for="emergencyTime">Acil geliş saati</label><input type="time" id="emergencyTime" value="08:02" disabled></div><div><label for="emergencyDuration">Muayene süresi (dk)</label><input type="number" id="emergencyDuration" min="3" max="15" value="5" disabled></div></div>
-<div class="hint" id="emergencyHint">Varsayılan kapalı. Açınca tek güne, 08:00–17:00 arasına eklenir; 12:00–13:00 öğle arasına gelemez. DB planı kaydı bu senaryoda kapalıdır.</div></div>
+<div class="hint" id="emergencyHint">Varsayılan kapalı. Açınca tek güne, 08:00–17:00 arasına eklenir; 12:00–13:00 öğle arasına gelemez. Kaydedilen koşuda olay bilgisi randevu planıyla saklanır.</div></div>
 <div class="hint" style="margin-bottom:6px">Ayarlar değiştikçe simülasyon kendiliğinden yeniden hesaplanır.</div>
 </div>
 </aside>
@@ -182,14 +182,13 @@ function config(){const n=Number;return {day:$('day').value,risk:$('risk').value
   template:{n_slots:n($('nSlots').value),slot_min:n($('slotMin').value),offset:n($('offset').value),buffer:n($('buffer').value)||null,zone_start:n($('zone').value)||null},
   session:{requests:n($('requests').value),service_mean:n($('svcMean').value),service_cv:n($('svcCv').value),lateness_sd:n($('late').value),seed:n($('seed').value)},
   emergency:{enabled:$('emergencyEnabled').checked,time:$('emergencyTime').value,duration:n($('emergencyDuration').value)}};}
-function syncSavePlanButton(){const all=$('day').value==='all',emergency=$('emergencyEnabled').checked;$('savePlan').disabled=all||emergency;
-  $('saveHint').textContent=all?'DB planı kaydetmek için tek gün seçin.':(emergency?'Sentetik acil vaka açıkken DB planı kaydedilemez.':'Her kayıt yeni bir simülasyon çalıştırması oluşturur.');}
+function syncSavePlanButton(){const all=$('day').value==='all',emergency=$('emergencyEnabled').checked;$('savePlan').disabled=all;
+  $('saveHint').textContent=all?'DB planı kaydetmek için tek gün seçin.':(emergency?'Acil vaka olayı ve randevu planı aynı DB koşu kaydında saklanır.':'Her kayıt yeni bir simülasyon çalıştırması oluşturur.');}
 function syncEmergencyControls(){const enabled=$('emergencyEnabled').checked,all=$('day').value==='all';$('emergencyTime').disabled=!enabled;$('emergencyDuration').disabled=!enabled;
-  $('emergencyHint').textContent=all?'Acil vaka demosu için tek gün seçin.':(enabled?'Sentetik vaka seçilen günün ilk odasına eklenir. Süre 3–15 dk; öğle arasında vaka başlatılamaz.':'Varsayılan kapalı. Açınca tek güne, 08:00–17:00 arasına eklenir; 12:00–13:00 öğle arasına gelemez. DB planı kaydı bu senaryoda kapalıdır.');
+  $('emergencyHint').textContent=all?'Acil vaka demosu için tek gün seçin.':(enabled?'Sentetik vaka seçilen günün ilk odasına eklenir. Süre 3–15 dk; öğle arasında vaka başlatılamaz. Kaydedersen olay bilgisi DB koşu kaydına yazılır.':'Varsayılan kapalı. Açınca tek güne, 08:00–17:00 arasına eklenir; 12:00–13:00 öğle arasına gelemez. Kaydedilen koşuda olay bilgisi randevu planıyla saklanır.');
   syncSavePlanButton();}
 async function run(savePlan=false){const requestCfg=config(),cfg={...requestCfg},st=$('status');
   if(cfg.emergency.enabled&&cfg.day==='all'){st.className='err';st.textContent='Acil vaka demosu için tek gün seçin.';return;}
-  if(savePlan&&cfg.emergency.enabled){st.className='err';st.textContent='DB planını kaydetmek için acil vaka demosunu kapatın.';return;}
   if(savePlan)cfg.persist_plan=true;st.className='';st.innerHTML='SimPy çalışıyor'+(cfg.day==='all'?' (27 günün hepsi, birkaç saniye sürer)':'')+'...';
   if(savePlan){$('savePlan').disabled=true;$('saveHint').textContent='Plan DB’ye kaydediliyor...';}
   try{const res=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cfg)});const j=await res.json();if(j.error)throw new Error(j.error);R=j;R.cfg=requestCfg;render();if(j.simulation_run_id)$('saveHint').textContent=`DB kaydı oluşturuldu · run #${j.simulation_run_id}`;}

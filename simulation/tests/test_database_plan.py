@@ -60,21 +60,33 @@ def assignments(first_slot: int) -> list[PlanAssignment]:
 
 
 def test_saved_runs_are_separate_and_plan_is_read_back(session_factory) -> None:
+    emergency_event = {
+        "kind": "life_threatening",
+        "arrival": 2.0,
+        "time": "08:02",
+        "duration": 5.0,
+    }
     kwargs = {
         "appointment_date": date(2016, 1, 2),
-        "parameters": {"session_start": "08:00"},
+        "parameters": {"session_start": "08:00", "emergency_event": emergency_event},
         "appointment_numbers_by_session": {0: [100, 101]},
         "slot_counts": {"baseline": 2, "rule": 2},
         "session_factory": session_factory,
     }
-    first_id, first_plan = persist_and_load_plan(**kwargs, assignments=assignments(0))
-    second_id, second_plan = persist_and_load_plan(**kwargs, assignments=assignments(1))
+    first_id, first_plan, first_parameters = persist_and_load_plan(
+        **kwargs, assignments=assignments(0)
+    )
+    second_id, second_plan, second_parameters = persist_and_load_plan(
+        **kwargs, assignments=assignments(1)
+    )
 
     assert first_id != second_id
     assert first_plan[("baseline", 0)].booked_slots == [[0], [1]]
     assert first_plan[("baseline", 0)].appointment_minutes == {0: 0, 1: 15}
+    assert first_parameters["emergency_event"] == emergency_event
     assert second_plan[("baseline", 0)].booked_slots == [[1], [0]]
     assert second_plan[("baseline", 0)].appointment_minutes == {0: 15, 1: 0}
+    assert second_parameters["emergency_event"] == emergency_event
     with session_factory() as session:
         assert session.scalar(select(func.count()).select_from(SimulationRun)) == 2
         assert (
@@ -84,7 +96,7 @@ def test_saved_runs_are_separate_and_plan_is_read_back(session_factory) -> None:
 
 def test_database_loaded_time_drives_simulation(session_factory) -> None:
     stored_at = datetime(2016, 1, 2, 8, 4)
-    plan_id, plans = persist_and_load_plan(
+    plan_id, plans, _ = persist_and_load_plan(
         appointment_date=date(2016, 1, 2),
         parameters={},
         appointment_numbers_by_session={0: [100]},
