@@ -145,6 +145,19 @@ def test_threshold_fills_empty_slot_blocks_low_risk_and_obeys_daily_limit() -> N
     assert deferred == 1
 
 
+def test_overbooks_fill_base_slots_then_balance_across_day_halves() -> None:
+    cfg = SessionConfig(n_slots=32, requests=40)
+    d = draws([0.9] * 40, [5.0] * 40)
+
+    slots, deferred = book(cfg, threshold_rule(0.3, daily_limit=8), d)
+
+    overbooked = {i for i, patients in enumerate(slots) if len(patients) > 1}
+    assert all(slots)
+    assert overbooked == {0, 1, 2, 3, 16, 17, 18, 19}
+    assert sum(i < 16 for i in overbooked) == sum(i >= 16 for i in overbooked) == 4
+    assert deferred == 0
+
+
 def test_extra_bookings_only_marks_added_patients_including_no_shows() -> None:
     cfg = SessionConfig(n_slots=2, requests=4)
     d = draws([0.0] * 4, [5.0] * 4)
@@ -158,7 +171,7 @@ def test_extra_bookings_only_marks_added_patients_including_no_shows() -> None:
     )
 
     assert result["overbooked_slots"] == 2
-    assert result["extra_bookings"] == [1, 3]
+    assert result["extra_bookings"] == [2, 3]
 
 
 def test_generated_service_times_stay_in_configured_bounds() -> None:
