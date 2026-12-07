@@ -236,12 +236,16 @@ function drawStrip(){const v=sd[ver],lunch=720,lunchEnd=780,dayEnd=17*60;
   if(v.emergency){const m=v.emergency.arrival,slot=m<240?Math.floor(m/v.slotMin):amSlots+Math.floor((m-300)/v.slotMin),isAm=slot<amSlots,target=$(`${isAm?'stripAM':'stripPM'}-${isAm?slot:slot-amSlots}`);if(target){const tag=document.createElement('span');tag.className='emergency-tag';tag.textContent='ACİL';tag.title=`Sentetik acil vaka · ${fm(m)}`;target.appendChild(tag);}}
   $('noslot').hidden=!v.noslot.length;$('noslot').innerHTML=v.noslot.length?`<b>${v.noslot.length} hastaya bu odada yer bulunamadı</b> (başka güne yazılır): ${v.noslot.map(p=>'Hasta '+p.n).join(', ')}.`:'';}
 const avCol=s=>({waiting:'var(--waiting)',room:'var(--room)'}[s]||'var(--planned)');
+function setTimelineLine(line,strip,progress){const slots=strip.children;if(!slots.length)return;
+  const position=Math.max(0,Math.min(1,progress))*slots.length,index=Math.min(Math.floor(position),slots.length-1),within=position-index;
+  const current=slots[index].getBoundingClientRect(),next=slots[index+1]?.getBoundingClientRect(),wrap=line.parentElement.getBoundingClientRect(),end=next?next.left:current.right;
+  line.style.left=(current.left-wrap.left+(end-current.left)*within)+'px';}
 function update(force){const v=sd[ver],T=v.T;const mi=Math.floor(t);$('nextWait').disabled=!v.seen.some(p=>p.start>p.ready);
   $('clock').textContent=fm(t);$('progbar').style.width=Math.min(100,100*t/v.tEnd)+'%';
   const amLine=$('nowlineAM'),pmLine=$('nowlinePM'),amStrip=$('stripAM'),pmStrip=$('stripPM');
-  if(v.lunchAfter===null||t<v.lunchAfter){const frac=Math.max(0,Math.min(1,t/(v.lunchAfter||v.T)));amLine.style.left=(amStrip.offsetLeft+frac*amStrip.offsetWidth)+'px';amLine.style.display='';pmLine.style.display='none';}
+  if(v.lunchAfter===null||t<v.lunchAfter){const frac=Math.max(0,Math.min(1,t/(v.lunchAfter||v.T)));setTimelineLine(amLine,amStrip,frac);amLine.style.display='';pmLine.style.display='none';}
   else if(t<v.lunchEnd){amLine.style.display='none';pmLine.style.display='none';}
-  else{const frac=Math.max(0,Math.min(1,(t-v.lunchEnd)/(v.planned-v.lunchAfter))),sw=pmStrip;pmLine.style.left=(sw.offsetLeft+frac*sw.offsetWidth)+'px';pmLine.style.display='';amLine.style.display='none';}
+  else{const frac=Math.max(0,Math.min(1,(t-v.lunchEnd)/(v.planned-v.lunchAfter)));setTimelineLine(pmLine,pmStrip,frac);pmLine.style.display='';amLine.style.display='none';}
   let done=0,wait=[],paused=[],room=null,no=0,lateCount=0,started=0,wsum=0;
   const activeEmergency=v.emergency&&v.emergency.start!=null&&t>=v.emergency.start&&t<v.emergency.end;
   for(const p of v.ps){const c=$('chip'+p.n);let s='planned';
