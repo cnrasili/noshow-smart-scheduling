@@ -9,7 +9,7 @@
 .top{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;padding:10px 24px 0;flex:none}
 .top h1{margin:0;font-size:21px;font-weight:700}.top p{margin:2px 0 8px;opacity:.9;font-size:13px}
 .tabs{display:flex;gap:6px}.tabs button{border:0;background:rgba(255,255,255,.16);color:#fff;padding:9px 18px;border-radius:10px 10px 0 0;font-size:14px;font-weight:600;cursor:pointer}
-.tabs button.on{background:var(--bg);color:var(--ink)}
+.tabs button.on{background:var(--bg);color:var(--ink)}.tab-compact{display:none}
 .layout{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;width:100%;max-width:1800px;margin:0 auto;padding:12px 18px;flex:1;min-height:0}.side{overflow:auto;min-height:0;padding-right:4px}main{min-width:0;min-height:0;overflow:auto;display:flex;flex-direction:column}
 .side{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start;align-content:start}.side .sc{display:flex;flex-direction:column;gap:10px;min-width:0}.side .box{margin:0}
 .side .grid2{grid-template-columns:1fr 1fr}@media (max-width:1250px){.layout{grid-template-columns:minmax(0,1fr)}.side{grid-template-columns:1fr}}
@@ -39,9 +39,9 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px}
 .stripwrap{position:relative}.strip-row{margin-bottom:8px}.strip-row-head{display:flex;justify-content:space-between;gap:8px;margin:0 2px 3px;font-size:11px;color:var(--mute)}.strip-row-head b{color:var(--ink)}.lunch-gap{padding:4px 8px;margin:2px 0 8px;border-radius:7px;background:var(--line);color:var(--mute);font-size:11px;text-align:center}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--mute);margin-top:10px}.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 .rooms{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media (max-width:1000px){.rooms{grid-template-columns:1fr}}
-#viewD{display:flex;flex-direction:column;height:100%;min-height:0}.d-rooms{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr);gap:10px}.d-rooms>.card,.d-right>.card{min-height:0;overflow:auto;margin-bottom:0}.d-right{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto}.d-right>.card:first-child{flex:1 1 130px;min-height:130px;overflow:auto}.d-right>.card:last-child{flex:none;overflow:visible}.d-rooms>.card.room{overflow:auto}
+#viewD{display:flex;flex-direction:column;height:100%;min-height:0}.d-rooms{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.d-rooms>.card{min-height:0;overflow:auto;margin-bottom:0}.d-rooms>.card.room{overflow:auto}
 .room{}.room h2{display:flex;align-items:center;gap:8px}.empty{color:var(--mute);padding:34px 4px;text-align:center;font-size:15px}
-.pc{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:var(--card)}
+.pc{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:var(--card)}.pc.big{margin-bottom:0}#waitBox{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-content:start}#waitBox>.pc{margin:0}#waitBox>.empty{grid-column:1/-1}
 .pc .av{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:16px;flex:none}
 .pc .meta{flex:1;min-width:0}.pc .meta b{display:block}.pc .meta small{color:var(--mute)}.tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--ob);color:#fff;margin-left:6px}
 .pc .t{font-weight:700;color:var(--waiting);white-space:nowrap}.pc.big{padding:16px}.pc.big .av{width:62px;height:62px;font-size:22px}
@@ -59,19 +59,19 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 .clock{font-size:34px}.ctrl .ctl.sub{margin-top:8px}.pc.big{padding:10px}.empty{padding:16px 4px!important}
 #cmp{overflow-x:auto}#cmp th,#cmp td{padding:4px 5px;font-size:12px}
 [hidden]{display:none!important}
-.tabs button.settings-open{margin-left:auto;flex:0 0 44px;width:44px;height:44px;min-width:44px;padding:0;display:grid;place-items:center;line-height:0;border:1px solid rgba(0,0,0,.14);border-radius:10px;background:rgba(255,255,255,.16);color:#111}.settings-open svg,#settingsClose svg{display:block;width:20px;height:20px}
-.settings-open:focus-visible,#settingsClose:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
-#settingsDialog{width:min(920px,calc(100vw - 32px));max-height:calc(100vh - 40px);padding:0;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);box-shadow:var(--shadow);overflow:hidden}
-#settingsDialog::backdrop{background:rgba(0,0,0,.58);backdrop-filter:blur(2px)}
+.tabs button.settings-open,.tabs button.utility-open{flex:0 0 44px;width:44px;height:44px;min-width:44px;padding:0;display:grid;place-items:center;line-height:0;border:1px solid rgba(0,0,0,.14);border-radius:10px;background:rgba(255,255,255,.16);color:#111}.tabs #eventLogOpen{margin-left:auto}.tabs #settingsOpen{margin-left:0}.settings-open svg,.utility-open svg,#settingsClose svg,.dialog-close svg{display:block;width:20px;height:20px}
+.settings-open:focus-visible,.utility-open:focus-visible,#settingsClose:focus-visible,.dialog-close:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+#settingsDialog,.utility-dialog{width:min(920px,calc(100vw - 32px));max-height:calc(100vh - 40px);padding:0;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);box-shadow:var(--shadow);overflow:hidden}
+#settingsDialog::backdrop,.utility-dialog::backdrop{background:rgba(0,0,0,.58);backdrop-filter:blur(2px)}
 .settings-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}.settings-head h2{margin:0;font-size:16px}
-#settingsClose{width:44px;height:44px;padding:0;display:grid;place-items:center;flex:none}
+#settingsClose,.dialog-close{width:44px;height:44px;padding:0;display:grid;place-items:center;flex:none}.utility-body{max-height:calc(100vh - 108px);overflow:auto;padding:12px 16px 16px}.utility-body>.card{margin:0}
 #settingsDialog .side{max-height:calc(100vh - 108px);overflow:auto;padding:12px 16px 16px;grid-template-columns:1fr 1fr}
-@media (max-width:700px){#settingsDialog{width:calc(100vw - 20px);max-height:calc(100vh - 20px)}#settingsDialog .side{max-height:calc(100vh - 88px);grid-template-columns:1fr}}
+@media (max-width:700px){#settingsDialog,.utility-dialog{width:calc(100vw - 20px);max-height:calc(100vh - 20px)}#settingsDialog .side{max-height:calc(100vh - 88px);grid-template-columns:1fr}.utility-body{max-height:calc(100vh - 88px);padding:10px}#waitBox{grid-template-columns:1fr}.tabs button#tabD,.tabs button#tabO{padding:9px 10px;white-space:nowrap;font-size:12px}.tab-wide{display:none}.tab-compact{display:inline}}
 </style></head><body>
 <div class="top">
 <h1>Akıllı Randevu Simülasyonu</h1>
 <p>Bir polikliniğin gün içindeki hasta akışını 15 dakikalık adımlarla izleyin; ayarları sağ üstteki çarktan açın.</p>
-<div class="tabs"><button id="tabD" class="on">Bir odanın günü</button><button id="tabO">Tüm odalar ve sonuçlar</button><button id="settingsOpen" class="settings-open" type="button" aria-label="Simülasyon ayarlarını aç" title="Simülasyon ayarları"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33h-.08a1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51h-.08a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82v-.08a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1v-.08a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div>
+<div class="tabs"><button id="tabD" class="on"><span class="tab-wide">Bir odanın günü</span><span class="tab-compact">Gün</span></button><button id="tabO"><span class="tab-wide">Tüm odalar ve sonuçlar</span><span class="tab-compact">Sonuçlar</span></button><button id="eventLogOpen" class="utility-open" type="button" aria-label="Olay günlüğünü aç" title="Olay günlüğü"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/><path d="M9 6h11M9 12h11M9 18h11"/></svg></button><button id="compareOpen" class="utility-open" type="button" aria-label="Kural karşılaştırmasını aç" title="Genel karşılaştırma"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h15m-4-4 4 4-4 4M20 17H5m4-4-4 4 4 4"/></svg></button><button id="settingsOpen" class="settings-open" type="button" aria-label="Simülasyon ayarlarını aç" title="Simülasyon ayarları"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33h-.08a1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51h-.08a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82v-.08a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1v-.08a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div>
 </div>
 <div class="layout">
 <dialog id="settingsDialog" aria-labelledby="settingsTitle">
@@ -109,6 +109,8 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 </div>
 </aside>
 </dialog>
+<dialog id="feedDialog" class="utility-dialog" aria-labelledby="feedTitle"><div class="settings-head"><h2 id="feedTitle">Olay günlüğü</h2><button id="feedClose" class="dialog-close" type="button" aria-label="Olay günlüğünü kapat" title="Kapat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div><div class="utility-body"><div class="feed" id="feed"></div></div></dialog>
+<dialog id="compareDialog" class="utility-dialog" aria-labelledby="compareTitle"><div class="settings-head"><h2 id="compareTitle">Kural yok ile karşılaştırma</h2><button id="compareClose" class="dialog-close" type="button" aria-label="Karşılaştırmayı kapat" title="Kapat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div><div class="utility-body"><div id="cmp"></div></div></dialog>
 
 <main>
 <div id="status">Hesaplanıyor...</div>
@@ -140,13 +142,10 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
  <div class="lunch-gap" id="lunchLabel"></div>
  <div class="strip-row"><div class="strip-row-head"><b>Öğleden sonra</b><span id="pmRange"></span></div><div class="stripwrap"><div class="strip" id="stripPM"></div><div class="nowline" id="nowlinePM" style="display:none"></div></div></div>
  <div class="hint" id="noslot" style="margin-top:6px"></div><div class="hint">İki satır aynı odanın tam gününü gösterir. Öğle arasında yeni muayene başlamaz; öğleden sonraki hasta atamaları alt satırda yer alır.</div></div>
-<div class="d-rooms">
- <div class="card room"><h2>Muayene odası</h2><div id="roomBox"></div></div>
- <div class="card room"><h2>Bekleme alanı</h2><div id="waitBox"></div></div>
- <div class="d-right">
-  <div class="card"><h2>Olay günlüğü</h2><div class="feed" id="feed"></div></div>
-  <div class="card"><h2>Kural yok ile karşılaştırma</h2><div id="cmp"></div></div></div>
-</div>
+ <div class="d-rooms">
+  <div class="card room"><h2>Muayene odası</h2><div id="roomBox"></div></div>
+  <div class="card room"><h2>Bekleme alanı</h2><div id="waitBox"></div></div>
+ </div>
 <small id="foot" style="color:var(--mute);margin-top:4px">Başlatmaya hazır</small>
 </section>
 
@@ -314,7 +313,7 @@ function renderRows(){const PS=50,np=Math.max(1,Math.ceil(rows.length/PS));page=
 
 function ruleName(){const rl=R.cfg.rule;return {none:'Kural yok',threshold:`Eşik kuralı (risk ≥ %${Math.round(rl.threshold*100)})`,cost:`Maliyet kuralı (r = ${String(rl.r).replace('.',',')})`,ev:'Havayolu kuralı'}[rl.type];}
 function summaryLine(){const tp=R.cfg.template;return `Kural: ${ruleName()} · Risk: ${SRC_TR[R.cfg.risk]} · ${tp.n_slots} slot x ${tp.slot_min} dk`+(tp.offset?' · kaydırmalı':'')+(tp.buffer?' · tamponlu':'');}
-function render(){const resume=playing&&sd;renderOverview();const single=R.cfg.day!=='all';$('status').className='';
+function render(){const resume=playing&&sd;renderOverview();const single=R.cfg.day!=='all';$('eventLogOpen').hidden=!single;$('compareOpen').hidden=!single;$('status').className='';
   $('status').textContent=single?`Güncel: ${n0(R.baseline.appointments)} randevu ${n1(R.seconds)} saniyede simüle edildi.${R.simulation_run_id?` DB run #${R.simulation_run_id} kaydedildi.`:''} Bir odanın gününü başlatabilirsiniz.`:`Güncel: ${n0(R.baseline.appointments)} randevu ${n1(R.seconds)} saniyede simüle edildi.`;
   if(single){$('viewD').hidden=false;$('viewO').hidden=true;$('tabD').classList.add('on');$('tabO').classList.remove('on');setupRoom();if(resume){playing=true;last=null;$('play').textContent='Duraklat';update(true);}}
   else{$('viewD').hidden=true;$('viewO').hidden=false;$('tabO').classList.add('on');$('tabD').classList.remove('on');}}
@@ -329,9 +328,7 @@ async function init(){META=await (await fetch('/api/meta')).json();
   document.querySelectorAll('#ruleSeg button').forEach(b=>b.addEventListener('click',schedule));
   $('tabD').onclick=()=>{if(R&&R.cfg.day!=='all'){$('viewD').hidden=false;$('viewO').hidden=true;$('tabD').classList.add('on');$('tabO').classList.remove('on');}else $('status').textContent='Oda görünümü için tek bir gün seçip "Uygula ve çalıştır"a basın.';};
   $('tabO').onclick=()=>{if(R){$('viewD').hidden=true;$('viewO').hidden=false;$('tabO').classList.add('on');$('tabD').classList.remove('on');}};
-  const settingsDialog=$('settingsDialog');$('settingsOpen').onclick=()=>{settingsDialog.showModal();$('settingsClose').focus();};
-  $('settingsClose').onclick=()=>settingsDialog.close();settingsDialog.addEventListener('click',e=>{if(e.target===settingsDialog)settingsDialog.close();});
-  settingsDialog.addEventListener('close',()=>$('settingsOpen').focus());
+  [['settingsDialog','settingsOpen','settingsClose'],['feedDialog','eventLogOpen','feedClose'],['compareDialog','compareOpen','compareClose']].forEach(([dialogId,openId,closeId])=>{const dialog=$(dialogId),opener=$(openId),closer=$(closeId);opener.onclick=()=>{dialog.showModal();closer.focus();};closer.onclick=()=>dialog.close();dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});dialog.addEventListener('close',()=>opener.focus());});
   $('savePlan').onclick=()=>run(true);
   $('play').onclick=()=>{const v=sd[ver];if(t>=v.tEnd){t=0;lastMin=-1;}playing=!playing;last=null;$('play').textContent=playing?'Duraklat':(t>0?'Devam et':'Simülasyonu başlat');update(true);};
   $('step').onclick=()=>{const v=sd[ver];playing=false;$('play').textContent='Devam et';t=Math.min(v.tEnd,Math.floor(t)+1);update(true);};$('nextWait').onclick=jumpToNextWait;$('reshuffle').onclick=()=>{$('seed').value=(Number($('seed').value)+1)%1000;run();};
