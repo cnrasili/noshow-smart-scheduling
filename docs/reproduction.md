@@ -1,6 +1,6 @@
 # Reproduction guide
 
-Aim: anyone in the team can produce the IEN results from scratch on their own computer and compare them with the figures written here. Time: about 15 minutes. Every reproduction is added to the table at the bottom.
+Aim: anyone in the team can reproduce the current IEN results from scratch and compare them with the generated reports. Current expected results are in `docs/results-summary.md` and `docs/waiting-time-distribution.md`; older results are labeled as historical below. Time: about 15 minutes. Every reproduction is added to the table at the bottom.
 
 **What does a clean result mean?** The random numbers use fixed seeds, so the results come out the same. With other library versions, differences may appear only in the third decimal (for example a calibration slope of 1.103 → 1.102) and in the order of rows with equal values. Note any other difference.
 
@@ -81,6 +81,12 @@ python apply_decisions.py          # in ml/; about 3 minutes
 
 Since PR #64 the parity check prints `ok` for the service settings `daily_overbook_limit` and `service_minutes`; before it, `DIFFERS` appeared there.
 
+Current expected results are maintained in the generated reports: [`results-summary.md`](results-summary.md) and [`waiting-time-distribution.md`](waiting-time-distribution.md). Reproducing the current project state should leave both files byte-for-byte unchanged.
+
+#### Historical result snapshot (before PR #87; not expected from the current reproduction)
+
+The following values are preserved as a record of the earlier experiment. They were superseded by the current generated reports above; do not use them to judge whether the current reproduction matches.
+
 `docs/results-summary.md` (per session, decided setting threshold 30% / limit 4, against no rule):
 
 | Measure | No rule | Decided setting | Difference [95% interval] |
@@ -91,7 +97,7 @@ Since PR #64 the parity check prints `ok` for the service settings `daily_overbo
 | Overtime (min) | 0.25 | 0.46 | +0.22 [+0.12; +0.31] |
 | Utilization | 0.40 | 0.49 | +0.09 |
 
-`docs/waiting-time-distribution.md`: under the rule 0.82% of the patients wait longer than 15 min; in 8.7% of the sessions at least one patient waits longer than 15 min; the rule sees 2.79 extra patients per session at a cost of +15.0 patient-minutes of waiting in total (about 5.4 min per extra patient).
+`docs/waiting-time-distribution.md`: under the rule 0.82% of patients waited longer than 15 min; in 8.7% of sessions at least one patient waited longer than 15 min; the rule saw 2.79 extra patients per session at a cost of +15.0 patient-minutes of waiting in total (about 5.4 min per extra patient).
 
 > `apply_decisions.py` rewrites the model files under `ml/models/`. If you do not want to put them back into the repository, restore them with `git checkout -- ml/models` or `git restore ml/models`; do not commit a file trained with another scikit-learn version.
 
@@ -122,7 +128,7 @@ git status --short docs ml
 git diff --stat docs
 ```
 
-- `docs/results-summary.md` and `docs/waiting-time-distribution.md` should **not change at all** (or only in the version line).
+- `docs/results-summary.md` and `docs/waiting-time-distribution.md` should **not change at all**. They are the expected outputs for the current project state; investigate any difference before updating them.
 - `docs/model-comparison.md` and `docs/experiment-results.md` may change only in the third decimal and in the order of equal rows.
 - Any other difference means a problem: write the versions and the difference into the table below.
 

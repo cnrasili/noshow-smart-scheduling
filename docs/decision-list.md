@@ -24,6 +24,7 @@ This file is the **single record** of the project's decisions. The machine-reada
 
 Notes and derived values:
 
+- **Issue #93, point 2 (7 December 2026):** preserve the pre-PR #87 result values in `docs/reproduction.md` as an explicitly historical snapshot. Current expected results remain in the generated summary and waiting-time distribution; reproducing the current project state should leave both byte-for-byte unchanged.
 - The **"15k" wait** was read as **15 minutes**. If that is wrong, row 2 and `wait_limit_min` have to change.
 - **Slots of 15 min x 16 slots (4 hours):** team decision (17 October 2026): a project scenario; no Turkey-wide standard is claimed. The first draft derived 10 min, which was withdrawn. The log-normal consultation-time parameter mean is 7.5 minutes, the midpoint of the team's typical 5–10-minute band; generated simulation draws are capped at 3–15 minutes. The result for 10 min slots is in the sensitivity table ("10 min slots, 24 slots"). If the slot changes, `slot_min` and `n_slots` in `docs/decisions.json` change. The interactive simulation extends this four-hour load ratio to a full 08:00–17:00 day: 32 slots, 40 requests, and the advisor-reviewed 12:00–13:00 lunch. The web booking application's slot length is maintained by CEN.
 - The interactive full-day app scales the analytical cap from 4 to 8 overbook slots for 32 slots and 40 requests. The machine-readable four-hour decision in `docs/decisions.json` remains 4 for the analytical experiments.
