@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib
 from pathlib import Path
+from types import SimpleNamespace
 
 import pandas as pd
 import pytest
@@ -93,3 +94,36 @@ def test_run_path_rejects_emergency_during_lunch(app_module, monkeypatch) -> Non
 
     with pytest.raises(ValueError, match="lunch"):
         app_module.run(cfg)
+
+
+def test_saved_plan_reuses_emergency_event_read_back_from_database(app_module, monkeypatch) -> None:
+    monkeypatch.setattr(app_module, "pool", one_appointment)
+    cfg = run_config()
+    cfg["emergency"]["enabled"] = True
+    cfg["persist_plan"] = True
+    expected_event = {
+        "kind": "life_threatening",
+        "arrival": 2.0,
+        "duration": 3.0,
+        "time": "08:02",
+    }
+    stored_event = {
+        "kind": "life_threatening",
+        "arrival": 4.0,
+        "duration": 5.0,
+        "time": "08:04",
+    }
+    plan = SimpleNamespace(booked_slots=[[0]] + [[] for _ in range(31)], appointment_minutes={0: 0})
+
+    def save_and_reload(**kwargs):
+        parameters = kwargs["parameters"].copy()
+        assert parameters["emergency_event"] == expected_event
+        parameters["emergency_event"] = stored_event
+        return 17, {("baseline", 0): plan, ("rule", 0): plan}, parameters
+
+    monkeypatch.setattr(app_module, "persist_and_load_plan", save_and_reload)
+    result = app_module.run(cfg)
+
+    assert result["simulation_run_id"] == 17
+    assert result["emergency"]["time"] == "08:04"
+    assert result["emergency"]["events"][0]["baseline"]["start"] == 4.0
