@@ -196,7 +196,18 @@ def simulate_session(
     layout: Layout = DEFAULT_LAYOUT,
     booked_slots: Sequence[Sequence[int]] | None = None,
     appointment_times: Mapping[int, float] | None = None,
+    emergency: Mapping[str, float] | None = None,
 ) -> dict:
+    if emergency is not None:
+        emergency_arrival = float(emergency["arrival"])
+        emergency_duration = float(emergency["duration"])
+        if not np.isfinite(emergency_arrival) or not 0 <= emergency_arrival < cfg.session_wall_min:
+            raise ValueError("emergency arrival must be within clinic hours")
+        if not np.isfinite(emergency_duration) or emergency_duration <= 0:
+            raise ValueError("emergency duration must be positive")
+        lunch = cfg.lunch_break
+        if lunch and lunch[0] <= emergency_arrival < lunch[1]:
+            raise ValueError("emergency arrival cannot fall during the lunch break")
     if booked_slots is None:
         if appointment_times is not None:
             raise ValueError("appointment_times requires a precomputed booking plan")
@@ -220,6 +231,19 @@ def simulate_session(
     log: list[dict] = []
     late_rejected: list[tuple[int, int, float, float]] = []
     lunch = cfg.lunch_break
+    emergency_result = (
+        {
+            "arrival": emergency_arrival,
+            "duration": emergency_duration,
+            "start": None,
+            "end": None,
+            "interrupted_patient": None,
+            "interruption_count": 0,
+        }
+        if emergency is not None
+        else None
+    )
+    emergency_process = None
 
     def patient(i: int, slot: int, appt_time: float, arrival: float):
         ready = max(appt_time, arrival)  # a consultation never starts before the appointment time
@@ -229,6 +253,7 @@ def simulate_session(
         remaining = float(d.service[i])
         first_start = None
         interruptions = 0
+        service_intervals: list[list[float]] = []
         while True:
             if lunch and lunch[0] <= env.now < lunch[1]:
                 yield env.timeout(lunch[1] - env.now)
@@ -247,13 +272,22 @@ def simulate_session(
                 segment_start = env.now
                 try:
                     yield env.timeout(remaining)
-                except simpy.Interrupt:
+                except simpy.Interrupt as interruption:
                     elapsed = env.now - segment_start
                     busy.append((segment_start, env.now))
+                    service_intervals.append([segment_start, env.now])
                     remaining = max(0.0, remaining - elapsed)
                     interruptions += 1
+                    if (
+                        emergency_result is not None
+                        and emergency_process is not None
+                        and getattr(interruption.cause, "by", None) is emergency_process
+                    ):
+                        emergency_result["interrupted_patient"] = i
+                        emergency_result["interruption_count"] += 1
                     continue
                 busy.append((segment_start, env.now))
+                service_intervals.append([segment_start, env.now])
                 remaining = 0.0
                 log.append(
                     {
@@ -266,6 +300,7 @@ def simulate_session(
                         "priority_rank": priority,
                         "life_threatening": life_threatening,
                         "interruptions": interruptions,
+                        "service_intervals": service_intervals,
                         "overbooked": len(slots[slot]) > 1,
                     }
                 )
@@ -286,6 +321,19 @@ def simulate_session(
                     continue
                 env.process(patient(i, s, appt_time, arrival))
                 seen += 1
+
+    if emergency is not None:
+
+        def life_threatening_emergency():
+            yield env.timeout(emergency_arrival)
+            with room.request(priority=-1, preempt=True) as req:
+                yield req
+                emergency_result["start"] = env.now
+                yield env.timeout(emergency_duration)
+                busy.append((env.now - emergency_duration, env.now))
+                emergency_result["end"] = env.now
+
+        emergency_process = env.process(life_threatening_emergency())
     env.run()
 
     session_end = cfg.session_wall_min
@@ -311,6 +359,7 @@ def simulate_session(
         "idle": cfg.session_min - busy_in_session,  # excludes the lunch break
         "overtime": max(0.0, last_end - session_end),
         "utilization": busy_excluding_lunch / cfg.session_min,
+        "emergency": emergency_result,
     }
     if detail:
         result["detail"] = log

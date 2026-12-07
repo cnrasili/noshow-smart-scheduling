@@ -1,0 +1,95 @@
+from __future__ import annotations
+
+import importlib
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+
+@pytest.fixture
+def app_module(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1]))
+    return importlib.import_module("app")
+
+
+def one_appointment() -> pd.DataFrame:
+    row = {
+        "AppointmentID": 123,
+        "ScheduledDay": pd.Timestamp("2016-01-03"),
+        "AppointmentDay": pd.Timestamp("2016-01-04"),
+        "Age": 40,
+        "LeadDays": 1,
+        "y": 0,
+    }
+    row.update({column: 0.0 for column in ("p", "p_lr", "p_r1", "p_r2", "p_r3", "p_r4", "p_paper")})
+    return pd.DataFrame([row])
+
+
+def run_config() -> dict:
+    return {
+        "day": "2016-01-04",
+        "risk": "rf",
+        "rule": {"type": "none"},
+        "template": {"n_slots": 32, "slot_min": 15},
+        "session": {
+            "requests": 1,
+            "service_mean": 10,
+            "service_cv": 0,
+            "lateness_sd": 0,
+            "seed": 7,
+            "lunch_after_min": 270,
+            "lunch_duration_min": 30,
+        },
+        "emergency": {"enabled": False, "time": "08:02", "duration": 3},
+    }
+
+
+def test_interactive_session_uses_advisor_lunch_window(app_module) -> None:
+    cfg = app_module.session_config(run_config())
+
+    assert cfg.lunch_break == (240.0, 300.0)
+    assert cfg.slot_time_min(16) == 300.0
+    assert cfg.session_wall_min == 540.0
+
+
+def test_run_path_injects_one_emergency_and_keeps_disabled_run_repeatable(
+    app_module, monkeypatch
+) -> None:
+    monkeypatch.setattr(app_module, "pool", one_appointment)
+    without_control = run_config()
+    without_control.pop("emergency")
+    previous = app_module.run(without_control)
+    disabled = app_module.run(run_config())
+    repeated = app_module.run(run_config())
+    assert disabled["baseline"] == previous["baseline"] == repeated["baseline"]
+    assert disabled["rule"] == previous["rule"] == repeated["rule"]
+    assert disabled["records"] == previous["records"] == repeated["records"]
+    assert disabled["emergency"]["enabled"] is False
+
+    cfg = run_config()
+    cfg["emergency"]["enabled"] = True
+    result = app_module.run(cfg)
+    event = result["emergency"]["events"][0]
+    assert event["baseline"]["start"] == 2.0
+    assert event["baseline"]["end"] == 5.0
+    assert event["baseline"]["interrupted_appointment_id"] == 123
+    assert event["baseline"]["interruption_count"] == 1
+    assert event["rule"]["interruption_count"] == 1
+    assert result["records"][0][16] == 13.0
+    assert result["records"][0][21] == 13.0
+    assert result["records"][0][23] == [[0.0, 2.0], [5.0, 13.0]]
+    assert result["records"][0][24] == [[0.0, 2.0], [5.0, 13.0]]
+    assert result["records"][0][25] == 1
+    assert result["records"][0][26] == 1
+    assert result["baseline"]["seen"] == previous["baseline"]["seen"]
+    assert result["baseline"]["wait"] == previous["baseline"]["wait"]
+
+
+def test_run_path_rejects_emergency_during_lunch(app_module, monkeypatch) -> None:
+    monkeypatch.setattr(app_module, "pool", one_appointment)
+    cfg = run_config()
+    cfg["emergency"] = {"enabled": True, "time": "12:30", "duration": 3}
+
+    with pytest.raises(ValueError, match="lunch"):
+        app_module.run(cfg)
