@@ -16,7 +16,8 @@ The checks use hand-built inputs and do not load the full appointment dataset. T
 | 08:05 arrival while a 08:00 patient's 10-minute consultation is active | Both seen; the late patient starts at 08:10 after the current consultation; no slot shift | Both seen; start 08:10; mean wait 2.5 minutes |
 | 08:15 arrival to an 08:00 slot | Eligible at the inclusive deadline | Seen; starts at 08:15 |
 | 08:15:01 arrival to an 08:00 slot | Rejected after the deadline | 0 seen; 1 late rejection |
-| Rank-1 patient arrives while a standard patient waits | Active consultation completes; rank-1 patient is next; standard patient follows | Starts at 0, 5, and 10 minutes for active standard, rank-1, and waiting standard |
+| Ordinary rank-1 patient arrives during an active consultation while a standard patient waits | Active consultation is not interrupted; rank-1 patient goes next; standard patient follows | Starts at 0, 5, and 10 minutes |
+| Life-threatening emergency arrives at minute 2 during a 10-minute consultation; emergency service takes 3 minutes | Active service pauses; emergency finishes at minute 5; interrupted patient resumes and finishes at minute 13; ordinary waiting patient starts at minute 13 | Emergency ends at 5; interrupted service ends at 13; waiting patient starts at 13; one interruption; 3 minutes overtime |
 
 Exact inputs, assertions, and printed KPI values are in simulation/validate_simulation.py. The pytest suite also checks the threshold's empty-slot, low-risk, high-risk, and daily-limit behavior.
 
@@ -34,4 +35,6 @@ A second outpatient simulation study compares open access and overbooking under 
 
 ## Face validity
 
-Pending advisor review. No meeting date, attendee list, or result feedback has been supplied for this simulation version; those fields will be recorded after the discussion.
+Advisor feedback dated 6 December 2026: the scenario reflects the target clinic; lunch is 12:00–13:00; the full-day scale is appropriate; the consultation-time distribution and selected values are suitable; the result interpretation is appropriate; life-threatening emergencies interrupt active service; and the 16/20 analytical and 32/40 interactive contexts should remain separate. This is face-validity feedback, not a statistical fit to measured local clinic data.
+
+The emergency check's waiting KPI measures time until first service starts; it does not add the interruption pause. The detailed event row records the number of interruptions.

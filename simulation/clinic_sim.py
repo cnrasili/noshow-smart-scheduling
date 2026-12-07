@@ -142,6 +142,7 @@ class Draws:
     arrival_offset: np.ndarray
     service: np.ndarray
     priority_rank: np.ndarray | None = None  # 1 = highest priority; 11 = standard
+    life_threatening: np.ndarray | None = None  # explicit synthetic emergency interruptions
 
 
 def draw_session(cfg: SessionConfig, rng: np.random.Generator, pool: pd.DataFrame | None) -> Draws:
@@ -213,7 +214,7 @@ def simulate_session(
         if appointment_times is not None and set(appointment_times) != set(assigned):
             raise ValueError("appointment_times must include every booked patient exactly once")
     env = simpy.Environment()
-    room = simpy.PriorityResource(env, capacity=1)
+    room = simpy.PreemptiveResource(env, capacity=1)
     waits: list[float] = []
     busy: list[tuple[float, float]] = []
     log: list[dict] = []
@@ -224,27 +225,47 @@ def simulate_session(
         ready = max(appt_time, arrival)  # a consultation never starts before the appointment time
         yield env.timeout(ready)
         priority = int(d.priority_rank[i]) if d.priority_rank is not None else 11
+        life_threatening = bool(d.life_threatening[i]) if d.life_threatening is not None else False
+        remaining = float(d.service[i])
+        first_start = None
+        interruptions = 0
         while True:
             if lunch and lunch[0] <= env.now < lunch[1]:
                 yield env.timeout(lunch[1] - env.now)
                 continue
-            with room.request(priority=priority) as req:
-                yield req
+            request_priority = -1 if life_threatening else 0 if interruptions else priority
+            with room.request(priority=request_priority, preempt=life_threatening) as req:
+                try:
+                    yield req
+                except simpy.Interrupt:
+                    continue
                 if lunch and lunch[0] <= env.now < lunch[1]:
                     continue
-                start = env.now
-                waits.append(start - ready)  # KPI: start - max(appointment time, arrival)
-                yield env.timeout(d.service[i])
-                busy.append((start, env.now))
+                if first_start is None:
+                    first_start = env.now
+                    waits.append(first_start - ready)  # initial wait until care begins
+                segment_start = env.now
+                try:
+                    yield env.timeout(remaining)
+                except simpy.Interrupt:
+                    elapsed = env.now - segment_start
+                    busy.append((segment_start, env.now))
+                    remaining = max(0.0, remaining - elapsed)
+                    interruptions += 1
+                    continue
+                busy.append((segment_start, env.now))
+                remaining = 0.0
                 log.append(
                     {
                         "patient": i,
                         "slot": slot,
                         "appointment": appt_time,
                         "arrival": arrival,
-                        "start": start,
+                        "start": first_start,
                         "end": env.now,
                         "priority_rank": priority,
+                        "life_threatening": life_threatening,
+                        "interruptions": interruptions,
                         "overbooked": len(slots[slot]) > 1,
                     }
                 )

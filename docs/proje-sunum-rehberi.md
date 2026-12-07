@@ -1,0 +1,639 @@
+# Proje Sunum Rehberi
+
+> Rehber, 2 Aralık 2026 tarihli depo kaynaklarına göre hazırlandı. Sunumdan önce danışman onayı bekleyen varsayımları, sonuç tablosunu ve canlı arayüzü yeniden kontrol edin.
+
+## Bu dosya nasıl çalışılır?
+
+Önce 30 saniyelik anlatımı, sonra proje akışını ve sonuçları çalışın. Jüri soruları bölümünü sesli prova edin. Kaynak dosyalara bağlantılar ekledim.
+
+- **Uygulandı:** Kodda veya teknik belgede karşılığı var.
+- **Ölçüldü:** Veriden ya da tekrarlı hesaplardan elde edildi.
+- **Varsayım:** Simülasyon için seçildi; klinik ölçümü veya Türkiye standardı değil.
+- **Kısmen uygulandı:** Mekanizma var; gerçek kullanım/doğrulama eksik.
+- **Açık:** Danışman kararı veya doğrulama gerekiyor.
+- **Bu çalışmada yeniden doğrulanmadı:** Canlı uygulama veya güncel GitHub durumu ayrıca kontrol edilmedi.
+
+Ana kaynaklar: [README](../README.md), [model özellikleri](features.md), [karar listesi](decision-list.md), [model karşılaştırması](model-comparison.md), [simülasyon sonuçları](results-summary.md), [bekleme dağılımı](waiting-time-distribution.md), [simülasyon doğrulaması](simulation-validation.md).
+
+---
+
+## 1. Projeyi tek cümlede anlat
+
+**Proje, hastanın randevusuna gelmeme olasılığını geçmiş randevu ve hasta bilgilerinden tahmin ediyor; boş kalma riski yüksek saatlere sınırlı sayıda ek hasta almayı deniyor ve bunun bekleme, boş oda ve mesai aşımı sonuçlarını simülasyonda karşılaştırıyor.**
+
+Bu, “herkesi daha hızlı muayene eden” veya “kimin gelmeyeceğini bilen” sistem değildir. Olasılık tahmini yapar. Sonuçlar veri ve simülasyon varsayımlarına bağlıdır.
+
+### 30 saniyelik sunum metni
+
+> “Polikliniklerde randevusuna gelmeyen hastalar kapasitenin boş kalmasına yol açabiliyor. Her saate gelişigüzel fazla hasta yazmak ise bekleme ve mesai aşımı riskini artırabiliyor. Biz, randevu anında bilinen hasta bilgileriyle gelmeme olasılığını tahmin ediyor, yüksek riskli dolu saatlere kontrollü ek randevu kuralı uyguluyoruz. Modeli gerçek bir randevu veri kümesinde zaman sıralı ayırmayla değerlendirdik. Ardından sabit planla risk tabanlı planı aynı rastgele koşullarda SimPy ile karşılaştırdık. Simülasyonda daha fazla hasta görüldü ve oda boşluğu azaldı; bekleme de bir miktar arttı. Sonucu bu nedenle kazanç-maliyet dengesi olarak yorumluyoruz. Sayılar Türkiye’de ölçülmüş klinik performansı değil, açıkça belirtilen varsayımlar altındaki deney sonucudur.”
+
+### Ana anlatı
+
+1. **Tahmin:** Bu randevuya gelmeme olasılığı nedir?
+2. **Karar:** Dolu slot kontrollü olarak bir ek hastayı alabilir mi?
+3. **Değerlendirme:** Ek hasta almak bekleme, oda boşluğu ve mesai aşımını nasıl değiştirir?
+4. **Sınırlama:** Veri Brezilya’dan; saat, talep, gecikme ve muayene süresi varsayımsal. Danışman senaryoya yüz geçerliği verdi; yerel ölçümle istatistiksel doğrulama yapılmadı.
+
+---
+
+## 2. Sorun ve proje kapsamı
+
+Gelmeyen hasta, o saate ayrılmış oda ve personel zamanını boş bırakabilir. Her slota fazla kişi yazmak ise herkes geldiğinde kuyruk oluşturabilir. Projenin sorusu:
+
+> **Gelmemesi daha olası hastaların randevu saatlerinde sınırlı ek randevu politikası, kapasite kullanımını iyileştirirken beklemeyi kabul edilebilir düzeyde tutabilir mi?**
+
+Karşılaştırılan yaklaşımlar:
+
+- **Sabit plan:** Slot başına bir hasta. Bekleme düşük olabilir; gelmeyen olduğunda kapasite boş kalır.
+- **Kontrolsüz fazla randevu:** Boşluğu azaltabilir; herkes gelirse bekleme ve mesai aşımı artabilir.
+- **Proje kuralı:** Ek kişiyi ancak risk, slot kapasitesi ve günlük limit izin verirse kabul et.
+
+Tek bir KPI’ı en iyi yapmak yeterli değildir. Daha fazla hasta görmek, azalan boş zaman, bekleme ve mesai aşımı birlikte değerlendirilir.
+
+### Sistemde bulunanlar
+
+- Hasta ve birim çalışanı için randevu web uygulaması.
+- No-show tahmin modeli ve modeli çalıştıran API.
+- Risk eşiğiyle kontrollü randevu kuralı.
+- Ortak PostgreSQL veritabanı.
+- SimPy ile karşılaştırmalı, olay tabanlı klinik oturumu.
+- Yönetim ekranında KPI, karar, demo SMS ve A/B özeti.
+- Docker Compose ile servisleri birlikte çalıştırma düzeni.
+
+### Gerçek saha sisteminde olmayanlar
+
+- Hastane bilgi sistemi entegrasyonu.
+- Türk hastalardan toplanmış ve yerel olarak doğrulanmış model verisi.
+- Gerçek telefon numarası/SMS sağlayıcısına mesaj gönderimi.
+- Ölçülmüş muayene başlama-bitiş saatlerine dayalı canlı KPI.
+- Teşhis, aciliyet veya klinik triyaj.
+- Danışman yüz geçerliği onayı.
+
+Sunumda sistemi “üretim hastane sistemi” veya “Türkiye’de etkinliği kanıtlandı” diye tanımlamayın. Bu, prototip ve varsayımları açık araştırma çalışmasıdır.
+
+---
+
+## 3. Sistem parçaları ve aralarındaki ilişki
+
+```mermaid
+flowchart LR
+    P[Hasta / birim çalışanı] --> FE[Web arayüzü<br/>React]
+    FE --> WB[Web backend<br/>FastAPI]
+    WB --> DB[(Ortak PostgreSQL)]
+    WB --> OS[Overbooking servisi<br/>FastAPI]
+    OS --> DB
+    ADM[Yönetim ekranı<br/>iç ağ] --> OS
+    ADM --> DB
+    M[ML eğitim ve dışa aktarma] -->|model dosyası| OS
+    M -->|risk ve sonuç verisi| SIM[SimPy simülasyonu]
+    DB --> SIM
+```
+
+| Parça | Basit açıklama | Teknoloji / dizin |
+|---|---|---|
+| Web frontend | Hasta ve çalışanların gördüğü sayfalar | React, TypeScript, Vite; web/frontend |
+| Web backend | Giriş, randevu, iptal, slot ve katılım işlemleri | FastAPI; web/backend |
+| Overbooking servisi | Tahmin, ek randevu kararı, mesaj zamanı, A/B ve KPI API’leri | FastAPI; overbooking-service |
+| Yönetim servisi | Yönetici girişi, KPI ve kayıt ekranları | FastAPI/Jinja; admin-service |
+| Veritabanı | Servislerin sahip oldukları tabloları yazıp okuduğu ortak yer | PostgreSQL, SQLAlchemy, Alembic; db |
+| ML hattı | Veriyi temizler, modelleri karşılaştırır ve modeli dışa aktarır | pandas, scikit-learn; ml |
+| Simülasyon | Aynı hasta ve rastgele koşullarda kuralları karşılaştırır | SimPy; simulation |
+
+Arayüz doğrudan overbooking servisine bağlanmaz; web backend üzerinden çalışır. Servisler ortak veritabanı kullanır, ancak farklı sorumlulukları vardır.
+
+Proje iş modeli **Aile Hekimliği / General Practice** adlı tek birimdir. Doktor adı veya doktor ataması modellenmez. Veritabanında doctors gibi eski tablo/alan adları bulunabilir; bundan “projede doktor ataması var” sonucu çıkarılmamalı. Simülasyon kapasitesi birim/klinik oturumu düzeyindedir.
+
+Daha fazla: [API sözleşmesi](api-contract.md).
+
+---
+
+## 4. Veri kaynağı ve temizleme
+
+Model ve deneyler, açık **Medical Appointment No Shows** veri kümesini kullanır. Veri 2016’da Brezilya’nın Vitória kentindeki kamu kliniklerinden gelir. Türkiye’deki aile sağlığı merkezi verisi değildir.
+
+| Veri özeti | Değer |
+|---|---:|
+| Ham randevu satırı | 110.527 |
+| Temizleme kurallarıyla dışarıda bırakılan | 6 |
+| Temiz randevu satırı | 110.521 |
+| Tekil hasta | 62.298 |
+| No-show oranı | Yaklaşık %20,19 |
+| Tarih aralığı | 29 Nisan–8 Haziran 2016 |
+
+Kaynak verinin lisansı **CC BY-NC-SA 4.0**’tır. Kaynak kodun MIT lisansı farklıdır; veri lisansı ayrıca geçerlidir.
+
+Veri kümesi randevu tarihini içerir, gün içindeki randevu saatini içermez. 08.00, 08.15 gibi simülasyon saatleri gerçek hasta saatleri değil; deney için oluşturulmuş sentetik saatlerdir.
+
+Temizleme adımında alan adları standartlaştırılır, tarihler çözümlenir, randevuya kalan gün ve hafta günü hesaplanır. Randevu günü rezervasyon gününden önce olan 5 satır ve yaşı −1 olan 1 satır dışarıda bırakılır. Temiz veriye raporlama için General Practice birimi ve yaş grubu eklenebilir; bunlar model özellikleri değildir.
+
+No-show etiketinde 1 hastanın gelmediğini, 0 geldiğini gösterir.
+
+Daha fazla: [README — Dataset](../README.md#dataset), [tekrar üretim rehberi](reproduction.md), [temizleme kodu](../ml/data/clean_data.py).
+
+---
+
+## 5. Model neyi kullanıyor?
+
+Model, **randevu alındığı anda bilinen** 11 özelliği kullanır:
+
+1. `lead_days`: randevuya kaç gün kaldığı.
+2. `weekday`: randevunun haftanın günü.
+3. `age`: yaş.
+4. `gender_male`: cinsiyet kodu.
+5. `scholarship`: veri kümesindeki program/yardım alanı.
+6. `hipertension`: hipertansiyon kaydı.
+7. `diabetes`: diyabet kaydı.
+8. `alcoholism`: alkolizm kaydı.
+9. `handcap`: veri kümesindeki engellilik alanı.
+10. `prior_appt_count`: rezervasyon öncesindeki randevu sayısı.
+11. `prior_noshow_count`: rezervasyon öncesindeki gelmeme sayısı.
+
+Hasta geçmişi, sadece randevu rezervasyonundan önce bilinen kayıtları sayar.
+
+### SMS_received neden kullanılmıyor?
+
+Hatırlatma SMS’i randevu alındıktan sonra gönderilebilir. Tahmin anında bilinmeyen özelliği modele vermek, model geleceği görmüş gibi sonuç üretir. Bu **veri sızıntısıdır**. Bu nedenle `SMS_received` özellik değildir. Hasta kimliği ve Neighbourhood de özellik olarak kullanılmaz.
+
+Özellik sözleşmesi: [features.md](features.md).
+
+---
+
+## 6. Model nasıl eğitilip değerlendirildi?
+
+Karşılaştırılan adaylar lojistik regresyon, Random Forest, karar ağacı ve basit referans tahminleridir. Tarih sırası korunmuştur:
+
+- Eğitim dönemi: 29 Nisan–1 Haziran 2016, 88.535 randevu.
+- Test dönemi: sonraki tarihler, 21.986 randevu.
+- No-show oranı eğitimde %20,6, testte %18,5.
+- Hiperparametre seçimi eğitim dönemindeki genişleyen zaman pencereli bloklarla yapıldı.
+- Ölçekleme eğitim verisinden öğrenildi.
+- Test kümesi model veya eşik seçmek için kullanılmadı.
+
+| Model | Test ROC-AUC | Brier | Log-loss |
+|---|---:|---:|---:|
+| Random Forest, seçilen | 0,729 | 0,136 | 0,423 |
+| Karar ağacı | 0,720 | 0,138 | 0,426 |
+| Lojistik regresyon | 0,658 | 0,145 | 0,461 |
+| R4 referans kuralı | 0,577 | 0,150 | 0,475 |
+| Sabit oran | 0,500 | 0,151 | 0,480 |
+
+Random Forest bu karşılaştırmada en yüksek ROC-AUC ve en düşük log-loss değerini verdi. Model `random_forest-v1` olarak overbooking servisine teslim edildi.
+
+### AUC’yi doğru açıklayın
+
+**AUC 0,729, yüzde 72,9 doğruluk demek değildir.** Modelin no-show olan hastayı show-up olandan daha yüksek riskte sıralama başarısıdır. 0,5 rastgele sıralamaya, 1,0 kusursuz sıralamaya karşılık gelir.
+
+“Yüzde kaç doğru biliyor?” sorusuna:
+
+> “Buradaki 0,729 doğruluk oranı değil; sıralama metriği. Doğruluk için sınıf eşiği ve sınıf dengesini ayrıca belirlemek gerekir.”
+
+### %30 eşiği ve %22 F1 eşiği neden farklı?
+
+Random Forest’ın eğitim dışı tahminlerinde F1’i en yüksek yapan eşik yaklaşık **0,22**. Canlı overbooking kuralındaki **0,30** ise ekipçe seçilmiş işletim eşiği. Bunlar farklı amaçlar için kullanılan değerlerdir.
+
+Test kümesinde no-show eşiği 0,30 olduğunda precision 0,331, recall 0,476, F1 0,390; yüksek riskli işaretlenenlerin oranı %26,6’dır. Başka deyişle, bu eşikle işaretlenenlerin yaklaşık üçte biri testte gelmedi; gerçek no-show vakalarının yaklaşık %47,6’sı işaretlendi. Bu bir olasılık tahminidir, kesin hüküm değildir.
+
+Ayrıntılar: [model-comparison.md](model-comparison.md), [eğitim kodu](../ml/evaluate_models.py).
+
+---
+
+## 7. Web uygulamasında randevu akışı
+
+Aşağıdaki akış kaynak koduna ve API sözleşmesine göredir. Simülasyondaki 15 dakika geç kalma kuralını canlı web uygulamasına aitmiş gibi anlatmayın.
+
+```mermaid
+sequenceDiagram
+    actor Hasta
+    participant FE as Web arayüzü
+    participant WB as Web backend
+    participant OS as Overbooking servisi
+    participant DB as PostgreSQL
+    Hasta->>FE: Gün ve saat seçer
+    FE->>WB: Randevu isteği
+    WB->>WB: Geçmiş tarih, günlük tekrar, kapasite kontrolleri
+    WB->>OS: Slot için karar isteği
+    OS->>DB: Hasta geçmişi ve slot bilgisi
+    OS->>OS: Özellikleri hesapla, risk tahmin et, kural uygula
+    OS-->>WB: İzin/ret ve gerekçe
+    WB->>DB: İzin varsa randevuyu kaydet
+    WB-->>Hasta: Sonucu göster
+    WB-)OS: Kayıt veya iptal olayı
+    OS->>DB: Karar ve demo mesaj kayıtları
+```
+
+1. Hasta arayüzden gün ve saat seçer.
+2. Backend geçmiş tarihleri, aynı hastanın aynı slotta tekrarını, aynı gün ikinci randevuyu ve slot kapasitesini kontrol eder.
+3. Aynı anda iki kişinin son kapasiteyi almaya çalışmasını önlemek için veritabanı kilitleri kullanılır.
+4. Backend, gerekirse overbooking servisine danışır.
+5. Servis hastanın özelliklerini/geçmişini okur, no-show riski üretir ve slot kuralını uygular.
+6. İzin verilirse backend randevuyu kaydeder. Ardından olay servise iletilir.
+7. İptalde randevu silinir ve henüz gönderilmemiş demo mesajlar iptal edilir.
+
+Bir hasta aynı birimde aynı klinik gününde ikinci randevuyu alamaz. “Gelmedi” işareti randevu saatinden önce verilemez. Bunlar web randevu uygulamasının kurallarıdır; IEN simülasyon kuralından ayrıdır.
+
+Overbooking servisi yanıt veremezse backend en fazla 3 saniye bekler. Servis yokken boş slot randevusu devam edebilir; dolu slota ek hasta verilmez.
+
+Kaynak: [web backend randevu akışı](../web/backend/web_backend/appointments.py), [API sözleşmesi](api-contract.md).
+
+---
+
+## 8. Overbooking kuralı
+
+**Overbooking**, bir slota kapasitesinden fazla randevu eklemektir. Normal slot kapasitesi 1, varsayılan üst sınır 2 kişidir; yani slot başına en fazla bir ek hasta.
+
+Canlı eşik kuralı:
+
+1. Slot boşsa normal randevu verilebilir.
+2. Slot üst kapasitesine ulaşmışsa yeni randevu reddedilir.
+3. Slot doluysa, hâlihazırda rezerve edilmiş kişilerin no-show riskleri değerlendirilir. Hepsi eşiğe eşit veya üzerindeyse ek randevu mümkün olabilir.
+4. Günlük ek randevu limiti dolmuşsa başka overbook yapılmaz.
+5. Karar, gerekçe, eşik ve model sürümü kaydedilir.
+
+Örnek: Eşik %30. Dolu slotta bulunan hastalardan birinin riski %18 ise slot ek hastayı alamaz. Mevcut hastaların hepsi %30 veya üzerindeyse, slot kapasitesi ve günlük limit de uygunsa ek randevu kabul edilebilir.
+
+**Teknik nüans:** Servis yeni aday için de risk tahmini hesaplayıp kayda alır. Ancak slotun ek kişiye uygunluğu, mevcut rezervasyonların risk koşuluyla belirlenir. “Adayın riski %30’u geçtiği için tek başına overbook ediliyor” diye anlatmayın.
+
+### Eşikleri birbirine karıştırmayın
+
+| Senaryo | Plan | Talep | Günlük ek randevu sınırı |
+|---|---:|---:|---:|
+| Ana IEN analitik sonuçları | 16 × 15 dk | 20 | 4 |
+| Etkileşimli tam gün simülasyonu | 32 × 15 dk | 40 | Varsayılan 8 |
+| Web demo seed takvimi | README’de 08.00–12.00, 16 slot | Kullanım sırasında değişir | DB/servis kuralı |
+
+Ana araştırma sonucu 4 ek randevu sınırını **16 slotluk dört saatlik** oturumda kullanır. Etkileşimli tam gün simülasyonu 32 slota çıkar ve varsayılan limiti 8 yapar. Aynı çalışma değillerdir.
+
+Kaynak: [kural kodu](../overbooking-service/overbooking_service/rules.py), [servis ayarları](../overbooking-service/config.yaml), [karar listesi](decision-list.md).
+
+---
+
+## 9. Simülasyon nasıl çalışıyor?
+
+SimPy bir klinik oturumunu olay olay ilerletir: randevu saati, geliş, muayene başlangıcı/bitişi, bekleme ve oturum sonu. Farklı politikalar aynı talepleri, gelme sonuçlarını, geliş sapmalarını ve muayene sürelerini görür. Bu yönteme **common random numbers** denir; politika farkını daha adil eşleştirir.
+
+### Ana analitik koşu: dört saat
+
+- 16 slot × 15 dakika = 240 planlı dakika.
+- 20 randevu isteği; kapasite 16’dan 4 fazla.
+- Risk eşiği %30.
+- Günlük en fazla 4 ek randevu.
+- Slot başına en fazla 2 hasta.
+
+### Ekrandaki interaktif simülasyon: tam gün
+
+Ekran 08.00–17.00 arasındadır. Bir saatlik seçilebilir öğle arası çıkarılınca 8 açık saat, yani 32 adet 15 dakikalık slot kalır. Varsayılan talep 40, varsayılan overbook limiti 8’dir.
+
+- Öğle arası 12.00–13.00: 16 sabah ve 16 öğleden sonra slotu.
+- Öğle arası 12.30–13.30: 18 sabah ve 14 öğleden sonra slotu.
+- 12.00 öğle arasında ilk öğleden sonra slotu 13.00; 12.30 öğle arasında 13.30’dur.
+- Geçmiş veri saat içermediğinden slot saatleri sentetiktir.
+
+Ekran geçmiş randevu kayıtlarını 40 istekli oturumlara bölebilir. Bu, klinik gerçekten günde 40 yeni talep aldı anlamına gelmez. Bu, senaryo girdisidir.
+
+### Sentetik saatlerin DB’ye yazılması
+
+Sadece açıkça kaydedilen simülasyon planı sentetik saatleri `simulation_runs` ve `simulation_appointment_assignments` tablolarında saklar. Tarihsel randevu tarihini, ML özelliğini veya simülasyon dışı hesabı değiştirmez. Sıradan interaktif çalışma kayıtlı plan oluşturmaz.
+
+### Geliş ve hizmet süresi varsayımları
+
+- Veri tabanlı koşuda risk ve gerçek show/no-show sonucu, modelin görmediği geçmiş kayıtların tahmin ve sonucundan örneklenir.
+- Empirik risk yoksa Beta(2,8) dağılımı kullanılabilir; ortalama risk %20’dir.
+- Geliş sapması: ortalaması 0, standart sapması 4 dakika olan normal dağılım.
+- Randevu saatinden erken muayene başlatılmaz.
+- Muayene: log-normal dağılım; 7,5 dakika parametre ortalaması; CV 0,5; değerler 3–15 dakika arasında sınırlandırılır.
+- 5–10 dakika tipik aralıktır; sert sınır değildir.
+
+Bu sayılar yerel klinikte ölçülmüş değildir. Log-normal seçim pozitif süreli ve sağ kuyruğa izin veren bir senaryo seçimidir; mevcut belgeler bir Türk kliniğine istatistiksel fit yapıldığını söylemiyor.
+
+### Parametre kaynaklarının sınırı
+
+- 15 dakikalık slot için KPI belgesi beş ABD birimindeki bir birinci basamak çalışmasını örnek veriyor. Bu, senaryonun makul olabileceğini gösterir; Türkiye geneli standardı veya hedef birim onayı değildir. Karar listesi de Türkiye için doğrudan kaynak/standart bulunmadığını not eder.
+- 7,5 dakika, ekibin 5–10 dakika tipik aralığının orta noktasıdır. KPI belgesindeki 2008 Türkiye aile hekimliği araştırması 10,7 dakika ortalama, 4,64 dakika standart sapma ve 3–30 dakika aralık bildirir; düşük yanıt oranı ve farklı dönem/ortam nedeniyle 7,5 dakikayı doğrulamaz.
+- 0 ortalama ve 4 dakika standart sapmalı normal geliş sapması basitleştirmedir; yerel geliş saati verisi yoktur. KPI belgesindeki İtalya çalışması gelişlerin normal dağılmadığını bildirir; bu çalışma seçilen normal dağılımı kanıtlamaz.
+- 20 istek/16 slot talep baskısı ve 15 dakika ortalama bekleme ölçütü proje kararlarıdır. Yerel talep veya evrensel bekleme standardı gibi sunulamaz.
+
+Ayrıntılı kaynak ve sınırlama notları: [KPI tanımları](kpi-definitions.md) ve [ekip karar listesi](decision-list.md).
+
+### 08.00 randevusuna 08.05’te gelen hasta
+
+08.00 slotunun hakkı 08.15’e kadar korunur:
+
+- 08.05’te gelirse, devam eden muayene bitince bekleyen sıraya katılır.
+- 08.15 tam sınırdır ve kabul edilir.
+- 08.15:01’den sonra gelirse reddedilir.
+- Sonraki slot saatleri bu gecikme nedeniyle ötelenmez.
+
+### Öncelikli hasta
+
+Öncelik bekleyenler arasında rank numarasıyla sıralanır; küçük numara daha yüksek önceliktir. **Hayatı tehdit eden acil vaka** açıkça işaretlendiyse devam eden muayeneyi keser. Acil vaka bittikten sonra bölünen hasta kalan muayene süresine devam eder ve olağan bekleyen hastalardan önce yeniden alınır. Başka bir hayatı tehdit eden acil vaka gelirse bu devam eden hizmeti yeniden bölebilir. Rank 1 etiketi tek başına muayeneyi bölmez. Bekleme KPI'ı ilk muayene başlangıcına kadar ölçülür; kesinti süresi bu ortalamaya eklenmez. Veri kümesinde bu etiketler olmadığı için bu davranış sentetik test girdisiyle gösterilir; ana sonuç koşularını değiştirmez.
+
+| Rank | Ekipçe verilen grup adı |
+|---:|---|
+| 1 | Acil vakalar |
+| 2 | Engelli hastalar |
+| 3 | Hamileler |
+| 4 | 65 yaş ve üzeri |
+| 5 | 7 yaşından küçük çocuklar |
+| 6 | Şehit yakınları, malûl ve gaziler ile aileleri |
+| 7 | Askeri personel, emeklileri ve bakmakla yükümlü oldukları kişiler |
+| 8 | Koruma kararı bulunan çocuklar |
+| 9 | Şiddet mağduru kadınlar ve çocuklar |
+| 10 | Görevdeki hâkimler ve Cumhuriyet savcıları |
+| 11 | Diğer hastalar; standart sıra |
+
+Bu tablo ekip girdisinin simülasyondaki açıklamasıdır. Güncel mevzuatın veya kurum politikasının hukuki onayı diye sunulamaz.
+
+### Doğrulama neyi kanıtlıyor?
+
+Küçük, elle hesaplanabilir senaryolar mekanik ve aritmetik kontrollerdir:
+
+- 15 dakikalık slota tek hasta, 5 dakika muayene: 0 bekleme, 10 boş dakika, 0 mesai aşımı, 1/3 kullanım.
+- Risk 0, 16 slot ve 20 istek: 16 planlı, 4 ertelenmiş, overbook yok.
+- Eşik 0 ve günlük limit 4: 20 planlı, 4 overbook slot.
+- 08.15 geliş kabul; 08.15:01 geliş reddedilir.
+- Hayatı tehdit eden vaka, 2. dakikada devam eden 10 dakikalık muayeneyi böler; 3 dakikalık acil işlemden sonra önceki muayene 13. dakikada tamamlanır. Sıradan rank 1 hastası ise yalnızca bekleyenler arasında öne geçer.
+
+Bunlar simülasyon kodunun beklenen kuralları uyguladığını doğrular; belirli bir kliniği temsil ettiğini tek başına kanıtlamaz. Danışman yüz geçerliği geri bildirimi 6 Aralık 2026'da alındı; yerel ölçümle istatistiksel doğrulama değildir.
+
+Kaynak: [simulation-validation.md](simulation-validation.md), [simülasyon çekirdeği](../simulation/clinic_sim.py), [interaktif uygulama](../simulation/app.py), [arayüz](../simulation/ui/app.html).
+
+---
+
+## 10. Sonuçları doğru yorumlama
+
+Ana sonuç, **16 slot × 15 dakika ve 20 istekli dört saatlik analitik senaryodur**. Sayılar oturum başına ortalamadır; saha ölçümü değildir.
+
+| Ölçü | Kural yok | %30 eşik, limit 4 | Fark |
+|---|---:|---:|---:|
+| Görülen hasta | 12,81 | 15,59 | +2,78; yaklaşık +%22 |
+| Ortalama bekleme | 0,10 dk | 0,93 dk | +0,83 dk |
+| Oda boş zamanı | 145,89 dk | 125,74 dk | −20,14 dk |
+| Mesai aşımı | 0,15 dk | 0,31 dk | +0,17 dk |
+| Kullanım oranı | 0,39 | 0,48 | +0,08 |
+| Geç geliş nedeniyle reddedilen | 0,001 | 0,002 | +0,001 |
+
+Bekleme **azalmadı**; 0,10 dakikadan 0,93 dakikaya çıktı. Bunun yanında görülen hasta sayısı arttı ve boş zaman azaldı. Sonuç kazanç ve bedellerin birlikte değerlendirilmesidir.
+
+### Ortalama tüm hastaları anlatmaz
+
+3000 eşli oturumluk bekleme dağılımında seçilen kural için:
+
+- Medyan: 0 dakika.
+- 90. yüzdelik: 3,99 dakika.
+- 95. yüzdelik: 6,79 dakika.
+- 99. yüzdelik: 12,14 dakika.
+- 15 dakikadan uzun bekleyen hasta: %0,15.
+- En uzun gözlenen bekleme: 28,33 dakika.
+- Oturumların %1,9’unda en az bir kişi 15 dakikadan uzun beklemiş.
+
+Uzun beklemeler özellikle overbook edilmiş slotlardaki hastalarda yoğunlaşır. 15 dakika proje için kabul edilen **ortalama bekleme hedefidir**, her hastaya garanti edilmiş üst sınır değildir.
+
+### Ek bir hasta başına bekleme maliyeti
+
+3000 oturumluk ayrı bekleme-maliyet analizinde kural oturum başına 2,79 ek hasta görür. Toplam hasta beklemesi yaklaşık 13,2 hasta-dakika artar; ek görülen hasta başına yaklaşık 4,7 toplam bekleme dakikasıdır. Mesai aşımı farkı yaklaşık 0,13 dakikadır.
+
+**Hasta-dakika**, farklı hastaların beklemelerinin toplamıdır. İki hasta 5’er dakika beklediyse toplam 10 hasta-dakika eder.
+
+### Sayıları karıştırmayın
+
+- Ana politika karşılaştırması 2000 oturum; bekleme dağılımı 3000 oturumdur. Ufak sayı farkları beklenebilir.
+- 16/20 dört saatlik ana deney, 32/40 tam gün arayüz koşusuyla aynı değildir.
+- Sonuçlar risk havuzu, 15 dakika slot, 7,5 dakika parametre, 3–15 sınırı, gecikme dağılımı ve talep varsayımına bağlıdır.
+- 5 dakika hizmet süresi varsayımında bekleme farkı +0,40 dakika; 10 dakikada +1,52 dakika olmuştur.
+- Bu sayılar belirli bir klinik veya Türkiye geneli için tahmin değildir.
+Kaynaklar: [results-summary.md](results-summary.md), [experiment-results.md](experiment-results.md), [waiting-time-distribution.md](waiting-time-distribution.md).
+
+---
+
+## 11. Mesaj ve A/B deneyi
+
+Overbooking servisi randevu için onay ve varsayılan olarak 24 saat önce hatırlatma mesajı kaydı oluşturabilir. Zamanlanmış görev mesajı işler. Randevu iptal edilirse gönderilmemiş mesaj da iptal edilir. Aynı randevu ve mesaj türü için tekrar engellenir.
+
+**Gerçek SMS gönderilmiyor.** Telefon numarası veya SMS sağlayıcısı yok. Demo mesajı DB/loga yazılır ve yönetim ekranındaki SMS kutusunda gösterilir. Hasta numarasından türetilen teknik e-posta alanı şema gereği tutulabilir; iletişim için kullanılmaz.
+
+Hasta, kimliği ve sabit salt ile reminder ya da control grubuna atanır. Aynı hasta sonraki randevularda aynı grupta kalır.
+
+- Her iki grup onay mesajı alır.
+- Yalnızca reminder grubuna hatırlatma verilir.
+- Geldi/gelmedi sonuçları karşılaştırılır; iki oran z-testiyle özetlenebilir.
+- Hasta başına analizde sonucu olan ilk randevu sayılır; aynı hasta bağımsız gözlem gibi tekrar sayılmaz.
+
+Bu altyapı, SMS’in gelmeme oranını düşürdüğünü kanıtlamaz. Kaggle’daki `SMS_received` randomize deney değildir. Simülasyondaki %10–30 hatırlatma etkileri varsayımsal senaryolardır. Gerçek etki ancak etik ve kurumsal onaylı bir A/B çalışmasıyla ölçülebilir.
+
+Kaynak: [overbooking-service README](../overbooking-service/README.md), [varsayımsal hatırlatma deneyi](experiment-results.md#5-reminder-scenario-hypothetical-600-sessions).
+
+---
+
+## 12. KPI ve yönetim ekranı
+
+| KPI | Basit tanım |
+|---|---|
+| Bekleme | Muayene başlangıcı − geliş saati ile randevu saatinden geç olanı |
+| Boş zaman | Planlı oturumda odanın hastasız kaldığı süre |
+| Mesai aşımı | Odanın plan sonundan sonra çalıştığı süre |
+| Kullanım | Muayene süresi / planlı oturum süresi |
+| Overbook slot | Birden fazla randevu verilmiş slot |
+
+Yönetim ekranındaki KPI **gerçek başlangıç/bitiş sensör ölçümü değildir**. Web uygulaması muayenenin gerçek başlangıç ve bitiş saatini saklamaz. `GET /kpi` günü modelleyerek tekrar oynatır: `attended=true` işaretlileri slot sırasına koyar, varsayılan 7,5 dakika hizmet verir ve zamanında geldiklerini varsayar. Katılımı işaretlenmemişler görülen sayılmaz.
+
+Jüriye:
+
+> “Bu ekran uygulamadaki katılım kayıtlarını ve varsayılan hizmet süresini kullanarak günü yeniden oluşturan KPI özetidir; gerçek bekleme saatini sensörle ölçmez.”
+
+Kaynak: [KPI tanımları](kpi-definitions.md), [admin README](../admin-service/README.md).
+
+---
+
+## 13. Gizlilik ve güvenlik
+
+- Hastalar açık verideki `PatientId` ile tanımlanır; T.C. kimlik numarası kullanılmaz.
+- Hasta numarasıyla giriş, kamuya açık veri setinin demo akışıdır; gerçek hastane kimlik tasarımı olarak görülmemeli.
+- Parolalar hash’lenir; oturum, hız sınırlama ve CSRF korumaları gibi mekanizmalar var.
+- Yönetim servisi ayrıdır ve iç ağ için tasarlanmıştır. DB ve iç servisler dış dünyaya açık değildir.
+- Gerçek hastaneye geçişte kurumsal VPN/ağ, HTTPS, MFA, yetkilendirme, veri koruma incelemesi ve entegrasyon gerekir.
+- Hasta risk puanı hasta ekranında gösterilmez. Tanı/ceza veya hekim kararının yerine geçmez.
+- Model yaş, cinsiyet ve sağlık göstergeleri kullanır. Gerçek kullanım öncesi alt grup performansı ve adalet etkisi ayrıca incelenmelidir. Yeni/geçmiş randevulu alt grup raporu tam adalet denetimi değildir.
+
+---
+
+## 14. Jüri demosu için 5–7 dakikalık akış
+
+Ortam hazırlanmış ve çalışıyor ise:
+
+1. **Problemi anlat:** No-show kapasiteyi boş bırakabilir; gelişigüzel fazla randevu kuyruk yaratabilir.
+2. **Web akışını göster:** Hasta ve birim çalışanının farklı görevlerini açıkla.
+3. **Karar akışını anlat:** Boş slot ile dolu slot farkı, kapasite ve günlük limiti göster.
+4. **Model raporunu aç:** AUC’nin accuracy olmadığını ve testin tarih sıralı olduğunu söyle.
+5. **Simülasyon ekranını aç:** “Kural yok” ve eşik kuralını aynı koşulda karşılaştır. Tam gün 32/40 ve öğle arası varsayımını açıkla.
+6. **Bir slotu incele:** Overbook işaretini ve bekleme akışını göster. 08.15’in dahil olduğunu belirt.
+7. **Sonuç tablosuna dön:** +2,78 hasta; +0,83 dk bekleme; −20,14 dk boş zaman; +0,17 dk mesai aşımı.
+8. **Sınırlamayla bitir:** “Bunlar 16/20 dört saatlik senaryo sonuçları. Danışman senaryoyu uygun buldu; yerel ölçümle istatistiksel doğrulama yapılmadı.”
+
+Canlı demo takılırsa sonuç uydurmayın; önceden ekran görüntüsü ve sonuç tablosu yedeği tutun. Bu rehber hazırlanırken canlı arayüz başlatılmadı; çalışma durumu yeniden doğrulanmadı.
+
+---
+
+## 15. Jüri soruları ve hazır cevaplar
+
+### Sistem neyi tahmin ediyor?
+Randevuya gelmeme olasılığını. Hastalık, aciliyet veya tedavi sonucunu tahmin etmiyor.
+
+### Veri Türkiye’den mi?
+Hayır. 2016’da Vitória, Brezilya’daki kamu kliniklerinden gelen açık veri. Türkiye için saha performansı iddia etmiyoruz.
+
+### Neden Random Forest?
+Zaman sıralı testte ROC-AUC 0,729 ve log-loss 0,423 verdi; karşılaştırılan adaylardan iyi sonuç verdi.
+
+### AUC 0,729 ne demek?
+Doğruluk değil, risk sıralaması metriği. No-show bir hastayı show-up olandan daha yüksek sıraya koyma başarısını ölçer.
+
+### Neden canlı eşik %30, F1 eşiği %22?
+%22 sınıflandırma için eğitim dışı tahminlerde F1’i en yüksek yapan eşik. %30 ek randevu kuralının ekipçe seçtiği işletim eşiği.
+
+### %30’u geçince otomatik overbook mu?
+Hayır. Slot kapasitesi, mevcut rezervasyonların risk koşulu ve günlük limit de gerekir. Kural yalnızca aday hastanın riskinden ibaret değildir.
+
+### Herkes gelirse ne olur?
+Overbook edilmiş slotlarda bekleme yükselir. Slot başına ve günlük ek hasta sınırları vardır. Uzun tekil bekleme riski bu yüzden ayrıca raporlanmıştır.
+
+### Bekleme düştü mü?
+Hayır. Ana deney ortalaması 0,10’dan 0,93 dakikaya yükseldi; fark +0,83 dakika. Görülen hasta ve kullanım arttı, boş zaman azaldı.
+
+### Ortalama 0,93 ise herkes bir dakikadan az mı bekledi?
+Hayır. Dağılımda 15 dakikayı aşan beklemeler ve 28,33 dakika en uzun gözlenen değer var. Ortalama uç örnekleri gizleyebilir.
+
+### 15 dakika yasal/evrensel sınır mı?
+Hayır. Proje için kabul edilen ortalama bekleme ölçütü. Tek hastaya maksimum bekleme garantisi değil.
+
+### Muayene süresi 5–10 mu, 3–15 mi?
+5–10 dakika tipik. Simülasyondaki çekiliş 3–15 dakika arasında sınırlandırılır. 7,5 dakika parametre ortalamasıdır; yerel klinik ölçümü değildir.
+
+### Neden log-normal?
+Pozitif ve sağa çarpık süreler üretebilen bir senaryo dağılımı olarak seçildi. 3–15 dakika sınırı uçları sınırlar. Türk kliniğine fit edilmiş dağılım değildir.
+
+### 08.05’te gelen 08.00 hastasına ne olur?
+08.15’e kadar slot hakkı korunur. Devam eden muayene bitince sıraya katılır; 08.15 dahil, sonrasında reddedilir. Sonraki slotlar kaymaz.
+
+### Öncelikli hasta devam eden hastayı böler mi?
+Yalnızca açıkça işaretlenmiş hayatı tehdit eden acil vaka böler. Acil vaka bitince önceki hasta kalan muayenesine devam eder. Sıradan rank 1 hastası aktif muayeneyi kesmez; sadece bekleyenler arasında öne geçer. Bu ayrı, sentetik bir doğrulama senaryosudur.
+
+### Neden 32 slot var?
+İnteraktif ekran 08.00–17.00’den bir saat öğle arasını çıkarır. 8 açık saat × saatte 4 slot = 32.
+
+### Madem tam gün ekranı var, neden sonuç 16 slot?
+Ana analitik deney 16 slot/20 talep ile dört saat. İnteraktif tam gün ekranı 32 slot/40 talep gösterir. Ana rapordaki sayıları tam gün sonucu diye sunmuyoruz.
+
+### Saatler gerçek veri mi?
+Hayır. Kaynak veri yalnızca tarih içeriyor. Kaydedilen simülasyon planındaki sentetik saatler ayrı tablolarda tutuluyor; tarihsel randevuyu veya model girdisini değiştirmiyor.
+
+### SMS gerçekten gönderiliyor mu?
+Hayır. Demo mesajı DB’de ve yönetim ekranında gösteriliyor; telefon ağı veya SMS sağlayıcısı yok.
+
+### A/B deneyi SMS’in etkisini kanıtladı mı?
+Hayır. Sistem grupları ve sonuç özetini destekleyen yapıyı içeriyor. Simülasyondaki SMS etkileri varsayımsal; gerçek etki ölçülmüş değil.
+
+### Simülasyon doğrulaması kliniği doğruluyor mu?
+Tek başına hayır. Elle hesaplanabilir örneklerde mekanik kuralları kontrol ediyor. Danışman senaryoya yüz geçerliği verdi; gerçek klinik davranışı için yerel ölçüm gerekir.
+
+### Model geleceği gördü mü?
+Ana model test ayrımı tarih sırasına göre. Hasta geçmişi rezervasyondan önceki kayıtları sayar. Ancak simülasyon risk havuzunun round-robin gün katlamasında bazı erken gün tahminleri için sonraki günlerin eğitimde bulunduğu görüldü. Earlier-days-only kontrolünde AUC 0,731’den 0,729’a; simülasyon farkları çok az değişmiş. Bu sınırlama raporda açıklanıyor.
+
+### Hasta kendi risk puanını görüyor mu?
+Hayır. Risk puanı hasta ekranında gösterilmez; iç karar akışında ve servis kayıtlarında kullanılır.
+
+### Gerçek klinikte kullanıma hazır mı?
+Prototip ve deney altyapısı var. Yerel doğrulama, kurum/danışman onayı, entegrasyon ve güvenlik çalışmaları olmadan gerçek klinikte kullanıma hazır iddiası yapmıyoruz.
+
+---
+
+## 16. Sunumda yanlış söylememek gerekenler
+
+| Yanlış ifade | Doğru ifade |
+|---|---|
+| “Model %72,9 doğrulukla tahmin ediyor.” | “Test ROC-AUC 0,729; doğruluk ölçüsü değil.” |
+| “Overbooking beklemeyi azalttı.” | “Bekleme ortalaması +0,83 dk arttı; boş zaman düştü.” |
+| “Kimse 15 dakikadan fazla beklemiyor.” | “Bazı kişiler 15 dakikayı aşıyor; en uzun gözlem 28,33 dk.” |
+| “SMS no-show oranını düşürdü.” | “Gerçek SMS yok; etki senaryosu varsayımsal.” |
+| “Bu Türkiye’deki kliniği temsil ediyor.” | “Yerel veriyle doğrulanmamış senaryo.” |
+| “Randevu saatleri Kaggle’dan.” | “Veride saat yok; saatler sentetik.” |
+| “16/20 ile 32/40 aynı deney.” | “Biri dört saatlik analitik sonuç, biri tam gün etkileşimli senaryo.” |
+| “Öncelik sırası mevzuatça onaylı.” | “Ekip girdisi; kurum/mevzuat onayı ayrıca gerekir.” |
+| “Yönetim KPI’ı gerçek bekleme sensörü.” | “Kayıtlı katılım ve varsayılan süreyle günü yeniden oynatıyor.” |
+| “Ortalama 15’in altındaysa herkes 15’in altında.” | “Ortalama, tekil uzun beklemeleri göstermez.” |
+
+### README’deki eski ifadeler
+
+Kök [README](../README.md) bekleme ve boş zamanın ikisinin de iyileştiğini söyleyen eski bir paragraf içeriyor; güncel sonuçta bekleme **artıyor**. README durum tablosunda simülasyonun tek birime geçişini hâlâ devam ediyor gibi gösteren eski satır da var. Sunumda bu ifadeleri kopyalamayın.
+
+[reproduction.md](reproduction.md), 22 Ekim 2026 tekrar üretim kaydına ait önceki sonuç sayılarını da tutuyor. Güncel sunum için [results-summary.md](results-summary.md), dağılım için [waiting-time-distribution.md](waiting-time-distribution.md) ve [experiment-results.md](experiment-results.md) esas alınmalı. Farklı tekrarların sayılarını tek tabloda karıştırmayın.
+
+---
+
+## 17. Danışman geri bildirimi ve kalan doğrulamalar
+
+6 Aralık 2026 tarihli danışman geri bildirimi:
+
+1. Simülasyon senaryosu hedef birimi yansıtıyor.
+2. Öğle arası 12.00–13.00 olacak.
+3. Tam gün ekranı ölçekli kullanılacak: 32 slot, 40 talep, en fazla 8 ek randevu.
+4. Muayene süresi dağılımı ve seçilen değerler bu senaryo için uygun bulundu. Projedeki parametreler: log-normal dağılım, 7,5 dakika parametre ortalaması, CV 0,5; 5–10 dakika tipik aralık, çekilişlerde 3–15 dakika sınırı.
+5. Sonuçları birlikte yorumlamamız uygun bulundu: ortalama görülen hasta sayısı +2,78, ortalama bekleme +0,83 dakika, boş zaman −20,14 dakika, mesai aşımı +0,17 dakika.
+6. Hayatı tehdit eden acil vaka devam eden muayeneyi böler. Acil vaka bittikten sonra hasta kalan muayenesine devam eder. Bu, sentetik bir simülasyon kuralıdır.
+7. 16 slot/20 talep dört saatlik analitik deney ile 32 slot/40 talep tam gün etkileşimli ekran ayrımı uygun bulundu; sonuçları tek deney gibi göstermeyin.
+
+Bu görüşme senaryoya yüz geçerliği sağlar; yerel ölçümle istatistiksel doğrulama sağlamaz. Yerel randevu/geliş/muayene verisi, öncelik kategorilerinin kurumca onayı ve ölçülmüş klinik sonuçlar hâlâ yoktur. Bu nedenle netleşmeyen varsayımları “literatürle kesin kanıtlandı” diye sunmayın.
+
+### Paylaşılan IEN iş listesiyle kaynakta görünen durum
+
+Takım duyurusunda #79 ve #81 için 4 Aralık, #80 için 11 Aralık hedefi verilmişti. GitHub issue’larının güncel açık/kapalı durumu bu rehber hazırlanırken yeniden sorgulanmadı.
+
+- **#79 simülasyon doğrulaması ve talep varsayımı:** Simülasyon ekranında 40 istek / 32 slot varsayımı gösteriliyor; elle hesaplanabilir kontroller simulation-validation.md içinde. Danışman yüz geçerliği 6 Aralık 2026'da alındı. Bu geri bildirim yerel ölçüm veya istatistiksel klinik doğrulama değildir.
+- **#81 seans parametrelerinin akademik dayanağı:** Kaynak değerlendirmesi karar/KPI belgelerinde yer alıyor. Danışman muayene süresi dağılımı ve değerleri uygun buldu; kaynaklar yerel kliniğe istatistiksel uyum göstermez.
+- **#80 simülasyon ve model testleri:** Bu güncellemede .\.venv\Scripts\python.exe simulation/validate_simulation.py komutu 8/8 kontrolü geçti; .\.venv\Scripts\python.exe -m pytest simulation/tests/test_clinic_sim.py -q komutu 8 testi geçti. Tam pytest simulation ml paketi bu değişiklikte yeniden çalıştırılmadı. Güncel CI workflow’u pytest simulation çalıştırıyor, fakat pytest ml adımı yok.
+
+---
+
+## 18. Sunum öncesi kontrol
+
+- [ ] Veri kaynağını Vitória, Brezilya, 2016 diye tanımladım.
+- [ ] AUC’yi accuracy diye söylemedim.
+- [ ] 16/20 ve 32/40 koşularını ayırdım.
+- [ ] Beklemenin arttığını açıkça söyledim.
+- [ ] Ortalama ile tekil bekleme dağılımını ayırdım.
+- [ ] 15 dakikanın evrensel standart olmadığını söyledim.
+- [ ] Gerçek SMS gönderilmediğini belirttim.
+- [ ] Sentetik saatlerin tarihsel veriyi değiştirmediğini anlattım.
+- [ ] Öncelik listesini mevzuat onayı gibi sunmadım.
+- [ ] Yerel doğrulama ve yüz geçerliği açığını anlattım.
+- [ ] Docker servisleri ve DB seed’i önceden hazır.
+- [ ] Öğle arası seçimi doğru; sabah/öğleden sonra slotları görünür.
+- [ ] Gösterilecek tarih, kural ve risk kaynağı belli.
+- [ ] Sonuç tablosu/ekran görüntüsü yedeği hazır.
+- [ ] Ekranda secret veya özel veri yok.
+
+README’deki docker compose down -v komutu yerel veritabanı volume’unu siler. Demo ortamını sıfırlamak için gerekebilir; normal açılış adımı değildir. Etkisini bilmeden çalıştırmayın.
+
+---
+
+## 19. Sunum sırasında açılacak kaynaklar
+
+| Konu | Kaynak |
+|---|---|
+| Kapsam, teknoloji, kurulum | [README.md](../README.md) |
+| Model özellikleri ve SMS dışlama nedeni | [features.md](features.md) |
+| Ekip kararları | [decision-list.md](decision-list.md), [decisions.json](decisions.json) |
+| Model metrikleri ve eşik | [model-comparison.md](model-comparison.md) |
+| Ana simülasyon sonuçları | [results-summary.md](results-summary.md), [experiment-results.md](experiment-results.md) |
+| Tekil bekleme dağılımı | [waiting-time-distribution.md](waiting-time-distribution.md) |
+| Mekanik doğrulama ve yüz geçerliği | [simulation-validation.md](simulation-validation.md) |
+| Zaman sızıntısı kontrolü | [temporal-leakage-check.md](temporal-leakage-check.md) |
+| KPI | [kpi-definitions.md](kpi-definitions.md) |
+| API ve ortak DB | [api-contract.md](api-contract.md) |
+| Model eğitimi | [ml/evaluate_models.py](../ml/evaluate_models.py) |
+| Simülasyon motoru/ekranı | [simulation/clinic_sim.py](../simulation/clinic_sim.py), [simulation/app.py](../simulation/app.py) |
+| Web randevu akışı | [appointments.py](../web/backend/web_backend/appointments.py) |
+| Overbooking kuralı | [rules.py](../overbooking-service/overbooking_service/rules.py) |
+
+## Son ezber cümlesi
+
+> **“Model olasılık tahmin eder; kural bunu sınırlı bir randevu kararına dönüştürür; simülasyon kararın kapasite ve bekleme üzerindeki varsayımsal etkisini ölçer. Sonuçlarımız yerel klinik ölçümü değil, açık deney koşullarının sonucudur.”**

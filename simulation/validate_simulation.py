@@ -12,6 +12,7 @@ def fixed_draws(
     service: float,
     arrival_offset: np.ndarray | None = None,
     priority_rank: np.ndarray | None = None,
+    life_threatening: np.ndarray | None = None,
 ) -> Draws:
     n = cfg.n_requests
     return Draws(
@@ -20,6 +21,7 @@ def fixed_draws(
         arrival_offset=(np.zeros(n, dtype=float) if arrival_offset is None else arrival_offset),
         service=np.full(n, service, dtype=float),
         priority_rank=priority_rank,
+        life_threatening=life_threatening,
     )
 
 
@@ -141,7 +143,7 @@ def main() -> None:
         detail=True,
     )
     check(
-        "priority moves ahead of waiting standard patients without preemption",
+        "ordinary rank-1 priority reorders waiting patients without preemption",
         priority,
         {"seen": 3, "mean_wait": 4.0, "overtime": 0.0},
     )
@@ -149,6 +151,36 @@ def main() -> None:
     ends = {item["patient"]: item["end"] for item in priority["detail"]}
     assert starts == {0: 0.0, 1: 10.0, 2: 5.0}
     assert ends[0] == 5.0
+
+    emergency_cfg = SessionConfig(n_slots=1, slot_min=15.0, requests=3)
+    emergency_draws = fixed_draws(
+        emergency_cfg,
+        0.0,
+        5.0,
+        arrival_offset=np.array([0.0, 0.0, 2.0]),
+        priority_rank=np.array([11, 11, 11]),
+        life_threatening=np.array([False, False, True]),
+    )
+    emergency_draws.service = np.array([10.0, 5.0, 3.0])
+    emergency = simulate_session(
+        emergency_cfg,
+        threshold_rule(0.0, max_per_slot=3, daily_limit=2),
+        emergency_draws,
+        detail=True,
+    )
+    check(
+        "life-threatening emergency interrupts and resumes active consultation",
+        emergency,
+        {"seen": 3, "mean_wait": 13.0 / 3.0, "idle": 0.0, "overtime": 3.0},
+    )
+    emergency_starts = {item["patient"]: item["start"] for item in emergency["detail"]}
+    emergency_ends = {item["patient"]: item["end"] for item in emergency["detail"]}
+    emergency_interruptions = {
+        item["patient"]: item["interruptions"] for item in emergency["detail"]
+    }
+    assert emergency_starts == {0: 0.0, 2: 2.0, 1: 13.0}
+    assert emergency_ends == {2: 5.0, 0: 13.0, 1: 18.0}
+    assert emergency_interruptions == {2: 0, 0: 1, 1: 0}
 
 
 if __name__ == "__main__":

@@ -17,6 +17,7 @@ def draws(
     service: list[float],
     arrival: list[float] | None = None,
     priority: list[int] | None = None,
+    life_threatening: list[bool] | None = None,
 ) -> Draws:
     size = len(risk)
     return Draws(
@@ -25,6 +26,9 @@ def draws(
         arrival_offset=np.array(arrival or [0.0] * size, dtype=float),
         service=np.array(service, dtype=float),
         priority_rank=None if priority is None else np.array(priority, dtype=int),
+        life_threatening=(
+            None if life_threatening is None else np.array(life_threatening, dtype=bool)
+        ),
     )
 
 
@@ -62,7 +66,7 @@ def test_grace_period_includes_deadline_and_rejects_after_it() -> None:
     assert after_deadline["late_rejected"] == 1
 
 
-def test_priority_only_reorders_waiting_patients() -> None:
+def test_ordinary_priority_only_reorders_waiting_patients() -> None:
     cfg = SessionConfig(n_slots=1, requests=3)
     result = simulate_session(
         cfg,
@@ -79,6 +83,30 @@ def test_priority_only_reorders_waiting_patients() -> None:
     ends = {row["patient"]: row["end"] for row in result["detail"]}
     assert starts == {0: 0.0, 1: 10.0, 2: 5.0}
     assert ends[0] == 5.0  # the current consultation is not interrupted
+
+
+def test_life_threatening_emergency_pauses_and_resumes_consultation() -> None:
+    cfg = SessionConfig(n_slots=1, requests=3)
+    result = simulate_session(
+        cfg,
+        threshold_rule(0.0, max_per_slot=3, daily_limit=2),
+        draws(
+            [0.0, 0.0, 0.0],
+            [10.0, 5.0, 3.0],
+            [0.0, 0.0, 2.0],
+            [11, 11, 11],
+            [False, False, True],
+        ),
+        detail=True,
+    )
+    rows = {row["patient"]: row for row in result["detail"]}
+    assert rows[0]["start"] == 0.0
+    assert rows[0]["end"] == 13.0
+    assert rows[0]["interruptions"] == 1
+    assert rows[2]["start"] == 2.0
+    assert rows[2]["end"] == 5.0
+    assert rows[1]["start"] == 13.0  # resumed care comes before ordinary waiting patients
+    assert result["overtime"] == 3.0
 
 
 def test_threshold_fills_empty_slot_blocks_low_risk_and_obeys_daily_limit() -> None:
