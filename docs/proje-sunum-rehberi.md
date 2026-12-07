@@ -1,6 +1,6 @@
 # Proje Sunum Rehberi
 
-> Rehber, 2 Aralık 2026 tarihli depo kaynaklarına göre hazırlandı. Sunumdan önce danışman onayı bekleyen varsayımları, sonuç tablosunu ve canlı arayüzü yeniden kontrol edin.
+> Rehber 7 Aralık 2026 tarihinde güncellendi. Danışman senaryoyu 6 Aralık'ta değerlendirdi. Sunumdan önce sonuç tablosunu ve canlı arayüzü yeniden kontrol edin.
 
 ## Bu dosya nasıl çalışılır?
 
@@ -281,12 +281,9 @@ SimPy bir klinik oturumunu olay olay ilerletir: randevu saati, geliş, muayene b
 
 ### Ekrandaki interaktif simülasyon: tam gün
 
-Ekran 08.00–17.00 arasındadır. Bir saatlik seçilebilir öğle arası çıkarılınca 8 açık saat, yani 32 adet 15 dakikalık slot kalır. Varsayılan talep 40, varsayılan overbook limiti 8’dir.
+Ekran 08.00–17.00 arasındadır. Danışmanla kararlaştırılan öğle arası 12.00–13.00'tür. Böylece 8 açık saat, 32 adet 15 dakikalık slot, 16 sabah ve 16 öğleden sonra slotu bulunur. İlk öğleden sonra slotu 13.00'tür. Varsayılan talep 40, varsayılan overbook limiti 8’dir.
 
-- Öğle arası 12.00–13.00: 16 sabah ve 16 öğleden sonra slotu.
-- Öğle arası 12.30–13.30: 18 sabah ve 14 öğleden sonra slotu.
-- 12.00 öğle arasında ilk öğleden sonra slotu 13.00; 12.30 öğle arasında 13.30’dur.
-- Geçmiş veri saat içermediğinden slot saatleri sentetiktir.
+Geçmiş veri gün içi saat içermediğinden slot saatleri sentetiktir. Bu saatler yalnızca simülasyon planında kullanılır.
 
 Ekran geçmiş randevu kayıtlarını 40 istekli oturumlara bölebilir. Bu, klinik gerçekten günde 40 yeni talep aldı anlamına gelmez. Bu, senaryo girdisidir.
 
@@ -464,7 +461,7 @@ Ortam hazırlanmış ve çalışıyor ise:
 2. **Web akışını göster:** Hasta ve birim çalışanının farklı görevlerini açıkla.
 3. **Karar akışını anlat:** Boş slot ile dolu slot farkı, kapasite ve günlük limiti göster.
 4. **Model raporunu aç:** AUC’nin accuracy olmadığını ve testin tarih sıralı olduğunu söyle.
-5. **Simülasyon ekranını aç:** “Kural yok” ve eşik kuralını aynı koşulda karşılaştır. Tam gün 32/40 ve öğle arası varsayımını açıkla.
+5. **Simülasyon ekranını aç:** “Kural yok” ve eşik kuralını aynı koşulda karşılaştır. Tam gün 32/40 ve sabit 12.00–13.00 öğle arasını açıkla. Acil vaka davranışını göstereceksen sentetik kontrolü aç, tek gün seç, saati aktif bir muayeneye denk getir ve 3–15 dakikalık süre belirle. Çizelgede acil işaretini, duraklayan hastayı, devam eden muayeneyi ve kesinti sayacını göster. Seçilen saatte aktif muayene yoksa başka saat seç. Planı kaydedersen acil olayın saati ve süresi `simulation_runs.parameters.emergency_event` alanında randevu planıyla birlikte saklanır ve simülasyonda DB'den geri okunur; tarihsel Kaggle verisine sahte randevu eklenmez.
 6. **Bir slotu incele:** Overbook işaretini ve bekleme akışını göster. 08.15’in dahil olduğunu belirt.
 7. **Sonuç tablosuna dön:** +2,78 hasta; +0,83 dk bekleme; −20,14 dk boş zaman; +0,17 dk mesai aşımı.
 8. **Sınırlamayla bitir:** “Bunlar 16/20 dört saatlik senaryo sonuçları. Danışman senaryoyu uygun buldu; yerel ölçümle istatistiksel doğrulama yapılmadı.”
@@ -585,11 +582,11 @@ Bu görüşme senaryoya yüz geçerliği sağlar; yerel ölçümle istatistiksel
 
 ### Paylaşılan IEN iş listesiyle kaynakta görünen durum
 
-Takım duyurusunda #79 ve #81 için 4 Aralık, #80 için 11 Aralık hedefi verilmişti. GitHub issue’larının güncel açık/kapalı durumu bu rehber hazırlanırken yeniden sorgulanmadı.
+Takım duyurusundaki #79, #80 ve #81 işleri 2 Aralık 2026'da PR #87 ile kapatıldı. GitHub'daki güncel durumlar bu güncellemede kontrol edildi.
 
 - **#79 simülasyon doğrulaması ve talep varsayımı:** Simülasyon ekranında 40 istek / 32 slot varsayımı gösteriliyor; elle hesaplanabilir kontroller simulation-validation.md içinde. Danışman yüz geçerliği 6 Aralık 2026'da alındı. Bu geri bildirim yerel ölçüm veya istatistiksel klinik doğrulama değildir.
 - **#81 seans parametrelerinin akademik dayanağı:** Kaynak değerlendirmesi karar/KPI belgelerinde yer alıyor. Danışman muayene süresi dağılımı ve değerleri uygun buldu; kaynaklar yerel kliniğe istatistiksel uyum göstermez.
-- **#80 simülasyon ve model testleri:** Bu güncellemede .\.venv\Scripts\python.exe simulation/validate_simulation.py komutu 8/8 kontrolü geçti; .\.venv\Scripts\python.exe -m pytest simulation/tests/test_clinic_sim.py -q komutu 8 testi geçti. Tam pytest simulation ml paketi bu değişiklikte yeniden çalıştırılmadı. Güncel CI workflow’u pytest simulation çalıştırıyor, fakat pytest ml adımı yok.
+- **#80 simülasyon ve model testleri:** Simülasyon ve ML testleri `simulation/tests/` ve `ml/tests/` altındadır. CI, `pytest simulation` ve `pytest ml` komutlarını çalıştırır. `pytest ml` adımı 2 Aralık 2026'dan beri (`b33f050`) CI içindedir.
 
 ---
 
@@ -606,7 +603,8 @@ Takım duyurusunda #79 ve #81 için 4 Aralık, #80 için 11 Aralık hedefi veril
 - [ ] Öncelik listesini mevzuat onayı gibi sunmadım.
 - [ ] Yerel doğrulama ve yüz geçerliği açığını anlattım.
 - [ ] Docker servisleri ve DB seed’i önceden hazır.
-- [ ] Öğle arası seçimi doğru; sabah/öğleden sonra slotları görünür.
+- [ ] Öğle arası sabit 12.00–13.00; sabah/öğleden sonra slotları görünür.
+- [ ] Acil vaka demosu gösterilecekse tek gün, uygun saat ve 3–15 dakika süre seçtim; çizelgede kesinti ve devam akışı görünüyor.
 - [ ] Gösterilecek tarih, kural ve risk kaynağı belli.
 - [ ] Sonuç tablosu/ekran görüntüsü yedeği hazır.
 - [ ] Ekranda secret veya özel veri yok.

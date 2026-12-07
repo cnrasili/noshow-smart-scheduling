@@ -35,7 +35,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px}
 .slot .chips{display:flex;flex-direction:column;align-items:center;gap:4px}
 .chip{width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700;background:var(--planned);transition:background .25s,transform .25s;position:relative}
 .chip.waiting{background:var(--waiting)}.chip.inroom{background:var(--room);transform:scale(1.2);box-shadow:0 0 0 4px rgba(18,120,143,.25)}.chip.done{background:var(--done)}.chip.noshow{background:var(--noshow)}.chip.late{background:#805ad5}
-.chip.ob{outline:3px solid var(--ob);outline-offset:1px}.nowline{position:absolute;top:0;bottom:0;width:2px;background:var(--noshow);opacity:.7;pointer-events:none}
+.chip.ob{outline:3px solid var(--ob);outline-offset:1px}.chip.paused{background:#7c3aed;box-shadow:0 0 0 3px rgba(124,58,237,.2)}.emergency-tag{display:inline-block;padding:3px 4px;border-radius:5px;background:var(--noshow);color:#fff;font-size:8px;font-weight:700;white-space:nowrap}.nowline{position:absolute;top:0;bottom:0;width:2px;background:var(--noshow);opacity:.7;pointer-events:none}
 .stripwrap{position:relative}.strip-row{margin-bottom:8px}.strip-row-head{display:flex;justify-content:space-between;gap:8px;margin:0 2px 3px;font-size:11px;color:var(--mute)}.strip-row-head b{color:var(--ink)}.lunch-gap{padding:4px 8px;margin:2px 0 8px;border-radius:7px;background:var(--line);color:var(--mute);font-size:11px;text-align:center}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--mute);margin-top:10px}.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 .rooms{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media (max-width:1000px){.rooms{grid-template-columns:1fr}}
@@ -92,6 +92,9 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 <div><label>Geç kalma sapması (dk)</label><input type="number" id="late" min="0" max="20" value="4"></div>
 <div><label>Rastgelelik tohumu</label><input type="number" id="seed" min="0" max="999" value="0"></div></div>
 <div class="hint">40 günlük talep / 32 slot, 16 slot / 20 talep olan 4 saatlik varsayımla aynı %25 ek talep baskısını korur. Muayene süreleri log-normal dağılımdan üretilir; 5–10 dk tipik aralık, çekilişler 3–15 dk ile sınırlıdır. Veride hekim bilgisi, muayene süresi ve geç kalma yoktur. Sistem tek departmandır (General Practice); kapasite muayene odalarıyla temsil edilir ve bir günün hastaları odalara rastgele dağıtılır. Son iki değer simüle edilir.</div></details></div>
+<div class="box"><h3>6. Acil vaka demosu</h3><label style="display:flex;align-items:center;gap:7px"><input type="checkbox" id="emergencyEnabled" style="width:auto">Sentetik, hayatı tehdit eden acil vaka ekle</label>
+<div class="grid2"><div><label for="emergencyTime">Acil geliş saati</label><input type="time" id="emergencyTime" value="08:02" disabled></div><div><label for="emergencyDuration">Muayene süresi (dk)</label><input type="number" id="emergencyDuration" min="3" max="15" value="5" disabled></div></div>
+<div class="hint" id="emergencyHint">Varsayılan kapalı. Açınca tek güne, 08:00–17:00 arasına eklenir; 12:00–13:00 öğle arasına gelemez. Kaydedilen koşuda olay bilgisi randevu planıyla saklanır.</div></div>
 <div class="hint" style="margin-bottom:6px">Ayarlar değiştikçe simülasyon kendiliğinden yeniden hesaplanır.</div>
 </div>
 </aside>
@@ -117,10 +120,11 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
  <div class="counter c-no"><small>Gelmeyen hasta</small><b id="cNo">0</b><span id="cNoS"></span></div>
  <div class="counter c-late"><small>Slot sınırını aşan</small><b id="cLate">0</b><span>bugün kabul edilmedi</span></div>
  <div class="counter c-ob"><small>Açılan overbook</small><b id="cOb">0</b><span>fazladan yazılan hasta</span></div>
- <div class="counter c-w"><small>Ortalama bekleme</small><b id="cAvg">0</b><span>dakika (muayeneye girenler)</span></div>
+ <div class="counter c-w"><small>Ortalama bekleme</small><b id="cAvg">0</b><span>dk; ilk muayene başlangıcına kadar</span></div>
  <div class="counter c-idle"><small>Oda boşta</small><b id="cIdle">0</b><span>dakika (mesai içinde)</span></div>
+ <div class="counter c-ob"><small>Acil kesintisi</small><b id="cInterruptions">0</b><span>aktif muayene bölünmesi</span></div>
 </div>
-<div class="card"><h2 style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px"><span>Randevu çizelgesi</span><select id="lunchWindow" aria-label="Öğle arası" style="width:auto;padding:4px 7px;font-size:12px"><option value="720">Öğle arası: 12:00–13:00</option><option value="750">Öğle arası: 12:30–13:30</option></select><span class="legend" style="margin:0"><span><i style="background:var(--planned)"></i>bekleniyor</span><span><i style="background:var(--waiting)"></i>bekleme alanında</span><span><i style="background:var(--room)"></i>muayenede</span><span><i style="background:var(--done)"></i>tamamlandı</span><span><i style="background:var(--noshow)"></i>gelmedi</span><span><i style="background:#fff;border:3px solid var(--ob)"></i>overbook</span></span></h2>
+<div class="card"><h2 style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px"><span>Randevu çizelgesi</span><span class="hint" style="margin:0;padding:4px 7px">Öğle arası · 12:00–13:00</span><span class="legend" style="margin:0"><span><i style="background:var(--planned)"></i>bekleniyor</span><span><i style="background:var(--waiting)"></i>bekleme alanında</span><span><i style="background:var(--room)"></i>muayenede</span><span><i style="background:var(--done)"></i>tamamlandı</span><span><i style="background:var(--noshow)"></i>gelmedi</span><span><i style="background:#fff;border:3px solid var(--ob)"></i>overbook</span><span><i style="background:#7c3aed"></i>acil nedeniyle durakladı</span></span></h2>
  <div class="strip-row"><div class="strip-row-head"><b>Sabah</b><span id="amRange"></span></div><div class="stripwrap"><div class="strip" id="stripAM"></div><div class="nowline" id="nowlineAM"></div></div></div>
  <div class="lunch-gap" id="lunchLabel"></div>
  <div class="strip-row"><div class="strip-row-head"><b>Öğleden sonra</b><span id="pmRange"></span></div><div class="stripwrap"><div class="strip" id="stripPM"></div><div class="nowline" id="nowlinePM" style="display:none"></div></div></div>
@@ -176,13 +180,20 @@ function sync(){$('vThreshold').textContent='%'+Math.round(Number($('threshold')
 function config(){const n=Number;return {day:$('day').value,risk:$('risk').value,
   rule:{type:rule,threshold:n($('threshold').value),r:n($('costR').value),max_per_slot:n($('cap').value),daily_limit:n($('limit').value)},
   template:{n_slots:n($('nSlots').value),slot_min:n($('slotMin').value),offset:n($('offset').value),buffer:n($('buffer').value)||null,zone_start:n($('zone').value)||null},
-  session:{requests:n($('requests').value),service_mean:n($('svcMean').value),service_cv:n($('svcCv').value),lateness_sd:n($('late').value),lunch_after_min:n($('lunchWindow').value)-480,lunch_duration_min:60,seed:n($('seed').value)}};}
-function syncSavePlanButton(){const all=$('day').value==='all';$('savePlan').disabled=all;$('saveHint').textContent=all?'DB planı kaydetmek için tek gün seçin.':'Her kayıt yeni bir simülasyon çalıştırması oluşturur.';}
-async function run(savePlan=false){const requestCfg=config(),cfg={...requestCfg},st=$('status');if(savePlan)cfg.persist_plan=true;st.className='';st.innerHTML='SimPy çalışıyor'+(cfg.day==='all'?' (27 günün hepsi, birkaç saniye sürer)':'')+'...';
+  session:{requests:n($('requests').value),service_mean:n($('svcMean').value),service_cv:n($('svcCv').value),lateness_sd:n($('late').value),seed:n($('seed').value)},
+  emergency:{enabled:$('emergencyEnabled').checked,time:$('emergencyTime').value,duration:n($('emergencyDuration').value)}};}
+function syncSavePlanButton(){const all=$('day').value==='all',emergency=$('emergencyEnabled').checked;$('savePlan').disabled=all;
+  $('saveHint').textContent=all?'DB planı kaydetmek için tek gün seçin.':(emergency?'Acil vaka olayı ve randevu planı aynı DB koşu kaydında saklanır.':'Her kayıt yeni bir simülasyon çalıştırması oluşturur.');}
+function syncEmergencyControls(){const enabled=$('emergencyEnabled').checked,all=$('day').value==='all';$('emergencyTime').disabled=!enabled;$('emergencyDuration').disabled=!enabled;
+  $('emergencyHint').textContent=all?'Acil vaka demosu için tek gün seçin.':(enabled?'Sentetik vaka seçilen günün ilk odasına eklenir. Süre 3–15 dk; öğle arasında vaka başlatılamaz. Kaydedersen olay bilgisi DB koşu kaydına yazılır.':'Varsayılan kapalı. Açınca tek güne, 08:00–17:00 arasına eklenir; 12:00–13:00 öğle arasına gelemez. Kaydedilen koşuda olay bilgisi randevu planıyla saklanır.');
+  syncSavePlanButton();}
+async function run(savePlan=false){const requestCfg=config(),cfg={...requestCfg},st=$('status');
+  if(cfg.emergency.enabled&&cfg.day==='all'){st.className='err';st.textContent='Acil vaka demosu için tek gün seçin.';return;}
+  if(savePlan)cfg.persist_plan=true;st.className='';st.innerHTML='SimPy çalışıyor'+(cfg.day==='all'?' (27 günün hepsi, birkaç saniye sürer)':'')+'...';
   if(savePlan){$('savePlan').disabled=true;$('saveHint').textContent='Plan DB’ye kaydediliyor...';}
   try{const res=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cfg)});const j=await res.json();if(j.error)throw new Error(j.error);R=j;R.cfg=requestCfg;render();if(j.simulation_run_id)$('saveHint').textContent=`DB kaydı oluşturuldu · run #${j.simulation_run_id}`;}
   catch(e){st.className='err';st.textContent='Hata: '+e.message;if(savePlan)$('saveHint').textContent='DB kaydı oluşturulamadı.';}
-  finally{if(savePlan)$('savePlan').disabled=$('day').value==='all';}
+  finally{if(savePlan)syncSavePlanButton();}
   }
 
 /* ---------- tabs ---------- */
@@ -191,25 +202,27 @@ function tab(which){const d=which==='D';$('tabD').classList.toggle('on',d);$('ta
 
 /* ---------- one room ---------- */
 function build(sIdx,which){const o=which==='b'?13:18,tpl=R.cfg.template,slotMin=which==='b'?15:tpl.slot_min,nSlots=which==='b'?32:tpl.n_slots,T=R.session_wall_min[which==='b'?'baseline':'rule'],planned=R.session_min[which==='b'?'baseline':'rule'];
-  const lunchAfter=Number(R.cfg.session.lunch_after_min),lunchDuration=Number(R.cfg.session.lunch_duration_min||60),amSlots=Math.floor(lunchAfter/slotMin+1e-9),hasLunch=Number.isFinite(lunchAfter)&&lunchAfter<planned,lunchEnd=hasLunch?lunchAfter+lunchDuration:null;
+  const lunchAfter=240,lunchDuration=60,amSlots=Math.floor(lunchAfter/slotMin+1e-9),hasLunch=lunchAfter<planned,lunchEnd=hasLunch?lunchAfter+lunchDuration:null;
   const slotTime=s=>s<amSlots?s*slotMin:lunchAfter+lunchDuration+(s-amSlots)*slotMin;
-  const ri=RISKIDX[R.cfg.risk],recs=R.records.filter(r=>r[12]===sIdx);
-  const ps=recs.map((r,i)=>{const p={n:i+1,id:r[0],age:r[2],lead:r[3],risk:r[ri],y:r[11],slot:r[o],ready:r[o+1],start:r[o+2],end:r[o+3],ob:!!r[o+4]};
-    p.st=p.slot<0?'noslot':(p.start==null?(p.y===0?'late':'noshow'):'seen');p.appt=p.slot>=0?slotTime(p.slot):null;return p;});
+  const ri=RISKIDX[R.cfg.risk],recs=R.records.filter(r=>r[12]===sIdx),eventRow=(R.emergency?.events||[]).find(e=>e.session===sIdx),emergency=eventRow?eventRow[which==='b'?'baseline':'rule']:null;
+  const ps=recs.map((r,i)=>{const p={n:i+1,id:r[0],age:r[2],lead:r[3],risk:r[ri],y:r[11],slot:r[o],ready:r[o+1],start:r[o+2],end:r[o+3],ob:!!r[o+4],segments:r[which==='b'?23:24]||[],interruptions:r[which==='b'?25:26]||0};
+    if(!p.segments.length&&p.start!=null)p.segments=[[p.start,p.end]];p.st=p.slot<0?'noslot':(p.start==null?(p.y===0?'late':'noshow'):'seen');p.appt=p.slot>=0?slotTime(p.slot):null;return p;});
   const seen=ps.filter(p=>p.st==='seen'),noshow=ps.filter(p=>p.st==='noshow'),late=ps.filter(p=>p.st==='late'),noslot=ps.filter(p=>p.st==='noslot');
   const overlap=(s,e,a,b)=>Math.max(0,Math.min(e,b)-Math.max(s,a)),work=[[0,hasLunch?lunchAfter:T],...(hasLunch?[[lunchEnd,T]]:[])];
-  let busy=0,maxEnd=T;for(const p of seen){busy+=work.reduce((sum,[a,b])=>sum+overlap(p.start,p.end,a,b),0);maxEnd=Math.max(maxEnd,p.end);}
+  const intervals=seen.flatMap(p=>p.segments);if(emergency?.start!=null&&emergency.end!=null)intervals.push([emergency.start,emergency.end]);
+  let busy=0,maxEnd=T;for(const [s,e] of intervals){busy+=work.reduce((sum,[a,b])=>sum+overlap(s,e,a,b),0);maxEnd=Math.max(maxEnd,e);}
   const perSlot={};for(const p of ps)if(p.slot>=0)perSlot[p.slot]=(perSlot[p.slot]||0)+1;
-  const m={seen:seen.length,noshow:noshow.length,late_rejected:late.length,noslot:noslot.length,wait:seen.length?seen.reduce((a,p)=>a+p.start-p.ready,0)/seen.length:0,idle:planned-busy,ot:Math.max(0,maxEnd-T),obPatients:ps.filter(p=>p.ob).length,obSlots:Object.values(perSlot).filter(c=>c>1).length};
+  const m={seen:seen.length,noshow:noshow.length,late_rejected:late.length,noslot:noslot.length,wait:seen.length?seen.reduce((a,p)=>a+p.start-p.ready,0)/seen.length:0,idle:planned-busy,ot:Math.max(0,maxEnd-T),obPatients:ps.filter(p=>p.ob).length,obSlots:Object.values(perSlot).filter(c=>c>1).length,interruptions:ps.reduce((sum,p)=>sum+p.interruptions,0)};
   const ev=[];for(const p of ps){if(p.st==='seen'){ev.push([p.ready,`Hasta ${p.n} geldi${p.ob?' (overbook ile eklenmişti)':''}`]);ev.push([p.start,`Hasta ${p.n} muayeneye alındı${p.start-p.ready>=1?` — ${n0(p.start-p.ready)} dk bekledi`:''}`]);ev.push([p.end,`Hasta ${p.n} muayeneden çıktı`]);}
     else if(p.st==='noshow')ev.push([p.appt,`Hasta ${p.n} gelmedi${p.ob?' (overbook ile eklenmişti)':''}`]);}
-  ev.sort((a,b)=>a[0]-b[0]);return {ps,seen,noshow,noslot,m,ev,T,planned,slotMin,nSlots,lunchAfter:hasLunch?lunchAfter:null,lunchEnd,tEnd:Math.max(T,maxEnd)+6};}
+  if(emergency){const interrupted=ps.find(p=>p.id===emergency.interrupted_appointment_id);ev.push([emergency.arrival,'Sentetik hayatı tehdit eden acil vaka geldi']);ev.push([emergency.start,'Acil vaka muayeneye alındı']);ev.push([emergency.end,'Acil vaka tamamlandı']);if(interrupted){ev.push([emergency.arrival,`Hasta ${interrupted.n} muayenesi acil vaka için durakladı`]);ev.push([emergency.end,`Hasta ${interrupted.n} kalan muayenesine devam etti`]);}}
+  ev.sort((a,b)=>a[0]-b[0]);return {ps,seen,noshow,noslot,m,ev,T,planned,slotMin,nSlots,lunchAfter:hasLunch?lunchAfter:null,lunchEnd,emergency,tEnd:Math.max(T,maxEnd)+6};}
 function pickRoom(){let best=0,score=-1;const cnt={};for(const r of R.records){const s=r[12];cnt[s]=cnt[s]||0;if(r[22])cnt[s]+=10;if(r[20]==null&&r[18]>=0)cnt[s]+=1;}
   for(const s in cnt)if(cnt[s]>score){score=cnt[s];best=Number(s);}return best;}
 function setupRoom(){const Sn=R.baseline.sessions;$('room').innerHTML=Array.from({length:Sn},(_,i)=>`<option value="${i}">${i+1}. oda</option>`).join('');
-  if(sess>=Sn||R.cfg.day!==setupRoom.lastDay){sess=pickRoom();}setupRoom.lastDay=R.cfg.day;$('room').value=sess;load();}
+  if(R.emergency?.enabled)sess=0;else if(sess>=Sn||R.cfg.day!==setupRoom.lastDay)sess=pickRoom();setupRoom.lastDay=R.cfg.day;$('room').value=sess;load();}
 function load(){$('dayLabel').textContent=dayName(R.cfg.day);$('sumLine').textContent=summaryLine();sd={b:build(sess,'b'),r:build(sess,'r')};const v=sd[ver];t=0;playing=false;lastMin=-1;last=null;$('play').textContent='Simülasyonu başlat';drawStrip();update(true);cmpTable();}
-function drawStrip(){const v=sd[ver],lunch=480+Number(R.cfg.session.lunch_after_min),lunchEnd=lunch+Number(R.cfg.session.lunch_duration_min||60),dayEnd=17*60;
+function drawStrip(){const v=sd[ver],lunch=720,lunchEnd=780,dayEnd=17*60;
   const times=(start,end)=>{const a=[];for(let minute=start;minute+v.slotMin<=end+1e-9;minute+=v.slotMin)a.push(minute);return a;};
   const amTimes=times(8*60,lunch),pmTimes=times(lunchEnd,dayEnd);
   const renderRow=(id,values)=>{const el=$(id);el.style.gridTemplateColumns=`repeat(${values.length},minmax(0,1fr))`;el.innerHTML=values.map((minute,i)=>`<div class="slot"><small>${fm(minute-480)}</small><div class="chips" id="${id}-${i}"></div></div>`).join('');};
@@ -217,6 +230,7 @@ function drawStrip(){const v=sd[ver],lunch=480+Number(R.cfg.session.lunch_after_
   $('amRange').textContent=`08:00–${fm(lunch-480)}`;$('pmRange').textContent=`${fm(lunchEnd-480)}–17:00`;
   $('lunchLabel').textContent=`Öğle arası · ${fm(lunch-480)}–${fm(lunchEnd-480)}`;
   const amSlots=amTimes.length;for(const p of v.ps){if(p.slot>=0){const isAm=p.slot<amSlots,slot=isAm?p.slot:p.slot-amSlots,target=$(`${isAm?'stripAM':'stripPM'}-${slot}`);if(target){const c=document.createElement('div');c.className='chip'+(p.ob?' ob':'');c.id='chip'+p.n;c.textContent=p.n;c.title=`Hasta ${p.n}: ${p.age} yaşında, risk %${Math.round(p.risk*100)}`;target.appendChild(c);}}}
+  if(v.emergency){const m=v.emergency.arrival,slot=m<240?Math.floor(m/v.slotMin):amSlots+Math.floor((m-300)/v.slotMin),isAm=slot<amSlots,target=$(`${isAm?'stripAM':'stripPM'}-${isAm?slot:slot-amSlots}`);if(target){const tag=document.createElement('span');tag.className='emergency-tag';tag.textContent='ACİL';tag.title=`Sentetik acil vaka · ${fm(m)}`;target.appendChild(tag);}}
   $('noslot').hidden=!v.noslot.length;$('noslot').innerHTML=v.noslot.length?`<b>${v.noslot.length} hastaya bu odada yer bulunamadı</b> (başka güne yazılır): ${v.noslot.map(p=>'Hasta '+p.n).join(', ')}.`:'';}
 const avCol=s=>({waiting:'var(--waiting)',room:'var(--room)'}[s]||'var(--planned)');
 function update(force){const v=sd[ver],T=v.T;const mi=Math.floor(t);
@@ -225,19 +239,23 @@ function update(force){const v=sd[ver],T=v.T;const mi=Math.floor(t);
   if(v.lunchAfter===null||t<v.lunchAfter){const frac=Math.max(0,Math.min(1,t/(v.lunchAfter||v.T)));amLine.style.left=(amStrip.offsetLeft+frac*amStrip.offsetWidth)+'px';amLine.style.display='';pmLine.style.display='none';}
   else if(t<v.lunchEnd){amLine.style.display='none';pmLine.style.display='none';}
   else{const frac=Math.max(0,Math.min(1,(t-v.lunchEnd)/(v.planned-v.lunchAfter))),sw=pmStrip;pmLine.style.left=(sw.offsetLeft+frac*sw.offsetWidth)+'px';pmLine.style.display='';amLine.style.display='none';}
-  let done=0,wait=[],room=null,no=0,lateCount=0,started=0,wsum=0;
+  let done=0,wait=[],paused=[],room=null,no=0,lateCount=0,started=0,wsum=0;
+  const activeEmergency=v.emergency&&v.emergency.start!=null&&t>=v.emergency.start&&t<v.emergency.end;
   for(const p of v.ps){const c=$('chip'+p.n);let s='planned';
-    if(p.st==='seen'){if(t>=p.end){s='done';done++;}else if(t>=p.start)s='room';else if(t>=p.ready)s='waiting';if(t>=p.start){started++;wsum+=p.start-p.ready;}if(s==='room')room=p;if(s==='waiting')wait.push(p);}
+    if(p.st==='seen'){const active=p.segments.some(([a,b])=>t>=a&&t<b);if(t>=p.end){s='done';done++;}else if(active)s='room';else if(t>=p.start)s='paused';else if(t>=p.ready)s='waiting';if(t>=p.start){started++;wsum+=p.start-p.ready;}if(s==='room')room=p;if(s==='waiting')wait.push(p);if(s==='paused')paused.push(p);}
     else if(p.st==='noshow'&&t>=p.appt){s='noshow';no++;}
     else if(p.st==='late'&&t>=p.ready){s='late';lateCount++;}
     if(c)c.className='chip'+(p.ob?' ob':'')+(s!=='planned'?' '+(s==='room'?'inroom':s):'');}
   $('cDone').textContent=done;$('cDoneS').textContent='toplam '+v.m.seen+' hasta görülecek';$('cWait').textContent=wait.length;$('cNo').textContent=no;$('cNoS').textContent='toplam '+v.m.noshow+' hasta gelmeyecek';$('cLate').textContent=lateCount;
-  $('cOb').textContent=v.m.obPatients;$('cAvg').textContent=started?n1(wsum/started):'0';
-  let idle=0;if(ver){const iv=v.seen.map(p=>[p.start,p.end]),lim=Math.min(t,T),work=[[0,v.lunchAfter??T],...(v.lunchAfter!==null?[[v.lunchEnd,T]]:[])];let b=0;for(const [s,e] of iv)for(const [a,z] of work)b+=Math.max(0,Math.min(e,z,lim)-Math.max(s,a));idle=Math.max(0,Math.min(v.planned,lim-(v.lunchAfter!==null?Math.max(0,Math.min(lim,v.lunchEnd)-v.lunchAfter):0))-b);}$('cIdle').textContent=n0(idle);
+  $('cOb').textContent=v.m.obPatients;$('cAvg').textContent=started?n1(wsum/started):'0';$('cInterruptions').textContent=v.emergency&&t>=v.emergency.arrival?v.emergency.interruption_count:0;
+  const limit=Math.min(t,T),work=[[0,v.lunchAfter??T],...(v.lunchAfter!==null?[[v.lunchEnd,T]]:[])],busyIntervals=v.seen.flatMap(p=>p.segments);if(v.emergency?.start!=null)busyIntervals.push([v.emergency.start,v.emergency.end]);let busy=0;
+  for(const [s,e] of busyIntervals)for(const [a,z] of work)busy+=Math.max(0,Math.min(e,z,limit)-Math.max(s,a));
+  const lunchPassed=v.lunchAfter!==null?Math.max(0,Math.min(limit,v.lunchEnd)-v.lunchAfter):0,idle=Math.max(0,Math.min(v.planned,limit-lunchPassed)-busy);$('cIdle').textContent=n0(idle);
   if(force||mi!==lastMin){lastMin=mi;
-    $('roomBox').innerHTML=room?`<div class="pc big"><div class="av" style="background:var(--room)">${room.n}</div><div class="meta"><b>Hasta ${room.n}${room.ob?'<span class="tag">overbook</span>':''}</b><small>${room.age} yaşında · gelmeme riski %${Math.round(room.risk*100)} · randevuya ${room.lead} gün önce yazılmış</small><div class="bar2"><i style="width:${Math.min(100,100*(t-room.start)/(room.end-room.start))}%"></i></div><small>${n0(Math.max(0,room.end-t))} dk kaldı</small></div></div>`
-      :`<div class="empty">${t>=T&&done>=v.m.seen?'Mesai bitti, tüm hastalar görüldü.':(t>=T?'Mesai saati doldu.':'Oda yeni hastayı bekliyor.')}</div>`;
-    $('waitBox').innerHTML=wait.length?wait.sort((a,b)=>a.ready-b.ready).map(p=>`<div class="pc"><div class="av" style="background:var(--waiting)">${p.n}</div><div class="meta"><b>Hasta ${p.n}${p.ob?'<span class="tag">overbook</span>':''}</b><small>${p.age} yaşında · risk %${Math.round(p.risk*100)}</small></div><div class="t">${n0(t-p.ready)} dk</div></div>`).join(''):'<div class="empty">Bekleyen hasta yok.</div>';
+    if(activeEmergency){$('roomBox').innerHTML=`<div class="pc big"><div class="av" style="background:var(--noshow)">!</div><div class="meta"><b>Sentetik acil vaka</b><small>Hayatı tehdit eden · ${fm(v.emergency.arrival)} geliş · ${n0(Math.max(0,v.emergency.end-t))} dk kaldı</small><div class="bar2"><i style="width:${Math.min(100,100*(t-v.emergency.start)/(v.emergency.end-v.emergency.start))}%"></i></div><small>${v.emergency.interruption_count} muayene kesintisi</small></div></div>`;}
+    else if(room){const active=room.segments.find(([a,b])=>t>=a&&t<b),completed=room.segments.filter(([,b])=>b<=t).reduce((sum,[a,b])=>sum+b-a,0),total=room.segments.reduce((sum,[a,b])=>sum+b-a,0),remaining=room.segments.reduce((sum,[a,b])=>sum+Math.max(0,b-Math.max(t,a)),0),progress=total?(completed+t-active[0])/total:0;$('roomBox').innerHTML=`<div class="pc big"><div class="av" style="background:var(--room)">${room.n}</div><div class="meta"><b>Hasta ${room.n}${room.ob?'<span class="tag">overbook</span>':''}</b><small>${room.age} yaşında · gelmeme riski %${Math.round(room.risk*100)} · randevuya ${room.lead} gün önce yazılmış</small><div class="bar2"><i style="width:${Math.min(100,100*progress)}%"></i></div><small>${n0(remaining)} dk muayene kaldı</small></div></div>`;}
+    else $('roomBox').innerHTML=`<div class="empty">${t>=T&&done>=v.m.seen?'Mesai bitti, tüm hastalar görüldü.':(t>=T?'Mesai saati doldu.':'Oda yeni hastayı bekliyor.')}</div>`;
+    const waitingCards=wait.sort((a,b)=>a.ready-b.ready).map(p=>`<div class="pc"><div class="av" style="background:var(--waiting)">${p.n}</div><div class="meta"><b>Hasta ${p.n}${p.ob?'<span class="tag">overbook</span>':''}</b><small>${p.age} yaşında · risk %${Math.round(p.risk*100)}</small></div><div class="t">${n0(t-p.ready)} dk</div></div>`),pausedCards=paused.map(p=>`<div class="pc"><div class="av" style="background:#7c3aed">${p.n}</div><div class="meta"><b>Hasta ${p.n} · muayene durakladı</b><small>Acil vaka bitince kalan muayenesine devam edecek.</small></div></div>`),cards=waitingCards.concat(pausedCards);$('waitBox').innerHTML=cards.length?cards.join(''):'<div class="empty">Bekleyen hasta yok.</div>';
     const evs=v.ev.filter(e=>e[0]<=t).slice(-9).reverse();$('feed').innerHTML=evs.length?evs.map(e=>`<div><time>${fm(e[0])}</time>${e[1]}</div>`).join(''):'<div style="color:var(--mute)">Henüz bir şey olmadı.</div>';
     $('foot').textContent=t<=0?'Başlatmaya hazır':(t>=v.tEnd?'Gün bitti.':(playing?'Simülasyon çalışıyor...':'Duraklatıldı.'));}}
 function cmpTable(){const b=sd.b.m,r=sd.r.m;const rows=[['Görülen hasta',b.seen,r.seen,0,1],['Gelmeyen hasta',b.noshow,r.noshow,0,0],['Slot süresini aşan',b.late_rejected,r.late_rejected,0,0],['Yeri bulunamayan',b.noslot,r.noslot,0,-1],['Ort. bekleme (dk)',b.wait,r.wait,1,-1],['Oda boşta (dk)',b.idle,r.idle,0,-1],['Mesai aşımı (dk)',b.ot,r.ot,0,-1]];
@@ -288,7 +306,7 @@ async function init(){META=await (await fetch('/api/meta')).json();
   $('risk').innerHTML=Object.entries(META.sources).map(([k,s])=>`<option value="${k}">${SRC_TR[k]} (AUC ${s.auc.toFixed(2).replace('.',',')})</option>`).join('');
   $('ruleSeg').innerHTML=Object.entries(RULES).map(([k,v])=>`<button data-r="${k}">${v[0]}</button>`).join('');document.querySelectorAll('#ruleSeg button').forEach(b=>b.onclick=()=>setRule(b.dataset.r));
   $('presets').innerHTML=PRESETS.map((p,i)=>`<button class="pre" data-i="${i}">${p[0]}</button>`).join('');document.querySelectorAll('#presets button').forEach(b=>b.onclick=()=>{apply(PRESETS[b.dataset.i][1]);run();});
-  ['threshold','costR','risk'].forEach(id=>$(id).oninput=sync);['day','risk','cap','limit','nSlots','slotMin','offset','buffer','zone','requests','svcMean','svcCv','late','seed','threshold','costR','lunchWindow'].forEach(id=>$(id).addEventListener('change',schedule));
+  ['threshold','costR','risk'].forEach(id=>$(id).oninput=sync);['day','risk','cap','limit','nSlots','slotMin','offset','buffer','zone','requests','svcMean','svcCv','late','seed','threshold','costR','emergencyEnabled','emergencyTime','emergencyDuration'].forEach(id=>$(id).addEventListener('change',schedule));
   document.querySelectorAll('#ruleSeg button').forEach(b=>b.addEventListener('click',schedule));
   $('tabD').onclick=()=>{if(R&&R.cfg.day!=='all'){$('viewD').hidden=false;$('viewO').hidden=true;$('tabD').classList.add('on');$('tabO').classList.remove('on');}else $('status').textContent='Oda görünümü için tek bir gün seçip "Uygula ve çalıştır"a basın.';};
   $('tabO').onclick=()=>{if(R){$('viewD').hidden=true;$('viewO').hidden=false;$('tabO').classList.add('on');$('tabD').classList.remove('on');}};
@@ -299,7 +317,7 @@ async function init(){META=await (await fetch('/api/meta')).json();
   $('room').onchange=()=>{sess=Number($('room').value);load();};$('rnd').onclick=()=>{sess=Math.floor(Math.random()*R.baseline.sessions);$('room').value=sess;load();};
   $('vRule').onclick=()=>{ver='r';$('vRule').classList.add('on');$('vBase').classList.remove('on');load();};$('vBase').onclick=()=>{ver='b';$('vBase').classList.add('on');$('vRule').classList.remove('on');load();};
   $('fstatus').onchange=applyFilter;$('fsearch').oninput=applyFilter;$('prev').onclick=()=>{page=Math.max(0,page-1);renderRows();};$('next').onclick=()=>{page++;renderRows();};
-  $('day').addEventListener('change',syncSavePlanButton);syncSavePlanButton();
+  $('day').addEventListener('change',syncEmergencyControls);$('emergencyEnabled').addEventListener('change',syncEmergencyControls);syncEmergencyControls();
   apply(PRESETS[1][1]);requestAnimationFrame(frame);run();}
 init();
 </script></body></html>
