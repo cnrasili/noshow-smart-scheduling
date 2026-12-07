@@ -66,6 +66,49 @@ _pool = None
 _lock = threading.Lock()
 
 
+class ScreenError(ValueError):
+    """Error whose Turkish message is shown on the simulation screen as it is."""
+
+
+def plan_save_error(exc: Exception) -> str:
+    """Turkish screen message for a failed database plan save."""
+    if isinstance(exc.__cause__, ImportError):
+        return (
+            "Planı veritabanına kaydetmek için veritabanı paketi gerekli: depo kökünde "
+            "pip install -e db komutunu çalıştırın (Python 3.12 veya üstü)."
+        )
+    if "dataset_appointments" in str(exc):
+        return (
+            "Bu günün randevuları veritabanında bulunamadı; önce veri setini veritabanına yükleyin."
+        )
+    try:
+        from sqlalchemy.exc import OperationalError, ProgrammingError
+    except ImportError:
+        return f"Plan veritabanına kaydedilemedi: {exc}"
+    if isinstance(exc, OperationalError):
+        return "Veritabanına bağlanılamadı. Veritabanının çalıştığını (Docker) ve DATABASE_URL ayarını kontrol edin."
+    if isinstance(exc, ProgrammingError):
+        return "Veritabanında simülasyon tabloları bulunamadı; önce veritabanı migration'larını çalıştırın."
+    return f"Plan veritabanına kaydedilemedi: {exc}"
+
+
+def save_plan(**kwargs):
+    """Save a simulation plan and report a failure in Turkish."""
+    # Fail after 5 s instead of hanging when the database is down
+    os.environ.setdefault("PGCONNECT_TIMEOUT", "5")
+    try:
+        return persist_and_load_plan(**kwargs)
+    except Exception as exc:
+        raise ScreenError(plan_save_error(exc)) from exc
+
+
+def error_response(exc: Exception) -> tuple[int, dict]:
+    """HTTP status and Turkish error body for the simulation screen."""
+    if isinstance(exc, ScreenError):
+        return 400, {"error": str(exc)}
+    return 500, {"error": f"Beklenmeyen bir hata oluştu ({type(exc).__name__}: {exc})"}
+
+
 def pool() -> pd.DataFrame:
     global _pool
     with _lock:
@@ -116,9 +159,9 @@ def session_config(cfg: dict) -> SessionConfig:
     lunch_duration = 60.0
     available_slots = int(lunch_after // slot_min) + int((480 - lunch_after) // slot_min)
     if n_slots > available_slots:
-        raise ValueError(
-            f"{n_slots} slot do not fit between 08:00 and 17:00 with this lunch and slot length; "
-            f"maximum is {available_slots}."
+        raise ScreenError(
+            f"{n_slots} slot, {slot_min:g} dakikalık slotlarla 08:00–17:00 arasına "
+            f"(12:00–13:00 öğle arası hariç) sığmıyor; en fazla {available_slots} slot olabilir."
         )
     return SessionConfig(
         n_slots=n_slots,
@@ -388,7 +431,7 @@ def simulate_dates(
                             )
                         )
 
-            simulation_run_id, stored_plans, stored_parameters = persist_and_load_plan(
+            simulation_run_id, stored_plans, stored_parameters = save_plan(
                 appointment_date=pd.Timestamp(date).date(),
                 parameters={
                     "request": {k: v for k, v in cfg.items() if k != "persist_plan"},
@@ -414,7 +457,9 @@ def simulate_dates(
                     not isinstance(stored_event, dict)
                     or stored_event.get("kind") != "life_threatening"
                 ):
-                    raise RuntimeError("saved simulation run is missing its emergency event")
+                    raise ScreenError(
+                        "Kaydedilen simülasyon koşusunda acil vaka bilgisi bulunamadı."
+                    )
                 effective_emergency = {
                     key: stored_event[key] for key in ("arrival", "duration", "time")
                 }
@@ -489,20 +534,22 @@ def parse_emergency_config(cfg: dict, day) -> dict | None:
     if not request.get("enabled"):
         return None
     if day == "all":
-        raise ValueError("show a synthetic emergency on one selected day at a time")
+        raise ScreenError("Acil vaka demosu için tek gün seçin.")
     try:
         time_text = str(request["time"])
         parsed = datetime.strptime(time_text, "%H:%M")
         arrival = parsed.hour * 60 + parsed.minute - 8 * 60
         duration = float(request["duration"])
     except (KeyError, TypeError, ValueError) as exc:
-        raise ValueError("enter an emergency time and a duration from 3 to 15 minutes") from exc
+        raise ScreenError(
+            "Acil vaka için geçerli bir geliş saati ve 3–15 dakika arasında bir süre girin."
+        ) from exc
     if not 0 <= arrival < 540:
-        raise ValueError("the synthetic emergency must arrive between 08:00 and 17:00")
+        raise ScreenError("Sentetik acil vaka 08:00 ile 17:00 arasında gelmeli.")
     if 240 <= arrival < 300:
-        raise ValueError("the synthetic emergency cannot arrive during the 12:00–13:00 lunch break")
+        raise ScreenError("Sentetik acil vaka 12:00–13:00 öğle arasında gelemez.")
     if not np.isfinite(duration) or not 3 <= duration <= 15:
-        raise ValueError("synthetic emergency duration must be between 3 and 15 minutes")
+        raise ScreenError("Sentetik acil vakanın süresi 3 ile 15 dakika arasında olmalı.")
     return {"arrival": float(arrival), "duration": duration, "time": time_text}
 
 
@@ -515,7 +562,7 @@ def run(cfg: dict) -> dict:
     detail = day != "all"
     persist_plan = bool(cfg.get("persist_plan", False))
     if persist_plan and not detail:
-        raise ValueError("save a simulation plan for one selected day at a time")
+        raise ScreenError("DB planı kaydetmek için tek gün seçin.")
     emergency = parse_emergency_config(cfg, day)
     (
         per_day,
@@ -607,7 +654,7 @@ class Handler(BaseHTTPRequestHandler):
         except (
             Exception
         ) as exc:  # report the problem to the page instead of dropping the connection
-            self.send(500, {"error": f"{type(exc).__name__}: {exc}"})
+            self.send(*error_response(exc))
 
 
 def find_app_browser():

@@ -92,8 +92,98 @@ def test_run_path_rejects_emergency_during_lunch(app_module, monkeypatch) -> Non
     cfg = run_config()
     cfg["emergency"] = {"enabled": True, "time": "12:30", "duration": 3}
 
-    with pytest.raises(ValueError, match="lunch"):
+    with pytest.raises(ValueError, match="öğle arası"):
         app_module.run(cfg)
+
+
+@pytest.mark.parametrize(
+    ("emergency", "message"),
+    [
+        ({"time": "", "duration": 5}, "geçerli bir geliş saati"),
+        ({"time": "07:30", "duration": 5}, "08:00 ile 17:00"),
+        ({"time": "09:00", "duration": 20}, "3 ile 15 dakika"),
+    ],
+)
+def test_invalid_emergency_is_reported_in_turkish(
+    app_module, monkeypatch, emergency, message
+) -> None:
+    monkeypatch.setattr(app_module, "pool", one_appointment)
+    cfg = run_config()
+    cfg["emergency"] = {"enabled": True, **emergency}
+
+    with pytest.raises(app_module.ScreenError, match=message):
+        app_module.run(cfg)
+
+
+def test_requests_that_need_one_day_or_fitting_slots_are_reported_in_turkish(
+    app_module, monkeypatch
+) -> None:
+    monkeypatch.setattr(app_module, "pool", one_appointment)
+    cfg = run_config()
+    cfg["template"]["n_slots"] = 40
+    with pytest.raises(app_module.ScreenError, match="en fazla 32 slot"):
+        app_module.run(cfg)
+
+    cfg = run_config()
+    cfg["day"] = "all"
+    cfg["emergency"]["enabled"] = True
+    with pytest.raises(app_module.ScreenError, match="Acil vaka demosu için tek gün seçin"):
+        app_module.run(cfg)
+    cfg["persist_plan"] = True
+    with pytest.raises(app_module.ScreenError, match="DB planı kaydetmek için tek gün seçin"):
+        app_module.run(cfg)
+
+
+def test_plan_save_failures_are_reported_in_turkish(app_module, monkeypatch) -> None:
+    monkeypatch.setattr(app_module, "pool", one_appointment)
+    cfg = run_config()
+    cfg["persist_plan"] = True
+
+    def missing_package(**kwargs):
+        raise RuntimeError(
+            "Simulation plan saving requires the noshow-db package"
+        ) from ImportError()
+
+    def missing_dataset(**kwargs):
+        raise ValueError("1 appointment(s) are missing from dataset_appointments; load the dataset")
+
+    for failure, message in (
+        (missing_package, "pip install -e db"),
+        (missing_dataset, "veri setini"),
+    ):
+        monkeypatch.setattr(app_module, "persist_and_load_plan", failure)
+        with pytest.raises(app_module.ScreenError, match=message):
+            app_module.run(cfg)
+
+
+def test_database_errors_are_reported_in_turkish(app_module) -> None:
+    exc = pytest.importorskip("sqlalchemy.exc")
+    unreachable = exc.OperationalError("SELECT 1", {}, Exception("connection refused"))
+    missing_tables = exc.ProgrammingError("SELECT 1", {}, Exception("relation does not exist"))
+
+    assert app_module.plan_save_error(unreachable).startswith("Veritabanına bağlanılamadı")
+    assert "migration" in app_module.plan_save_error(missing_tables)
+    assert app_module.plan_save_error(KeyError("x")).startswith("Plan veritabanına kaydedilemedi")
+
+
+def test_plan_save_gives_up_on_an_unreachable_database(app_module, monkeypatch) -> None:
+    environ: dict[str, str] = {}
+    monkeypatch.setattr(app_module.os, "environ", environ)
+    monkeypatch.setattr(app_module, "persist_and_load_plan", lambda **kwargs: "saved")
+
+    assert app_module.save_plan() == "saved"
+    assert environ["PGCONNECT_TIMEOUT"] == "5"
+
+
+def test_screen_gets_turkish_errors_without_exception_names(app_module) -> None:
+    assert app_module.error_response(app_module.ScreenError("Saat geçersiz.")) == (
+        400,
+        {"error": "Saat geçersiz."},
+    )
+    assert app_module.error_response(RuntimeError("boom")) == (
+        500,
+        {"error": "Beklenmeyen bir hata oluştu (RuntimeError: boom)"},
+    )
 
 
 def test_saved_plan_reuses_emergency_event_read_back_from_database(app_module, monkeypatch) -> None:
