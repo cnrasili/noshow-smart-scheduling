@@ -92,6 +92,14 @@ The command predicts the 27 days with the chosen model, passes the model through
 6. A life-threatening emergency interrupts the active consultation.
 7. Keep the four-hour analytical results (16 slots/20 requests) separate from the full-day interactive scenario (32/40).
 
+#### Open question for the advisor: 15-minute waiting criterion
+
+The current KPI defines 15 minutes as the accepted **mean** patient wait. This is separate from the 15-minute appointment slot and the 15-minute late-arrival grace period. An individual patient can wait longer; issue #93 reports a 76.7-minute maximum in the 27-day interactive run, including the lunch-break transition.
+
+Ask: “Hocam, değerlendirme ölçütündeki 15 dakika tüm hastaların **ortalama bekleme süresi** için mi geçerli? Bu durumda tek bir hastanın 15 dakikadan uzun beklemesi kabul edilebilir mi? Yoksa her hastanın beklemesi için ayrıca 15 dakikalık bir üst sınır mı olmalı? Şu an KPI’ı ortalama bekleme olarak uyguluyoruz; bu yorum uygun mu?”
+
+Pending the answer, keep the existing mean-wait KPI and do not describe 15 minutes as a per-patient cap.
+
 This is advisor face-validity feedback, not a statistical fit to measured local clinic data.
 
 | Rank | Patient group (team-supplied wording) |
