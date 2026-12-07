@@ -26,6 +26,7 @@ Notes and derived values:
 
 - **Issue #93, point 2 (7 December 2026):** preserve the pre-PR #87 result values in `docs/reproduction.md` as an explicitly historical snapshot. Current expected results remain in the generated summary and waiting-time distribution; reproducing the current project state should leave both byte-for-byte unchanged.
 - **Issue #93, point 3 (7 December 2026):** keep each interactive preset's defining behavior while fitting the full clinic day. Template 1 keeps 12-minute slots and no overbooking (40 slots, 50 requests); Template 2 keeps its half-slot offset on the 32 x 15-minute day; Template 3 keeps its midpoint buffer and late overbooking (buffer 16, overbook slots 17–31, leaving slot 32 free). Analytical four-hour templates remain unchanged.
+- **Issue #93, point 4:** treatment of consultations that run into lunch is pending advisor clarification; see the question below.
 - The **"15k" wait** was read as **15 minutes**. If that is wrong, row 2 and `wait_limit_min` have to change.
 - **Slots of 15 min x 16 slots (4 hours):** team decision (17 October 2026): a project scenario; no Turkey-wide standard is claimed. The first draft derived 10 min, which was withdrawn. The log-normal consultation-time parameter mean is 7.5 minutes, the midpoint of the team's typical 5–10-minute band; generated simulation draws are capped at 3–15 minutes. The result for 10 min slots is in the sensitivity table ("10 min slots, 24 slots"). If the slot changes, `slot_min` and `n_slots` in `docs/decisions.json` change. The interactive simulation extends this four-hour load ratio to a full 08:00–17:00 day: 32 slots, 40 requests, and the advisor-reviewed 12:00–13:00 lunch. The web booking application's slot length is maintained by CEN.
 - The interactive full-day app scales the analytical cap from 4 to 8 overbook slots for 32 slots and 40 requests. The machine-readable four-hour decision in `docs/decisions.json` remains 4 for the analytical experiments.
@@ -101,6 +102,14 @@ The current KPI defines 15 minutes as the accepted **mean** patient wait. This i
 Ask: “Hocam, değerlendirme ölçütündeki 15 dakika tüm hastaların **ortalama bekleme süresi** için mi geçerli? Bu durumda tek bir hastanın 15 dakikadan uzun beklemesi kabul edilebilir mi? Yoksa her hastanın beklemesi için ayrıca 15 dakikalık bir üst sınır mı olmalı? Şu an KPI’ı ortalama bekleme olarak uyguluyoruz; bu yorum uygun mu?”
 
 Pending the answer, keep the existing mean-wait KPI and do not describe 15 minutes as a per-patient cap.
+
+#### Open question for the advisor: consultations crossing lunch
+
+The simulation keeps the confirmed 12:00–13:00 lunch break. A consultation that began before 12:00 can continue during lunch; those minutes are currently counted as neither overtime nor idle time. Patients still waiting at 12:00 start after 13:00. Issue #93's 7 December review found 221 consultations crossing noon under the rule (714 minutes total) and 163 without it (415 minutes total); under the rule, 9 of 84,922 patients were still waiting at noon and began after 13:00, with a longest wait of 76.7 minutes.
+
+Ask: “Hocam, 12.00’den önce başlamış bir muayenenin 12.00–13.00 öğle arasında devam etmesine izin vermemiz uygun mu? Şu an bu taşan süreyi ne fazla mesai ne de boş zaman sayıyoruz; 12.00’de bekleyen hastalar 13.00’ten sonra muayene oluyor. Mevcut yaklaşımı koruyup raporda açıklayalım mı, taşan süreyi fazla mesai mi sayalım, yoksa öğle arasından önce 12.00’de bekleyen hastaları da muayene edelim mi?”
+
+Pending the answer, leave the simulation behavior unchanged.
 
 This is advisor face-validity feedback, not a statistical fit to measured local clinic data.
 
