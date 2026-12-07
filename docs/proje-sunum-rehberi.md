@@ -322,7 +322,7 @@ Ayrıntılı kaynak ve sınırlama notları: [KPI tanımları](kpi-definitions.m
 
 ### Öncelikli hasta
 
-Öncelik bekleyenler arasında rank numarasıyla sıralanır; küçük numara daha yüksek önceliktir. **Hayatı tehdit eden acil vaka** açıkça işaretlendiyse devam eden muayeneyi keser. Acil vaka bittikten sonra bölünen hasta kalan muayene süresine devam eder ve olağan bekleyen hastalardan önce yeniden alınır. Başka bir hayatı tehdit eden acil vaka gelirse bu devam eden hizmeti yeniden bölebilir. Rank 1 etiketi tek başına muayeneyi bölmez. Bekleme KPI'ı ilk muayene başlangıcına kadar ölçülür; kesinti süresi bu ortalamaya eklenmez. Veri kümesinde bu etiketler olmadığı için bu davranış sentetik test girdisiyle gösterilir; ana sonuç koşularını değiştirmez.
+Öncelik bekleyenler arasında rank numarasıyla sıralanır; küçük numara daha yüksek önceliktir. **Hayatı tehdit eden acil vaka** açıkça işaretlendiyse devam eden muayeneyi keser. Acil vaka bittikten sonra bölünen hasta kalan muayene süresine devam eder ve olağan bekleyen hastalardan önce yeniden alınır. Başka bir hayatı tehdit eden acil vaka gelirse bu devam eden hizmeti yeniden bölebilir. Rank 1 etiketi tek başına muayeneyi bölmez. Bekleme KPI'ı ilk muayene başlangıcına kadar ölçülür; kesinti süresi bu ortalamaya eklenmez. Kaggle'da acil vaka kaydı yoktur. Tek günlük ekran demosu, `simulation/data/synthetic_emergency_events.csv` dosyasındaki 6 Haziran 2016 08.16 sentetik kaydını kullanır; tüm günler KPI koşusuna katılmaz.
 
 | Rank | Ekipçe verilen grup adı |
 |---:|---|
@@ -461,7 +461,7 @@ Ortam hazırlanmış ve çalışıyor ise:
 2. **Web akışını göster:** Hasta ve birim çalışanının farklı görevlerini açıkla.
 3. **Karar akışını anlat:** Boş slot ile dolu slot farkı, kapasite ve günlük limiti göster.
 4. **Model raporunu aç:** AUC’nin accuracy olmadığını ve testin tarih sıralı olduğunu söyle.
-5. **Simülasyon ekranını aç:** “Kural yok” ve eşik kuralını aynı koşulda karşılaştır. Tam gün 32/40 ve sabit 12.00–13.00 öğle arasını açıkla. Randevu etiketleri 15 dakikalık plan slotlarıdır; geliş gecikmesi ve muayene süresi tohum kontrollü rastgele çekilir. “Yeni rastgele örnek” ile farklı bir hasta akışı göster. Beklemeyi hızlıca görmek için “Sonraki beklemeyi göster” düğmesini kullan; muayene alanı ve bekleme kuyruğundaki hastaya ya da çizelgedeki hasta numarasına tıklayarak gözlenen sonucu ve bütün gelmeme olasılığı tahminlerini aç. Acil vaka için sentetik kontrolü açıp tek gün seç; varsayılan otomatik seçenek ilk aktif muayeneyi bulur ve duraklatır. Çizelgede acil işaretini, duraklayan hastayı, devam eden muayeneyi ve kesinti sayacını göster. İstersen otomatik seçimi kapatıp sabit bir saat deneyebilirsin; o saatte muayene yoksa kesinti oluşmaz. Planı kaydedersen acil olayın saati ve süresi `simulation_runs.parameters.emergency_event` alanında randevu planıyla birlikte saklanır ve simülasyonda DB'den geri okunur; tarihsel Kaggle verisine sahte randevu eklenmez.
+5. **Simülasyon ekranını aç:** “Kural yok” ve eşik kuralını aynı koşulda karşılaştır. Tam gün 32/40 ve sabit 12.00–13.00 öğle arasını açıkla. Randevu etiketleri 15 dakikalık plan slotlarıdır; geliş gecikmesi ve muayene süresi tohum kontrollü rastgele çekilir. “Yeni rastgele örnek” ile farklı bir hasta akışı göster. Beklemeyi hızlıca görmek için “Sonraki beklemeyi göster” düğmesini kullan; muayene alanı ve bekleme kuyruğundaki hastaya ya da çizelgedeki hasta numarasına tıklayarak gözlenen sonucu ve bütün gelmeme olasılığı tahminlerini aç. Acil olay düğme veya simülasyon ayarı değildir: 6 Haziran 2016'yı seç; ekrandaki sentetik veri kaydı 08.16'da 5 dakikalık vakayı başlatır. Bir dakikalık adımlarla veya yavaş oynatmayla muayene kesintisini ve devamını göster. Bu tekil kayıt tüm günler KPI koşusuna girmez. Gün planını kaydedersen olay `simulation_runs.parameters.emergency_event` alanına veri kaydıyla aynı şekilde alınır; tarihsel Kaggle randevusu değiştirilmez.
 6. **Bir slotu incele:** Overbook işaretini ve bekleme akışını göster. 08.15’in dahil olduğunu belirt.
 7. **Sonuç tablosuna dön:** +2,78 hasta; +0,83 dk bekleme; −20,14 dk boş zaman; +0,17 dk mesai aşımı.
 8. **Sınırlamayla bitir:** “Bunlar 16/20 dört saatlik senaryo sonuçları. Danışman senaryoyu uygun buldu; yerel ölçümle istatistiksel doğrulama yapılmadı.”
@@ -604,7 +604,7 @@ Takım duyurusundaki #79, #80 ve #81 işleri 2 Aralık 2026'da PR #87 ile kapat�
 - [ ] Yerel doğrulama ve yüz geçerliği açığını anlattım.
 - [ ] Docker servisleri ve DB seed’i önceden hazır.
 - [ ] Öğle arası sabit 12.00–13.00; sabah/öğleden sonra slotları görünür.
-- [ ] Acil vaka demosu gösterilecekse tek gün, uygun saat ve 3–15 dakika süre seçtim; çizelgede kesinti ve devam akışı görünüyor.
+- [ ] Acil vaka demosu için 6 Haziran 2016'yı seçtim; 08.16 sentetik olayını, kesintiyi ve devam akışını gösterdim.
 - [ ] Gösterilecek tarih, kural ve risk kaynağı belli.
 - [ ] Sonuç tablosu/ekran görüntüsü yedeği hazır.
 - [ ] Ekranda secret veya özel veri yok.

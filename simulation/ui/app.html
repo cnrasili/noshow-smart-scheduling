@@ -93,10 +93,8 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 <div><label>Geç kalma sapması (dk)</label><input type="number" id="late" min="0" max="20" value="4"></div>
 <div><label>Rastgelelik tohumu</label><input type="number" id="seed" min="0" max="999" value="0"></div></div>
 <div class="hint">40 günlük talep / 32 slot, 16 slot / 20 talep olan 4 saatlik varsayımla aynı %25 ek talep baskısını korur. Randevu etiketleri 15 dakikalık sabit slotlardır; hasta geliş gecikmesi ve muayene süresi tohum kontrollü rastgele üretilir. “Yeni rastgele örnek” başka bir geliş/süre örneği üretir. Muayene süreleri log-normal dağılımdan üretilir; 5–10 dk tipik aralık, çekilişler 3–15 dk ile sınırlıdır. Veride hekim bilgisi, muayene süresi ve geç kalma yoktur. Sistem tek departmandır (General Practice); kapasite muayene odalarıyla temsil edilir ve bir günün hastaları odalara rastgele dağıtılır. Son iki değer simüle edilir.</div></details></div>
-<div class="box"><h3>6. Acil vaka demosu</h3><label style="display:flex;align-items:center;gap:7px"><input type="checkbox" id="emergencyEnabled" style="width:auto">Sentetik, hayatı tehdit eden acil vaka ekle</label>
-<label style="display:flex;align-items:center;gap:7px"><input type="checkbox" id="emergencyAuto" checked style="width:auto">İlk aktif muayeneyi otomatik duraklat</label>
-<div class="grid2"><div><label for="emergencyTime">Sabit acil geliş saati</label><input type="time" id="emergencyTime" value="08:02" disabled></div><div><label for="emergencyDuration">Muayene süresi (dk)</label><input type="number" id="emergencyDuration" min="3" max="15" value="5" disabled></div></div>
-<div class="hint" id="emergencyHint">Varsayılan kapalı. “Acil kesintisini göster” seçili gün için 5 dakikalık sentetik vaka ekler, muayeneyi duraklatır ve kesinti anına gider.</div></div>
+<div class="box"><h3>6. Acil vaka verisi</h3>
+<div class="hint" id="emergencyHint">Acil vaka kaydı yükleniyor...</div></div>
 <div class="hint" style="margin-bottom:6px">Ayarlar değiştikçe simülasyon kendiliğinden yeniden hesaplanır.</div>
 </div>
 </aside>
@@ -107,7 +105,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 <section id="viewD" hidden>
 <div class="card ctrl">
  <div class="ctl">
-  <button class="big" id="play">Simülasyonu başlat</button><button id="step">Tek adım (+15 dk)</button><button id="nextWait">Sonraki beklemeyi göster</button><button id="emergencyDemo">Acil kesintisini göster</button><button id="reshuffle">Yeni rastgele örnek</button><button id="reset">Sıfırla</button>
+  <button class="big" id="play">Simülasyonu başlat</button><button id="step">Tek adım (+1 dk)</button><button id="nextWait">Sonraki beklemeyi göster</button><button id="reshuffle">Yeni rastgele örnek</button><button id="reset">Sıfırla</button>
   <label style="margin:0 0 0 4px">Hız</label><select id="speed" style="width:auto"><option value="4">Yavaş</option><option value="10" selected>Normal</option><option value="30">Hızlı</option></select>
   <div class="dateinfo"><small>Seçilen gün</small><b id="dayLabel">-</b></div>
   <div class="clock" id="clock">08:00</div></div>
@@ -183,15 +181,12 @@ function sync(){$('vThreshold').textContent='%'+Math.round(Number($('threshold')
 function config(){const n=Number;return {day:$('day').value,risk:$('risk').value,
   rule:{type:rule,threshold:n($('threshold').value),r:n($('costR').value),max_per_slot:n($('cap').value),daily_limit:n($('limit').value)},
   template:{n_slots:n($('nSlots').value),slot_min:n($('slotMin').value),offset:n($('offset').value),buffer:n($('buffer').value)||null,zone_start:n($('zone').value)||null},
-  session:{requests:n($('requests').value),service_mean:n($('svcMean').value),service_cv:n($('svcCv').value),lateness_sd:n($('late').value),seed:n($('seed').value)},
-  emergency:{enabled:$('emergencyEnabled').checked,time:$('emergencyTime').value,auto_time:$('emergencyAuto').checked,duration:n($('emergencyDuration').value)}};}
-function syncSavePlanButton(){const all=$('day').value==='all',emergency=$('emergencyEnabled').checked;$('savePlan').disabled=all;
-  $('saveHint').textContent=all?'DB planı kaydetmek için tek gün seçin.':(emergency?'Acil vaka olayı ve randevu planı aynı DB koşu kaydında saklanır.':'Her kayıt yeni bir simülasyon çalıştırması oluşturur.');}
-function syncEmergencyControls(){const enabled=$('emergencyEnabled').checked,auto=$('emergencyAuto').checked,all=$('day').value==='all';$('emergencyAuto').disabled=!enabled;$('emergencyTime').disabled=!enabled||auto;$('emergencyDuration').disabled=!enabled;$('emergencyDemo').disabled=all;
-  $('emergencyHint').textContent=all?'Acil vaka demosu için tek gün seçin.':(enabled?(auto?'İlk aktif muayene bulunur; acil vaka bu muayeneyi duraklatır. Süre 3–15 dk. Kaydedersen olayın gerçek saati DB koşu kaydında saklanır.':'Sabit saatte aktif muayene varsa kesilir; yoksa kesinti oluşmaz. Süre 3–15 dk; öğle arasında vaka başlatılamaz.'):'Varsayılan kapalı. “Acil kesintisini göster” seçili günü sentetik vakayla yeniden çalıştırır ve kesinti anına gider.');
-  syncSavePlanButton();}
+  session:{requests:n($('requests').value),service_mean:n($('svcMean').value),service_cv:n($('svcCv').value),lateness_sd:n($('late').value),seed:n($('seed').value)}};}
+function syncSavePlanButton(){const all=$('day').value==='all';$('savePlan').disabled=all;
+  $('saveHint').textContent=all?'DB planı kaydetmek için tek gün seçin.':'Seçili günün slotları ve varsa veri kümesindeki acil olay DB koşu kaydına yazılır.';}
+function syncEmergencyInfo(){const date=$('day').value,event=(META.synthetic_emergency_events||[]).find(row=>row.date===date);
+  $('emergencyHint').textContent=date==='all'?'Tüm gün KPI koşusuna bu tekil sentetik olay eklenmez. 6 Haziran 2016’yı seçerek kaydı kullan.':(event?`Simülasyon verisi · ${event.date} ${event.time} · ${event.duration} dk · sentetik`:'Bu tarihte sentetik acil olay kaydı yok.');}
 async function run(savePlan=false){const requestCfg=config(),cfg={...requestCfg},st=$('status');
-  if(cfg.emergency.enabled&&cfg.day==='all'){st.className='err';st.textContent='Acil vaka demosu için tek gün seçin.';return;}
   if(savePlan)cfg.persist_plan=true;st.className='';st.innerHTML='SimPy çalışıyor'+(cfg.day==='all'?' (27 günün hepsi, birkaç saniye sürer)':'')+'...';
   if(savePlan){$('savePlan').disabled=true;$('saveHint').textContent='Plan DB’ye kaydediliyor...';}
   try{const res=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cfg)});const j=await res.json();if(j.error)throw new Error(j.error);R=j;R.cfg=requestCfg;render();if(j.simulation_run_id)$('saveHint').textContent=`DB kaydı oluşturuldu · run #${j.simulation_run_id}`;return true;}
@@ -228,7 +223,7 @@ function showPatient(patientNumber){const p=sd[ver].ps.find(x=>x.n===Number(pati
 function pickRoom(){const totals=new Map();for(const r of R.records){const s=r[12],wait=Number.isFinite(r[19])&&Number.isFinite(r[20])?Math.max(0,r[20]-r[19]):0;totals.set(s,(totals.get(s)||0)+wait);}
   return [...totals.entries()].sort((a,b)=>b[1]-a[1])[0]?.[0]??0;}
 function setupRoom(){const Sn=R.baseline.sessions;$('room').innerHTML=Array.from({length:Sn},(_,i)=>`<option value="${i}">${i+1}. oda</option>`).join('');
-  if(R.emergency?.enabled)sess=0;else if(sess>=Sn||R.cfg.day!==setupRoom.lastDay||R.cfg.session.seed!==setupRoom.lastSeed||R.emergency?.enabled!==setupRoom.lastEmergency)sess=pickRoom();setupRoom.lastDay=R.cfg.day;setupRoom.lastSeed=R.cfg.session.seed;setupRoom.lastEmergency=R.emergency?.enabled;$('room').value=sess;load();}
+  if(R.emergency?.enabled)sess=0;else if(sess>=Sn||R.cfg.day!==setupRoom.lastDay||R.cfg.session.seed!==setupRoom.lastSeed)sess=pickRoom();setupRoom.lastDay=R.cfg.day;setupRoom.lastSeed=R.cfg.session.seed;$('room').value=sess;load();}
 function load(){$('dayLabel').textContent=dayName(R.cfg.day);$('sumLine').textContent=summaryLine();sd={b:build(sess,'b'),r:build(sess,'r')};const v=sd[ver];t=0;playing=false;lastMin=-1;last=null;$('play').textContent='Simülasyonu başlat';drawStrip();update(true);cmpTable();}
 function drawStrip(){const v=sd[ver],lunch=720,lunchEnd=780,dayEnd=17*60;
   const times=(start,end)=>{const a=[];for(let minute=start;minute+v.slotMin<=end+1e-9;minute+=v.slotMin)a.push(minute);return a;};
@@ -267,8 +262,6 @@ function update(force){const v=sd[ver],T=v.T;const mi=Math.floor(t);$('nextWait'
     const evs=v.ev.filter(e=>e[0]<=t).slice(-9).reverse();$('feed').innerHTML=evs.length?evs.map(e=>`<div><time>${fm(e[0])}</time>${e[1]}</div>`).join(''):'<div style="color:var(--mute)">Henüz bir şey olmadı.</div>';
     $('foot').textContent=t<=0?'Başlatmaya hazır':(t>=v.tEnd?'Gün bitti.':(playing?'Simülasyon çalışıyor...':'Duraklatıldı.'));}}
 function jumpToNextWait(){const v=sd[ver],waiting=v.seen.filter(p=>p.start>p.ready).sort((a,b)=>a.ready-b.ready);if(!waiting.length){$('foot').textContent='Bu odada bekleme kuyruğu oluşmadı.';return;}const p=waiting.find(x=>x.ready<=t&&t<x.start)||waiting.find(x=>x.ready>=t)||waiting[0];if(!(p.ready<=t&&t<p.start))t=p.ready;playing=false;last=null;lastMin=-1;$('play').textContent=t>0?'Devam et':'Simülasyonu başlat';update(true);}
-function jumpToEmergency(){const e=sd?.[ver]?.emergency;if(!e||e.start==null||e.interruption_count<1)return false;t=e.start;playing=false;last=null;lastMin=-1;$('play').textContent='Devam et';update(true);return true;}
-async function showEmergencyDemo(){if(R?.emergency?.enabled&&JSON.stringify(R.cfg)===JSON.stringify(config())&&jumpToEmergency())return;$('emergencyEnabled').checked=true;$('emergencyAuto').checked=true;$('emergencyDuration').value='5';syncEmergencyControls();if(await run())jumpToEmergency();}
 function cmpTable(){const b=sd.b.m,r=sd.r.m;const rows=[['Görülen hasta',b.seen,r.seen,0,1],['Gelmeyen hasta',b.noshow,r.noshow,0,0],['Slot süresini aşan',b.late_rejected,r.late_rejected,0,0],['Yeri bulunamayan',b.noslot,r.noslot,0,-1],['Ort. bekleme (dk)',b.wait,r.wait,1,-1],['Oda boşta (dk)',b.idle,r.idle,0,-1],['Mesai aşımı (dk)',b.ot,r.ot,0,-1]];
   $('cmp').innerHTML='<table><tr><th></th><th>Kural yok</th><th>Seçilen kural</th><th>Fark</th></tr>'+rows.map(([l,x,y,d,g])=>{const df=y-x,cls=(Math.abs(df)<1e-9||g===0)?'neu':(df*g>0?'good':'bad'),f=d?n1:n0;
     return `<tr><td>${l}</td><td>${f(x)}</td><td>${f(y)}</td><td class="${cls}">${df>=0?'+':''}${f(df)}</td></tr>`;}).join('')+'</table>';}
@@ -317,18 +310,18 @@ async function init(){META=await (await fetch('/api/meta')).json();
   $('risk').innerHTML=Object.entries(META.sources).map(([k,s])=>`<option value="${k}">${SRC_TR[k]} (AUC ${s.auc.toFixed(2).replace('.',',')})</option>`).join('');
   $('ruleSeg').innerHTML=Object.entries(RULES).map(([k,v])=>`<button data-r="${k}">${v[0]}</button>`).join('');document.querySelectorAll('#ruleSeg button').forEach(b=>b.onclick=()=>setRule(b.dataset.r));
   $('presets').innerHTML=PRESETS.map((p,i)=>`<button class="pre" data-i="${i}">${p[0]}</button>`).join('');document.querySelectorAll('#presets button').forEach(b=>b.onclick=()=>{apply(PRESETS[b.dataset.i][1]);run();});
-  ['threshold','costR','risk'].forEach(id=>$(id).oninput=sync);['day','risk','cap','limit','nSlots','slotMin','offset','buffer','zone','requests','svcMean','svcCv','late','seed','threshold','costR','emergencyEnabled','emergencyAuto','emergencyTime','emergencyDuration'].forEach(id=>$(id).addEventListener('change',schedule));
+  ['threshold','costR','risk'].forEach(id=>$(id).oninput=sync);['day','risk','cap','limit','nSlots','slotMin','offset','buffer','zone','requests','svcMean','svcCv','late','seed','threshold','costR'].forEach(id=>$(id).addEventListener('change',schedule));
   document.querySelectorAll('#ruleSeg button').forEach(b=>b.addEventListener('click',schedule));
   $('tabD').onclick=()=>{if(R&&R.cfg.day!=='all'){$('viewD').hidden=false;$('viewO').hidden=true;$('tabD').classList.add('on');$('tabO').classList.remove('on');}else $('status').textContent='Oda görünümü için tek bir gün seçip "Uygula ve çalıştır"a basın.';};
   $('tabO').onclick=()=>{if(R){$('viewD').hidden=true;$('viewO').hidden=false;$('tabO').classList.add('on');$('tabD').classList.remove('on');}};
   $('savePlan').onclick=()=>run(true);
   $('play').onclick=()=>{const v=sd[ver];if(t>=v.tEnd){t=0;lastMin=-1;}playing=!playing;last=null;$('play').textContent=playing?'Duraklat':(t>0?'Devam et':'Simülasyonu başlat');update(true);};
-  $('step').onclick=()=>{const v=sd[ver];playing=false;$('play').textContent='Devam et';t=Math.min(v.tEnd,(Math.floor(t/15)+1)*15);update(true);};$('nextWait').onclick=jumpToNextWait;$('emergencyDemo').onclick=showEmergencyDemo;$('reshuffle').onclick=()=>{$('seed').value=(Number($('seed').value)+1)%1000;run();};
+  $('step').onclick=()=>{const v=sd[ver];playing=false;$('play').textContent='Devam et';t=Math.min(v.tEnd,Math.floor(t)+1);update(true);};$('nextWait').onclick=jumpToNextWait;$('reshuffle').onclick=()=>{$('seed').value=(Number($('seed').value)+1)%1000;run();};
   $('reset').onclick=()=>{t=0;playing=false;lastMin=-1;$('play').textContent='Simülasyonu başlat';update(true);};
   $('room').onchange=()=>{sess=Number($('room').value);load();};$('rnd').onclick=()=>{sess=Math.floor(Math.random()*R.baseline.sessions);$('room').value=sess;load();};
   $('vRule').onclick=()=>{ver='r';$('vRule').classList.add('on');$('vBase').classList.remove('on');load();};$('vBase').onclick=()=>{ver='b';$('vBase').classList.add('on');$('vRule').classList.remove('on');load();};
   $('fstatus').onchange=applyFilter;$('fsearch').oninput=applyFilter;$('prev').onclick=()=>{page=Math.max(0,page-1);renderRows();};$('next').onclick=()=>{page++;renderRows();};
-  $('day').addEventListener('change',syncEmergencyControls);$('emergencyEnabled').addEventListener('change',syncEmergencyControls);$('emergencyAuto').addEventListener('change',syncEmergencyControls);syncEmergencyControls();
+  $('day').addEventListener('change',syncEmergencyInfo);syncSavePlanButton();syncEmergencyInfo();
   apply(PRESETS[1][1]);requestAnimationFrame(frame);run();}
 init();
 </script></body></html>

@@ -42,7 +42,6 @@ def run_config() -> dict:
             "lunch_after_min": 270,
             "lunch_duration_min": 30,
         },
-        "emergency": {"enabled": False, "time": "08:02", "duration": 3},
     }
 
 
@@ -54,24 +53,67 @@ def test_interactive_session_uses_advisor_lunch_window(app_module) -> None:
     assert cfg.session_wall_min == 540.0
 
 
-def test_run_path_injects_one_emergency_and_keeps_disabled_run_repeatable(
-    app_module, monkeypatch
-) -> None:
-    monkeypatch.setattr(app_module, "pool", one_appointment)
-    without_control = run_config()
-    without_control.pop("emergency")
-    previous = app_module.run(without_control)
-    disabled = app_module.run(run_config())
-    repeated = app_module.run(run_config())
-    assert disabled["baseline"] == previous["baseline"] == repeated["baseline"]
-    assert disabled["rule"] == previous["rule"] == repeated["rule"]
-    assert disabled["records"] == previous["records"] == repeated["records"]
-    assert disabled["emergency"]["enabled"] is False
+def test_emergency_record_is_loaded_from_simulation_data(app_module) -> None:
+    events = app_module.synthetic_emergency_events()
 
-    cfg = run_config()
-    cfg["emergency"]["enabled"] = True
-    result = app_module.run(cfg)
+    assert events == [
+        {
+            "event_id": "SIM-EMERGENCY-2016-06-06",
+            "date": "2016-06-06",
+            "kind": "life_threatening",
+            "time": "08:16",
+            "arrival": 16.0,
+            "duration": 5.0,
+            "session_index": 0,
+            "synthetic": True,
+        }
+    ]
+    assert app_module.emergency_for_date("2016-06-06") == events[0]
+    assert app_module.emergency_for_date("2016-06-07") is None
+
+
+def test_simulation_data_rejects_an_emergency_during_lunch(
+    app_module, monkeypatch, tmp_path
+) -> None:
+    source = tmp_path / "emergency_events.csv"
+    pd.DataFrame(
+        [
+            {
+                "event_id": "test",
+                "appointment_date": "2016-06-06",
+                "kind": "life_threatening",
+                "arrival_time": "12:30",
+                "duration_min": 5,
+                "session_index": 0,
+                "synthetic": True,
+            }
+        ]
+    ).to_csv(source, index=False)
+    monkeypatch.setattr(app_module, "SIMULATION_EMERGENCIES", source)
+
+    with pytest.raises(ValueError, match="outside lunch"):
+        app_module.synthetic_emergency_events()
+
+
+def test_run_uses_the_date_event_without_a_ui_control(app_module, monkeypatch) -> None:
+    monkeypatch.setattr(app_module, "pool", one_appointment)
+    event_data = {
+        "event_id": "SIM-TEST-001",
+        "date": "2016-01-04",
+        "kind": "life_threatening",
+        "time": "08:02",
+        "arrival": 2.0,
+        "duration": 3.0,
+        "session_index": 0,
+        "synthetic": True,
+    }
+    monkeypatch.setattr(app_module, "emergency_for_date", lambda _: event_data)
+
+    result = app_module.run(run_config())
     event = result["emergency"]["events"][0]
+    assert result["emergency"]["enabled"] is True
+    assert result["emergency"]["date"] == "2016-01-04"
+    assert result["emergency"]["time"] == "08:02"
     assert event["baseline"]["start"] == 2.0
     assert event["baseline"]["end"] == 5.0
     assert event["baseline"]["interrupted_appointment_id"] == 123
@@ -83,52 +125,47 @@ def test_run_path_injects_one_emergency_and_keeps_disabled_run_repeatable(
     assert result["records"][0][24] == [[0.0, 2.0], [5.0, 13.0]]
     assert result["records"][0][25] == 1
     assert result["records"][0][26] == 1
-    assert result["baseline"]["seen"] == previous["baseline"]["seen"]
-    assert result["baseline"]["wait"] == previous["baseline"]["wait"]
 
 
-def test_run_path_rejects_emergency_during_lunch(app_module, monkeypatch) -> None:
+def test_all_date_run_excludes_the_single_day_emergency_fixture(app_module, monkeypatch) -> None:
     monkeypatch.setattr(app_module, "pool", one_appointment)
+
+    def fail_if_event_is_loaded(_):
+        raise AssertionError("the aggregate run must not load a single-day emergency fixture")
+
+    monkeypatch.setattr(app_module, "emergency_for_date", fail_if_event_is_loaded)
     cfg = run_config()
-    cfg["emergency"] = {"enabled": True, "time": "12:30", "duration": 3}
-
-    with pytest.raises(ValueError, match="lunch"):
-        app_module.run(cfg)
-
-
-def test_automatic_emergency_interrupts_an_active_consultation(app_module, monkeypatch) -> None:
-    monkeypatch.setattr(app_module, "pool", one_appointment)
-    cfg = run_config()
-    cfg["emergency"] = {"enabled": True, "auto_time": True, "duration": 3}
+    cfg["day"] = "all"
 
     result = app_module.run(cfg)
 
-    assert result["emergency"]["automatic"] is True
-    assert result["emergency"]["time"].startswith("08:")
-    for policy in ("baseline", "rule"):
-        event = result["emergency"]["events"][0][policy]
-        assert event["interruption_count"] == 1
-        assert event["interrupted_appointment_id"] == 123
+    assert result["emergency"]["enabled"] is False
+    assert result["emergency"]["events"] == []
 
 
 def test_saved_plan_reuses_emergency_event_read_back_from_database(app_module, monkeypatch) -> None:
     monkeypatch.setattr(app_module, "pool", one_appointment)
     cfg = run_config()
-    cfg["emergency"]["enabled"] = True
     cfg["persist_plan"] = True
     expected_event = {
+        "event_id": "SIM-TEST-001",
+        "date": "2016-01-04",
         "kind": "life_threatening",
         "arrival": 2.0,
         "duration": 3.0,
         "time": "08:02",
+        "session_index": 0,
+        "synthetic": True,
     }
     stored_event = {
+        **expected_event,
         "kind": "life_threatening",
         "arrival": 4.0,
         "duration": 5.0,
         "time": "08:04",
     }
     plan = SimpleNamespace(booked_slots=[[0]] + [[] for _ in range(31)], appointment_minutes={0: 0})
+    monkeypatch.setattr(app_module, "emergency_for_date", lambda _: expected_event)
 
     def save_and_reload(**kwargs):
         parameters = kwargs["parameters"].copy()
@@ -143,23 +180,5 @@ def test_saved_plan_reuses_emergency_event_read_back_from_database(app_module, m
     assert result["emergency"]["time"] == "08:04"
     assert result["emergency"]["events"][0]["baseline"]["start"] == 4.0
 
-
-def test_saved_plan_persists_automatic_emergency_time(app_module, monkeypatch) -> None:
-    monkeypatch.setattr(app_module, "pool", one_appointment)
-    cfg = run_config()
-    cfg["emergency"] = {"enabled": True, "auto_time": True, "duration": 3}
-    cfg["persist_plan"] = True
-    plan = SimpleNamespace(booked_slots=[[0]] + [[] for _ in range(31)], appointment_minutes={0: 0})
-
-    def save_and_reload(**kwargs):
-        event = kwargs["parameters"]["emergency_event"]
-        assert event["automatic"] is True
-        assert event["auto_time"] is False
-        return 17, {("baseline", 0): plan, ("rule", 0): plan}, kwargs["parameters"]
-
-    monkeypatch.setattr(app_module, "persist_and_load_plan", save_and_reload)
-    result = app_module.run(cfg)
-
-    assert result["simulation_run_id"] == 17
-    assert result["emergency"]["automatic"] is True
+    assert result["emergency"]["event_id"] == "SIM-TEST-001"
     assert result["emergency"]["events"][0]["baseline"]["interruption_count"] == 1
