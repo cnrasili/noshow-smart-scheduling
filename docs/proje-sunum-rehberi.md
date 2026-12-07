@@ -461,7 +461,7 @@ Ortam hazırlanmış ve çalışıyor ise:
 2. **Web akışını göster:** Hasta ve birim çalışanının farklı görevlerini açıkla.
 3. **Karar akışını anlat:** Boş slot ile dolu slot farkı, kapasite ve günlük limiti göster.
 4. **Model raporunu aç:** AUC’nin accuracy olmadığını ve testin tarih sıralı olduğunu söyle.
-5. **Simülasyon ekranını aç:** “Kural yok” ve eşik kuralını aynı koşulda karşılaştır. Tam gün 32/40 ve sabit 12.00–13.00 öğle arasını açıkla. Acil vaka davranışını göstereceksen sentetik kontrolü aç, tek gün seç, saati aktif bir muayeneye denk getir ve 3–15 dakikalık süre belirle. Çizelgede acil işaretini, duraklayan hastayı, devam eden muayeneyi ve kesinti sayacını göster. Seçilen saatte aktif muayene yoksa başka saat seç.
+5. **Simülasyon ekranını aç:** “Kural yok” ve eşik kuralını aynı koşulda karşılaştır. Tam gün 32/40 ve sabit 12.00–13.00 öğle arasını açıkla. Acil vaka davranışını göstereceksen sentetik kontrolü aç, tek gün seç, saati aktif bir muayeneye denk getir ve 3–15 dakikalık süre belirle. Çizelgede acil işaretini, duraklayan hastayı, devam eden muayeneyi ve kesinti sayacını göster. Seçilen saatte aktif muayene yoksa başka saat seç. Planı kaydedersen acil olayın saati ve süresi `simulation_runs.parameters.emergency_event` alanında randevu planıyla birlikte saklanır ve simülasyonda DB'den geri okunur; tarihsel Kaggle verisine sahte randevu eklenmez.
 6. **Bir slotu incele:** Overbook işaretini ve bekleme akışını göster. 08.15’in dahil olduğunu belirt.
 7. **Sonuç tablosuna dön:** +2,78 hasta; +0,83 dk bekleme; −20,14 dk boş zaman; +0,17 dk mesai aşımı.
 8. **Sınırlamayla bitir:** “Bunlar 16/20 dört saatlik senaryo sonuçları. Danışman senaryoyu uygun buldu; yerel ölçümle istatistiksel doğrulama yapılmadı.”
