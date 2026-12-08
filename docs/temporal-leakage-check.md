@@ -23,8 +23,8 @@ The AUC difference is very small: the round-robin folds do not noticeably inflat
 
 | Risk source | Seen (diff) | Wait min (diff) | Idle min (diff) | Overtime min (diff) |
 |---|---|---|---|---|
-| Round-robin folds (current) | +2.81 | +0.81 | -20.61 | +0.14 |
-| Earlier days only | +2.88 | +0.83 | -21.19 | +0.13 |
+| Round-robin folds (current) | +2.79 | +0.83 | -20.49 | +0.14 |
+| Earlier days only | +2.87 | +0.85 | -21.17 | +0.15 |
 
 ## Audit of the evaluation protocol
 
@@ -38,4 +38,4 @@ The AUC difference is very small: the round-robin folds do not noticeably inflat
 
 ## Conclusion
 
-The AUC difference is very small: the round-robin folds do not noticeably inflate the results. The decided setting gains +2.81 and +2.88 patients with the two methods; the difference in waiting is +0.81 and +0.83 min. Two further points: (1) there are only 27 days, so the first days are predicted with little training data; (2) both methods compute the patient history features from records before the appointment date (`ml/data/clean_data.py`), so the features themselves do not leak.
+The AUC difference is very small: the round-robin folds do not noticeably inflate the results. The decided setting gains +2.79 and +2.87 patients with the two methods; the difference in waiting is +0.83 and +0.85 min. Two further points: (1) there are only 27 days, so the first days are predicted with little training data; (2) both methods compute the patient history features from records before the appointment date (`ml/data/clean_data.py`), so the features themselves do not leak.
