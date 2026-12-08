@@ -47,7 +47,7 @@ The project is developed as an interdisciplinary study combining industrial engi
 | **Confirmation and reminders** | A confirmation SMS is sent at booking and a reminder SMS before the appointment; cancelled appointments stop their reminders. The SMS are demo messages addressed by the patient number and shown in the admin service; no phone number or e-mail address is used. |
 | **Reminder A/B test** | Patients are split into reminder and control groups; the no-show rates of the groups are compared with a two-proportion z-test. |
 | **Admin service** | Separate administration screen reachable only from the internal network, with its own administrator accounts, login protection and audit log. Opens login accounts for dataset patients. Shows the department's utilization, idle time, overtime, mean waiting time and overbooked slots per day with the number of appointments not marked yet, the model's decisions including upcoming appointments, the reminder A/B test and the demo SMS sent to patients. |
-| **Simulation** | SimPy model of a clinic session that compares fixed-interval booking, overbooking rules and appointment templates on real appointment days, and an interactive full clinic day (32 slots, 40 booking requests, up to 8 extra bookings) with a 12:00–13:00 lunch break, late arrivals and priority patients; a flagged life-threatening emergency interrupts the active consultation. Validated with deterministic checks and reviewed by the advisor on 6 December 2026. |
+| **Simulation** | SimPy model of a clinic session that compares fixed-interval booking, overbooking rules and appointment templates on real appointment days, and an interactive full clinic day (32 slots, 40 booking requests, up to 8 extra bookings) with a 12:00–13:00 lunch break, late arrivals and priority patients; a flagged life-threatening emergency interrupts the active consultation, and the interactive screen can add one synthetic emergency to a chosen day to show it. Validated with deterministic checks and reviewed by the advisor on 6 December 2026. |
 | **Model reports** | Data cleaning, logistic regression and random forest, AUC and calibration reports. |
 | **Analyses** | Scripts that compare the KPI screen with the simulation, check the model's calibration and the service's risks, and test the reminder A/B flow end to end; their results are in `docs/`. |
 
@@ -193,7 +193,7 @@ pytest db web/backend overbooking-service admin-service simulation ml
 cd web/frontend && npm run lint && npm run format:check && npm test && npm run build
 ```
 
-The simulation and model pipeline tests also need `numpy`, `pandas` and `simpy`. Tests that need PostgreSQL run only when `NOSHOW_TEST_DATABASE_URL` points to a disposable database (see the [web backend README](web/backend/README.md)); CI starts one for them.
+The simulation and model pipeline tests also need `numpy`, `pandas`, `simpy` and `scikit-learn`. Tests that need PostgreSQL run only when `NOSHOW_TEST_DATABASE_URL` points to a disposable database (see the [web backend README](web/backend/README.md)); CI starts one for them.
 
 ### Pinned Versions
 
@@ -256,7 +256,7 @@ Components depend on each other through the files below. Changes to them are agr
 | Admin service | Working: administrator login, internal network restriction, KPI screen with the appointments not marked yet, A/B comparison, decisions page with upcoming appointments, SMS inbox, account management, audit log |
 | Prediction model | Delivered: random forest (`random_forest-v1`), installed in the overbooking service |
 | Overbooking rule | Decided rule in place since PR #64: threshold 0.30, at most 4 extra bookings per 16-slot department day, at most 2 patients per slot |
-| Simulation | One department without physicians (#61): four-hour analytical sessions (16 slots, 20 requests) on real appointment days, kept separate from the full-day interactive plan (32 slots, 40 requests, up to 8 extra bookings); life-threatening emergencies interrupt the active consultation (PR #88); validated with deterministic checks (#79) and reviewed by the advisor on 6 December 2026 ([advisor review](docs/decision-list.md#advisor-review-on-6-december-2026), [face validity](docs/simulation-validation.md#face-validity)); a day's plan can be saved to the database |
+| Simulation | One department without physicians (#61): four-hour analytical sessions (16 slots, 20 requests) on real appointment days, kept separate from the full-day interactive plan (32 slots, 40 requests, up to 8 extra bookings); life-threatening emergencies interrupt the active consultation (PR #88), and the interactive screen can add one synthetic emergency to a single day (PR #92, off by default); validated with deterministic checks (#79) and reviewed by the advisor on 6 December 2026 ([advisor review](docs/decision-list.md#advisor-review-on-6-december-2026), [face validity](docs/simulation-validation.md#face-validity)); a day's plan can be saved to the database |
 
 ## Course
 

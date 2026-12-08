@@ -67,6 +67,49 @@ _pool = None
 _lock = threading.Lock()
 
 
+class ScreenError(ValueError):
+    """Error whose Turkish message is shown on the simulation screen as it is."""
+
+
+def plan_save_error(exc: Exception) -> str:
+    """Turkish screen message for a failed database plan save."""
+    if isinstance(exc.__cause__, ImportError):
+        return (
+            "Planı veritabanına kaydetmek için veritabanı paketi gerekli: depo kökünde "
+            "pip install -e db komutunu çalıştırın (Python 3.12 veya üstü)."
+        )
+    if "dataset_appointments" in str(exc):
+        return (
+            "Bu günün randevuları veritabanında bulunamadı; önce veri setini veritabanına yükleyin."
+        )
+    try:
+        from sqlalchemy.exc import OperationalError, ProgrammingError
+    except ImportError:
+        return f"Plan veritabanına kaydedilemedi: {exc}"
+    if isinstance(exc, OperationalError):
+        return "Veritabanına bağlanılamadı. Veritabanının çalıştığını (Docker) ve DATABASE_URL ayarını kontrol edin."
+    if isinstance(exc, ProgrammingError):
+        return "Veritabanında simülasyon tabloları bulunamadı; önce veritabanı migration'larını çalıştırın."
+    return f"Plan veritabanına kaydedilemedi: {exc}"
+
+
+def save_plan(**kwargs):
+    """Save a simulation plan and report a failure in Turkish."""
+    # Fail after 5 s instead of hanging when the database is down
+    os.environ.setdefault("PGCONNECT_TIMEOUT", "5")
+    try:
+        return persist_and_load_plan(**kwargs)
+    except Exception as exc:
+        raise ScreenError(plan_save_error(exc)) from exc
+
+
+def error_response(exc: Exception) -> tuple[int, dict]:
+    """HTTP status and Turkish error body for the simulation screen."""
+    if isinstance(exc, ScreenError):
+        return 400, {"error": str(exc)}
+    return 500, {"error": f"Beklenmeyen bir hata oluştu ({type(exc).__name__}: {exc})"}
+
+
 def pool() -> pd.DataFrame:
     global _pool
     with _lock:
@@ -182,9 +225,9 @@ def session_config(cfg: dict) -> SessionConfig:
     lunch_duration = 60.0
     available_slots = int(lunch_after // slot_min) + int((480 - lunch_after) // slot_min)
     if n_slots > available_slots:
-        raise ValueError(
-            f"{n_slots} slot do not fit between 08:00 and 17:00 with this lunch and slot length; "
-            f"maximum is {available_slots}."
+        raise ScreenError(
+            f"{n_slots} slot, {slot_min:g} dakikalık slotlarla 08:00–17:00 arasına "
+            f"(12:00–13:00 öğle arası hariç) sığmıyor; en fazla {available_slots} slot olabilir."
         )
     return SessionConfig(
         n_slots=n_slots,
@@ -456,7 +499,7 @@ def simulate_dates(
                             )
                         )
 
-            simulation_run_id, stored_plans, stored_parameters = persist_and_load_plan(
+            simulation_run_id, stored_plans, stored_parameters = save_plan(
                 appointment_date=pd.Timestamp(date).date(),
                 parameters={
                     "request": {k: v for k, v in cfg.items() if k != "persist_plan"},
@@ -481,7 +524,9 @@ def simulate_dates(
                     or stored_event.get("event_id") != data_emergency["event_id"]
                     or stored_event.get("kind") != "life_threatening"
                 ):
-                    raise RuntimeError("saved simulation run is missing its emergency event")
+                    raise ScreenError(
+                        "Kaydedilen simülasyon koşusunda acil vaka bilgisi bulunamadı."
+                    )
                 effective_emergency = stored_event
             else:
                 effective_emergency = None
@@ -559,7 +604,7 @@ def run(cfg: dict) -> dict:
     detail = day != "all"
     persist_plan = bool(cfg.get("persist_plan", False))
     if persist_plan and not detail:
-        raise ValueError("save a simulation plan for one selected day at a time")
+        raise ScreenError("DB planı kaydetmek için tek gün seçin.")
     (
         per_day,
         base,
@@ -653,7 +698,7 @@ class Handler(BaseHTTPRequestHandler):
         except (
             Exception
         ) as exc:  # report the problem to the page instead of dropping the connection
-            self.send(500, {"error": f"{type(exc).__name__}: {exc}"})
+            self.send(*error_response(exc))
 
 
 def find_app_browser():
