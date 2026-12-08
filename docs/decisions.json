@@ -27,10 +27,10 @@
   "single_doctor_rule": false,
   "department": "General Practice",
   "assumptions_approval": {
-    "status": "provisional",
-    "by": "IEN lead",
-    "date": "2026-10-17",
-    "note": "the academic justification and source (the advisor's approval) follow later"
+    "status": "reviewed",
+    "by": "advisor",
+    "date": "2026-12-06",
+    "note": "face validity of the scenario (section 6); whether the 15 min limit applies to the mean or to every patient is an open question for the advisor"
   },
   "deadline": "2026-12-16"
 }
