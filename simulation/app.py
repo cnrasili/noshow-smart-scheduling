@@ -51,6 +51,7 @@ from sklearn.metrics import roc_auc_score
 HERE = Path(__file__).resolve().parent
 UI = HERE / "ui" / "app.html"
 OUT = HERE / "output"
+SIMULATION_EMERGENCIES = HERE / "data" / "synthetic_emergency_events.csv"
 RISKS = HERE.parent / "ml" / "data" / "processed" / "risks_all_days.csv"
 SOURCES = {  # key: (column, label)
     "rf": ("p", "Random forest"),
@@ -126,6 +127,65 @@ def pool() -> pd.DataFrame:
         return _pool
 
 
+def synthetic_emergency_events() -> list[dict]:
+    columns = {
+        "event_id",
+        "appointment_date",
+        "kind",
+        "arrival_time",
+        "duration_min",
+        "session_index",
+        "synthetic",
+    }
+    data = pd.read_csv(SIMULATION_EMERGENCIES, dtype=str, keep_default_na=False)
+    if not columns.issubset(data.columns):
+        raise ValueError("synthetic emergency data is missing required columns")
+    if data["event_id"].duplicated().any() or data["appointment_date"].duplicated().any():
+        raise ValueError("synthetic emergency data needs unique IDs and dates")
+
+    events = []
+    for row in data.to_dict("records"):
+        if row["kind"] != "life_threatening" or row["synthetic"].lower() != "true":
+            raise ValueError(
+                "simulation emergency records must be synthetic life-threatening cases"
+            )
+        try:
+            event_date = pd.Timestamp(row["appointment_date"]).strftime("%Y-%m-%d")
+            time_text = row["arrival_time"]
+            parsed_time = datetime.strptime(time_text, "%H:%M")
+            arrival = parsed_time.hour * 60 + parsed_time.minute - 8 * 60
+            duration = float(row["duration_min"])
+            session_index = int(row["session_index"])
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                "synthetic emergency data has an invalid date, time, or duration"
+            ) from exc
+        if not 0 <= arrival < 540 or 240 <= arrival < 300:
+            raise ValueError("synthetic emergency time must be within clinic hours, outside lunch")
+        if not 3 <= duration <= 15 or session_index < 0:
+            raise ValueError("synthetic emergency duration or session index is invalid")
+        events.append(
+            {
+                "event_id": row["event_id"],
+                "date": event_date,
+                "kind": row["kind"],
+                "time": time_text,
+                "arrival": float(arrival),
+                "duration": duration,
+                "session_index": session_index,
+                "synthetic": True,
+            }
+        )
+    return events
+
+
+def emergency_for_date(date) -> dict | None:
+    date_text = pd.Timestamp(date).strftime("%Y-%m-%d")
+    return next(
+        (event for event in synthetic_emergency_events() if event["date"] == date_text), None
+    )
+
+
 # ---------------------------------------------------------------------------------------------- configuration
 def build_policy(rule: dict):
     kind = rule.get("type", "none")
@@ -144,9 +204,15 @@ def build_layout(t: dict) -> Layout:
     n = int(t.get("n_slots", 32))
     buffer = t.get("buffer")
     zone = t.get("zone_start")
+    zone_end = t.get("zone_end")
+    overbook_slots = None
+    if zone or zone_end:
+        first_overbook_slot = int(zone) - 1 if zone else 0
+        last_overbook_slot = min(int(zone_end), n) if zone_end else n
+        overbook_slots = frozenset(range(first_overbook_slot, last_overbook_slot))
     return Layout(
         blocked=frozenset([int(buffer) - 1] if buffer else []),
-        overbook_slots=frozenset(range(int(zone) - 1, n)) if zone else None,
+        overbook_slots=overbook_slots,
         offset=float(t.get("offset", 0.0)),
     )
 
@@ -242,7 +308,6 @@ def simulate_dates(
     cfg: dict,
     detail: bool,
     persist_plan: bool = False,
-    emergency: dict | None = None,
 ):
     risk_col = SOURCES[cfg.get("risk", "rf")][0]
     base_cfg = session_config(cfg)
@@ -256,8 +321,9 @@ def simulate_dates(
     data = pool()
     per_day, records, emergency_events, tot0, tot1 = [], [], [], empty_acc(), empty_acc()
     simulation_run_id = None
-    effective_emergency = emergency
+    effective_emergency = None
     for date in dates:
+        data_emergency = emergency_for_date(date) if detail else None
         day = data[data["AppointmentDay"] == date]
         seed = int(pd.Timestamp(date).strftime("%Y%m%d")) + seed0
         rng = np.random.default_rng(seed + 1)
@@ -272,11 +338,11 @@ def simulate_dates(
             day_accumulators,
             totals,
             stored_plans=None,
-            emergency_config=None,
+            emergency_event=None,
         ):
             session_emergency = (
-                {key: emergency_config[key] for key in ("arrival", "duration")}
-                if emergency_config is not None and s == 0
+                {key: emergency_event[key] for key in ("arrival", "duration")}
+                if emergency_event is not None and s == emergency_event["session_index"]
                 else None
             )
             plan_kwargs = (
@@ -326,6 +392,8 @@ def simulate_dates(
                 emergency_events.append(
                     {
                         "session": s,
+                        "event_id": emergency_event["event_id"],
+                        "date": emergency_event["date"],
                         "baseline": event_for(r0),
                         "rule": event_for(r1),
                     }
@@ -443,26 +511,23 @@ def simulate_dates(
                         "n_slots": base_cfg.n_slots,
                         "slot_min": base_cfg.slot_min,
                     },
-                    "emergency_event": (
-                        {"kind": "life_threatening", **emergency} if emergency is not None else None
-                    ),
+                    "emergency_event": data_emergency,
                 },
                 appointment_numbers_by_session=appointment_numbers_by_session,
                 assignments=assignment_rows,
                 slot_counts={"baseline": base_cfg.n_slots, "rule": rule_cfg.n_slots},
             )
-            if effective_emergency is not None:
+            if data_emergency is not None:
                 stored_event = stored_parameters.get("emergency_event")
                 if (
                     not isinstance(stored_event, dict)
+                    or stored_event.get("event_id") != data_emergency["event_id"]
                     or stored_event.get("kind") != "life_threatening"
                 ):
                     raise ScreenError(
                         "Kaydedilen simülasyon koşusunda acil vaka bilgisi bulunamadı."
                     )
-                effective_emergency = {
-                    key: stored_event[key] for key in ("arrival", "duration", "time")
-                }
+                effective_emergency = stored_event
             else:
                 effective_emergency = None
             for s, part, draws, c0, c1 in prepared:
@@ -475,9 +540,10 @@ def simulate_dates(
                     (a0, a1),
                     (tot0, tot1),
                     (stored_plans[("baseline", s)], stored_plans[("rule", s)]),
-                    emergency_config=effective_emergency,
+                    emergency_event=effective_emergency,
                 )
         else:
+            effective_emergency = data_emergency
             for s, part in deal_sessions(day, rule_cfg.n_requests, seed):
                 c0 = dataclasses.replace(base_cfg, requests=len(part))
                 c1 = dataclasses.replace(rule_cfg, requests=len(part))
@@ -494,7 +560,7 @@ def simulate_dates(
                     c1,
                     (a0, a1),
                     (tot0, tot1),
-                    emergency_config=effective_emergency,
+                    emergency_event=effective_emergency,
                 )
         per_day.append(
             {"date": f"{pd.Timestamp(date):%d %b %Y}", "baseline": kpis(a0), "rule": kpis(a1)}
@@ -529,30 +595,6 @@ def risk_stats(dates, risk_col: str, rule: dict):
     return out
 
 
-def parse_emergency_config(cfg: dict, day) -> dict | None:
-    request = cfg.get("emergency", {})
-    if not request.get("enabled"):
-        return None
-    if day == "all":
-        raise ScreenError("Acil vaka demosu için tek gün seçin.")
-    try:
-        time_text = str(request["time"])
-        parsed = datetime.strptime(time_text, "%H:%M")
-        arrival = parsed.hour * 60 + parsed.minute - 8 * 60
-        duration = float(request["duration"])
-    except (KeyError, TypeError, ValueError) as exc:
-        raise ScreenError(
-            "Acil vaka için geçerli bir geliş saati ve 3–15 dakika arasında bir süre girin."
-        ) from exc
-    if not 0 <= arrival < 540:
-        raise ScreenError("Sentetik acil vaka 08:00 ile 17:00 arasında gelmeli.")
-    if 240 <= arrival < 300:
-        raise ScreenError("Sentetik acil vaka 12:00–13:00 öğle arasında gelemez.")
-    if not np.isfinite(duration) or not 3 <= duration <= 15:
-        raise ScreenError("Sentetik acil vakanın süresi 3 ile 15 dakika arasında olmalı.")
-    return {"arrival": float(arrival), "duration": duration, "time": time_text}
-
-
 def run(cfg: dict) -> dict:
     started = time.time()
     data = pool()
@@ -563,7 +605,6 @@ def run(cfg: dict) -> dict:
     persist_plan = bool(cfg.get("persist_plan", False))
     if persist_plan and not detail:
         raise ScreenError("DB planı kaydetmek için tek gün seçin.")
-    emergency = parse_emergency_config(cfg, day)
     (
         per_day,
         base,
@@ -575,7 +616,7 @@ def run(cfg: dict) -> dict:
         risk_col,
         simulation_run_id,
         effective_emergency,
-    ) = simulate_dates(dates, cfg, detail, persist_plan=persist_plan, emergency=emergency)
+    ) = simulate_dates(dates, cfg, detail, persist_plan=persist_plan)
     return {
         "baseline": base,
         "rule": rule,
@@ -592,6 +633,8 @@ def run(cfg: dict) -> dict:
         "simulation_run_id": simulation_run_id,
         "emergency": {
             "enabled": effective_emergency is not None,
+            "event_id": effective_emergency["event_id"] if effective_emergency else None,
+            "date": effective_emergency["date"] if effective_emergency else None,
             "time": effective_emergency["time"] if effective_emergency else None,
             "duration": effective_emergency["duration"] if effective_emergency else None,
             "events": emergency_events,
@@ -607,6 +650,7 @@ def meta() -> dict:
     means = {k: float(d[col].mean()) for k, (col, _) in SOURCES.items()}
     return {
         "dates": [pd.Timestamp(x).strftime("%Y-%m-%d") for x in dates],
+        "synthetic_emergency_events": synthetic_emergency_events(),
         "records": int(len(d)),
         "no_show_rate": float(d["y"].mean()),
         "sources": {

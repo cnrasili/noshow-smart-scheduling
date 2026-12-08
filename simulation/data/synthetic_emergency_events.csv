@@ -1,0 +1,2 @@
+event_id,appointment_date,kind,arrival_time,duration_min,session_index,synthetic
+SIM-EMERGENCY-2016-06-06,2016-06-06,life_threatening,08:16,5,0,true

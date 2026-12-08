@@ -167,16 +167,24 @@ DEFAULT_LAYOUT = Layout()
 def book(
     cfg: SessionConfig, policy: Policy, d: Draws, layout: Layout = DEFAULT_LAYOUT
 ) -> tuple[list[list[int]], int]:
-    """Assign requests in arrival order to the earliest slot the policy allows."""
+    """Fill base slots first, then spread permitted extra bookings across both halves."""
     slots: list[list[int]] = [[] for _ in range(cfg.n_slots)]
     overbooks, deferred = 0, 0
-    for i in range(len(d.risk)):
-        for s, booked in enumerate(slots):
-            if s in layout.blocked:
-                continue
-            if not booked:
-                booked.append(i)
-                break
+    available = [s for s in range(cfg.n_slots) if s not in layout.blocked]
+    base_count = min(len(available), len(d.risk))
+    for i, s in enumerate(available[:base_count]):
+        slots[s].append(i)
+
+    half = (cfg.n_slots + 1) // 2
+    slot_order = [
+        s
+        for offset in range(half)
+        for s in (offset, offset + half)
+        if s < cfg.n_slots and s in available
+    ]
+    for i in range(base_count, len(d.risk)):
+        for s in slot_order:
+            booked = slots[s]
             if layout.overbook_slots is not None and s not in layout.overbook_slots:
                 continue
             if policy([d.risk[j] for j in booked], overbooks):

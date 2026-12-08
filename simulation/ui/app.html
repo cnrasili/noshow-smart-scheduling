@@ -9,10 +9,10 @@
 .top{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;padding:10px 24px 0;flex:none}
 .top h1{margin:0;font-size:21px;font-weight:700}.top p{margin:2px 0 8px;opacity:.9;font-size:13px}
 .tabs{display:flex;gap:6px}.tabs button{border:0;background:rgba(255,255,255,.16);color:#fff;padding:9px 18px;border-radius:10px 10px 0 0;font-size:14px;font-weight:600;cursor:pointer}
-.tabs button.on{background:var(--bg);color:var(--ink)}
-.layout{display:grid;grid-template-columns:minmax(520px,32vw) minmax(0,1fr);gap:14px;width:100%;max-width:1800px;margin:0 auto;padding:12px 18px;flex:1;min-height:0}.side{overflow:auto;min-height:0;padding-right:4px}main{min-height:0;overflow:auto;display:flex;flex-direction:column}
+.tabs button.on{background:var(--bg);color:var(--ink)}.tab-compact{display:none}
+.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;width:100%;max-width:1800px;margin:0 auto;padding:12px 18px;flex:1;min-height:0}.side{overflow:auto;min-height:0;padding-right:4px}main{min-width:0;min-height:0;overflow:auto;display:flex;flex-direction:column}
 .side{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start;align-content:start}.side .sc{display:flex;flex-direction:column;gap:10px;min-width:0}.side .box{margin:0}
-.side .grid2{grid-template-columns:1fr 1fr}@media (max-width:1250px){.layout{grid-template-columns:330px minmax(0,1fr)}.side{grid-template-columns:1fr}}
+.side .grid2{grid-template-columns:1fr 1fr}@media (max-width:1250px){.layout{grid-template-columns:minmax(0,1fr)}.side{grid-template-columns:1fr}}
 @media (max-width:1050px),(max-height:700px){body{height:auto;overflow:auto}.layout{grid-template-columns:1fr;height:auto}.side,main{overflow:visible}#viewD{height:auto!important}.d-rooms{grid-template-columns:1fr!important}}
 .side .box,.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
 .side .box{padding:12px 14px;margin-bottom:12px}.side h3{margin:0 0 8px;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--mute)}
@@ -33,15 +33,15 @@ details summary{cursor:pointer;color:var(--mute);font-size:13px}
 .c-done b{color:var(--done)}.c-wait b{color:var(--waiting)}.c-no b{color:var(--noshow)}.c-ob b{color:var(--ob)}.c-w b{color:var(--acc2)}.c-idle b{color:var(--mute)}
 .strip{display:grid;gap:5px}.slot{background:var(--soft);border-radius:9px;padding:4px 2px;text-align:center;min-height:58px;min-width:0}.slot small{display:block;font-size:11px;color:var(--mute);margin-bottom:4px;white-space:nowrap}
 .slot .chips{display:flex;flex-direction:column;align-items:center;gap:4px}
-.chip{width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700;background:var(--planned);transition:background .25s,transform .25s;position:relative}
+.chip{width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700;background:var(--planned);transition:background .25s,transform .25s;position:relative;cursor:pointer}.chip:focus-visible,.pc[role=button]:focus-visible{outline:3px solid var(--acc2);outline-offset:3px}.pc[role=button]{cursor:pointer}
 .chip.waiting{background:var(--waiting)}.chip.inroom{background:var(--room);transform:scale(1.2);box-shadow:0 0 0 4px rgba(18,120,143,.25)}.chip.done{background:var(--done)}.chip.noshow{background:var(--noshow)}.chip.late{background:#805ad5}
 .chip.ob{outline:3px solid var(--ob);outline-offset:1px}.chip.paused{background:#7c3aed;box-shadow:0 0 0 3px rgba(124,58,237,.2)}.emergency-tag{display:inline-block;padding:3px 4px;border-radius:5px;background:var(--noshow);color:#fff;font-size:8px;font-weight:700;white-space:nowrap}.nowline{position:absolute;top:0;bottom:0;width:2px;background:var(--noshow);opacity:.7;pointer-events:none}
 .stripwrap{position:relative}.strip-row{margin-bottom:8px}.strip-row-head{display:flex;justify-content:space-between;gap:8px;margin:0 2px 3px;font-size:11px;color:var(--mute)}.strip-row-head b{color:var(--ink)}.lunch-gap{padding:4px 8px;margin:2px 0 8px;border-radius:7px;background:var(--line);color:var(--mute);font-size:11px;text-align:center}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--mute);margin-top:10px}.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 .rooms{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media (max-width:1000px){.rooms{grid-template-columns:1fr}}
-#viewD{display:flex;flex-direction:column;height:100%;min-height:0}.d-rooms{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.3fr);gap:10px}.d-rooms>.card,.d-right>.card{min-height:0;overflow:auto;margin-bottom:0}.d-right{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:auto}.d-right>.card:first-child{flex:1 1 130px;min-height:130px;overflow:auto}.d-right>.card:last-child{flex:none;overflow:visible}.d-rooms>.card.room{overflow:auto}
+#viewD{display:flex;flex-direction:column;height:100%;min-height:0}.d-rooms{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.d-rooms>.card{min-height:0;overflow:auto;margin-bottom:0}.d-rooms>.card.room{overflow:auto}
 .room{}.room h2{display:flex;align-items:center;gap:8px}.empty{color:var(--mute);padding:34px 4px;text-align:center;font-size:15px}
-.pc{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:var(--card)}
+.pc{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:var(--card)}.pc.big{margin-bottom:0}#waitBox{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;align-content:start}#waitBox>.pc{margin:0;padding:5px 8px;gap:8px;min-height:48px}#waitBox>.pc .av{width:34px;height:34px;font-size:14px}#waitBox>.pc .meta b{font-size:13px;line-height:1.2}#waitBox>.pc .meta small{display:block;font-size:11px;line-height:1.2}#waitBox>.pc .t{font-size:14px;line-height:1}#waitBox>.empty{grid-column:1/-1}
 .pc .av{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:16px;flex:none}
 .pc .meta{flex:1;min-width:0}.pc .meta b{display:block}.pc .meta small{color:var(--mute)}.tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--ob);color:#fff;margin-left:6px}
 .pc .t{font-weight:700;color:var(--waiting);white-space:nowrap}.pc.big{padding:16px}.pc.big .av{width:62px;height:62px;font-size:22px}
@@ -54,17 +54,28 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 .kc h4{margin:0;font-size:12px;color:var(--mute);font-weight:600}.kc .v{font-size:26px;font-weight:800}.kc .s{font-size:12px;color:var(--mute)}.kc .d{font-size:13px;font-weight:700;margin-top:2px}
 .scroll{overflow:auto;max-height:440px}.pager{display:flex;gap:10px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
 .viewsel{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--mute)}.viewsel button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.patient-dialog{width:min(720px,94vw);max-height:85vh;overflow:auto;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:var(--shadow)}.patient-dialog::backdrop{background:rgba(0,0,0,.55)}.patient-dialog h2{margin:0;font-size:18px}.dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.patient-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:10px 0 16px}.patient-facts div{padding:8px 10px;background:var(--soft);border-radius:9px}.patient-dialog table{margin-top:6px}
 .dateinfo{margin-left:auto;text-align:right;line-height:1.2}.dateinfo small{display:block;color:var(--mute);font-size:11px}.dateinfo b{font-size:15px}.sum{font-size:13px;color:var(--mute);flex:1;min-width:200px}.ctrl .clock{margin-left:14px}
 .clock{font-size:34px}.ctrl .ctl.sub{margin-top:8px}.pc.big{padding:10px}.empty{padding:16px 4px!important}
 #cmp{overflow-x:auto}#cmp th,#cmp td{padding:4px 5px;font-size:12px}
 [hidden]{display:none!important}
+.tabs button.settings-open,.tabs button.utility-open{flex:0 0 44px;width:44px;height:44px;min-width:44px;padding:0;display:grid;place-items:center;line-height:0;border:1px solid rgba(0,0,0,.14);border-radius:10px;background:rgba(255,255,255,.16);color:#111}.tabs #eventLogOpen{margin-left:auto}.tabs #settingsOpen{margin-left:0}.settings-open svg,.utility-open svg,#settingsClose svg,.dialog-close svg{display:block;width:20px;height:20px}
+.settings-open:focus-visible,.utility-open:focus-visible,#settingsClose:focus-visible,.dialog-close:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+#settingsDialog,.utility-dialog{width:min(920px,calc(100vw - 32px));max-height:calc(100vh - 40px);padding:0;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);box-shadow:var(--shadow);overflow:hidden}
+#settingsDialog::backdrop,.utility-dialog::backdrop{background:rgba(0,0,0,.58);backdrop-filter:blur(2px)}
+.settings-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}.settings-head h2{margin:0;font-size:16px}
+#settingsClose,.dialog-close{width:44px;height:44px;padding:0;display:grid;place-items:center;flex:none}.utility-body{max-height:calc(100vh - 108px);overflow:auto;padding:12px 16px 16px}.utility-body>.card{margin:0}
+#settingsDialog .side{max-height:calc(100vh - 108px);overflow:auto;padding:12px 16px 16px;grid-template-columns:1fr 1fr}
+@media (max-width:700px){#settingsDialog,.utility-dialog{width:calc(100vw - 20px);max-height:calc(100vh - 20px)}#settingsDialog .side{max-height:calc(100vh - 88px);grid-template-columns:1fr}.utility-body{max-height:calc(100vh - 88px);padding:10px}#waitBox{grid-template-columns:1fr}.tabs button#tabD,.tabs button#tabO{padding:9px 10px;white-space:nowrap;font-size:12px}.tab-wide{display:none}.tab-compact{display:inline}}
 </style></head><body>
 <div class="top">
 <h1>Akıllı Randevu Simülasyonu</h1>
-<p>Bir polikliniğin gün içindeki hasta akışını 15 dakikalık adımlarla izleyin; soldaki ayarlar değiştikçe sonuç kendiliğinden güncellenir.</p>
-<div class="tabs"><button id="tabD" class="on">Bir odanın günü</button><button id="tabO">Tüm odalar ve sonuçlar</button></div>
+<p>Bir polikliniğin gün içindeki hasta akışını 15 dakikalık adımlarla izleyin; ayarları sağ üstteki çarktan açın.</p>
+<div class="tabs"><button id="tabD" class="on"><span class="tab-wide">Bir odanın günü</span><span class="tab-compact">Gün</span></button><button id="tabO"><span class="tab-wide">Tüm odalar ve sonuçlar</span><span class="tab-compact">Sonuçlar</span></button><button id="eventLogOpen" class="utility-open" type="button" aria-label="Olay günlüğünü aç" title="Olay günlüğü"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/><path d="M9 6h11M9 12h11M9 18h11"/></svg></button><button id="compareOpen" class="utility-open" type="button" aria-label="Kural karşılaştırmasını aç" title="Genel karşılaştırma"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h15m-4-4 4 4-4 4M20 17H5m4-4-4 4 4 4"/></svg></button><button id="settingsOpen" class="settings-open" type="button" aria-label="Simülasyon ayarlarını aç" title="Simülasyon ayarları"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33h-.08a1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51h-.08a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82v-.08a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1v-.08a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div>
 </div>
 <div class="layout">
+<dialog id="settingsDialog" aria-labelledby="settingsTitle">
+<div class="settings-head"><h2 id="settingsTitle">Simülasyon ayarları</h2><button id="settingsClose" type="button" aria-label="Ayarları kapat" title="Kapat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
 <aside class="side">
 <div class="sc">
 <div class="box"><h3>Hazır ayarlar</h3><div id="presets"></div></div>
@@ -83,7 +94,8 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 <div class="grid2"><div><label>Günlük slot sayısı</label><input type="number" id="nSlots" min="4" max="40" value="32"></div><div><label>Slot süresi (dk)</label><input type="number" id="slotMin" min="5" max="60" value="15"></div>
 <div><label>2. hasta ne kadar sonra</label><select id="offset"><option value="0">Aynı anda</option><option value="0.25">Slotun çeyreği</option><option value="0.5">Slotun yarısı</option></select></div>
 <div><label>Boş tampon slot no</label><input type="number" id="buffer" min="0" max="40" value="0"></div>
-<div><label>Overbook şu slottan sonra</label><input type="number" id="zone" min="0" max="40" value="0"></div></div>
+<div><label>Overbook başlangıç slotu (0: ilk slot)</label><input type="number" id="zone" min="0" max="40" value="0"></div>
+<div><label>Overbook son slotu (0: gün sonu)</label><input type="number" id="zoneEnd" min="0" max="40" value="0"></div></div>
 <div class="hint">Varsayılan tam gün: 08:00–17:00, 1 saat öğle arası, 32 x 15 dakikalık slot.</div></details></div>
 <div class="box"><details><summary>5. Varsayımlar (veride yok)</summary>
 <div class="grid2"><div><label>Günlük talep (randevu isteği)</label><input type="number" id="requests" min="4" max="80" value="40"></div>
@@ -91,13 +103,15 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 <div><label>Muayene değişkenliği (CV)</label><input type="number" id="svcCv" min="0.1" max="1.5" step="0.1" value="0.5"></div>
 <div><label>Geç kalma sapması (dk)</label><input type="number" id="late" min="0" max="20" value="4"></div>
 <div><label>Rastgelelik tohumu</label><input type="number" id="seed" min="0" max="999" value="0"></div></div>
-<div class="hint">40 günlük talep / 32 slot, 16 slot / 20 talep olan 4 saatlik varsayımla aynı %25 ek talep baskısını korur. Muayene süreleri log-normal dağılımdan üretilir; 5–10 dk tipik aralık, çekilişler 3–15 dk ile sınırlıdır. Veride hekim bilgisi, muayene süresi ve geç kalma yoktur. Sistem tek departmandır (General Practice); kapasite muayene odalarıyla temsil edilir ve bir günün hastaları odalara rastgele dağıtılır. Son iki değer simüle edilir.</div></details></div>
-<div class="box"><h3>6. Acil vaka demosu</h3><label style="display:flex;align-items:center;gap:7px"><input type="checkbox" id="emergencyEnabled" style="width:auto">Sentetik, hayatı tehdit eden acil vaka ekle</label>
-<div class="grid2"><div><label for="emergencyTime">Acil geliş saati</label><input type="time" id="emergencyTime" value="08:02" disabled></div><div><label for="emergencyDuration">Muayene süresi (dk)</label><input type="number" id="emergencyDuration" min="3" max="15" value="5" disabled></div></div>
-<div class="hint" id="emergencyHint">Varsayılan kapalı. Açınca tek güne, 08:00–17:00 arasına eklenir; 12:00–13:00 öğle arasına gelemez. Kaydedilen koşuda olay bilgisi randevu planıyla saklanır.</div></div>
+<div class="hint">40 günlük talep / 32 slot, 16 slot / 20 talep olan 4 saatlik varsayımla aynı %25 ek talep baskısını korur. Randevu etiketleri 15 dakikalık sabit slotlardır; hasta geliş gecikmesi ve muayene süresi tohum kontrollü rastgele üretilir. “Yeni rastgele örnek” başka bir geliş/süre örneği üretir. Muayene süreleri log-normal dağılımdan üretilir; 5–10 dk tipik aralık, çekilişler 3–15 dk ile sınırlıdır. Veride hekim bilgisi, muayene süresi ve geç kalma yoktur. Sistem tek departmandır (General Practice); kapasite muayene odalarıyla temsil edilir ve bir günün hastaları odalara rastgele dağıtılır. Son iki değer simüle edilir.</div></details></div>
+<div class="box"><h3>6. Acil vaka verisi</h3>
+<div class="hint" id="emergencyHint">Acil vaka kaydı yükleniyor...</div></div>
 <div class="hint" style="margin-bottom:6px">Ayarlar değiştikçe simülasyon kendiliğinden yeniden hesaplanır.</div>
 </div>
 </aside>
+</dialog>
+<dialog id="feedDialog" class="utility-dialog" aria-labelledby="feedTitle"><div class="settings-head"><h2 id="feedTitle">Olay günlüğü</h2><button id="feedClose" class="dialog-close" type="button" aria-label="Olay günlüğünü kapat" title="Kapat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div><div class="utility-body"><div class="feed" id="feed"></div></div></dialog>
+<dialog id="compareDialog" class="utility-dialog" aria-labelledby="compareTitle"><div class="settings-head"><h2 id="compareTitle">Kural yok ile karşılaştırma</h2><button id="compareClose" class="dialog-close" type="button" aria-label="Karşılaştırmayı kapat" title="Kapat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div><div class="utility-body"><div id="cmp"></div></div></dialog>
 
 <main>
 <div id="status">Hesaplanıyor...</div>
@@ -105,7 +119,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 <section id="viewD" hidden>
 <div class="card ctrl">
  <div class="ctl">
-  <button class="big" id="play">Simülasyonu başlat</button><button id="step">Tek adım (+15 dk)</button><button id="reset">Sıfırla</button>
+  <button class="big" id="play">Simülasyonu başlat</button><button id="step">Tek adım (+1 dk)</button><button id="nextWait">Sonraki beklemeyi göster</button><button id="reshuffle">Yeni rastgele örnek</button><button id="reset">Sıfırla</button>
   <label style="margin:0 0 0 4px">Hız</label><select id="speed" style="width:auto"><option value="4">Yavaş</option><option value="10" selected>Normal</option><option value="30">Hızlı</option></select>
   <div class="dateinfo"><small>Seçilen gün</small><b id="dayLabel">-</b></div>
   <div class="clock" id="clock">08:00</div></div>
@@ -129,13 +143,10 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
  <div class="lunch-gap" id="lunchLabel"></div>
  <div class="strip-row"><div class="strip-row-head"><b>Öğleden sonra</b><span id="pmRange"></span></div><div class="stripwrap"><div class="strip" id="stripPM"></div><div class="nowline" id="nowlinePM" style="display:none"></div></div></div>
  <div class="hint" id="noslot" style="margin-top:6px"></div><div class="hint">İki satır aynı odanın tam gününü gösterir. Öğle arasında yeni muayene başlamaz; öğleden sonraki hasta atamaları alt satırda yer alır.</div></div>
-<div class="d-rooms">
- <div class="card room"><h2>Muayene odası</h2><div id="roomBox"></div></div>
- <div class="card room"><h2>Bekleme alanı</h2><div id="waitBox"></div></div>
- <div class="d-right">
-  <div class="card"><h2>Olay günlüğü</h2><div class="feed" id="feed"></div></div>
-  <div class="card"><h2>Kural yok ile karşılaştırma</h2><div id="cmp"></div></div></div>
-</div>
+ <div class="d-rooms">
+  <div class="card room"><h2>Muayene odası</h2><div id="roomBox"></div></div>
+  <div class="card room"><h2>Bekleme alanı</h2><div id="waitBox"></div></div>
+ </div>
 <small id="foot" style="color:var(--mute);margin-top:4px">Başlatmaya hazır</small>
 </section>
 
@@ -151,6 +162,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
  <p style="color:var(--mute);font-size:12px">Risk sütunları her kaynağın gelmeme olasılığıdır: RF rastgele orman, LR lojistik regresyon, R1 hasta geçmişi, R2 cinsiyet, R3 yaş grubu, R4 birleşik kurallar, Makale: dengelenmiş sınıflandırıcı. Simülasyon, 2. adımda seçtiğinizi kullanır.</p></div>
 </section>
 </main></div>
+<dialog id="patientDialog" class="patient-dialog"><div class="dialog-head"><h2 id="patientTitle">Hasta ayrıntısı</h2><form method="dialog"><button>Kapat</button></form></div><div id="patientFacts"></div><h3>Gelmememe olasılığı tahminleri</h3><p style="margin:0;color:var(--mute);font-size:12px">Bunlar model tahminleridir; “Gerçek sonuç” veri kümesindeki gözlemdir.</p><div id="patientRisks"></div></dialog>
 <script>
 if(!CanvasRenderingContext2D.prototype.roundRect){CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h){this.rect(x,y,w,h);};}
 const $=id=>document.getElementById(id);
@@ -159,9 +171,9 @@ const RULES={none:['Kural yok','Her slota en fazla bir hasta yazılır. Kimse fa
  cost:['Maliyet kuralı','Slotun zaten dolu olma ihtimali 1/(1+r)\'den küçükse bir hasta daha eklenir. r: bekleyen hastanın, boşta kalan odaya göre ne kadar daha kötü olduğu.'],
  ev:['Havayolu kuralı','Slota gelmesi beklenen hasta sayısı 1\'in altındaysa bir hasta daha eklenir (havayolu şirketlerinin mantığı).']};
 const PRESETS=[['Kural yok',{rule:'none'}],['Servis kuralı: eşik %30',{rule:'threshold',threshold:0.30,risk:'rf'}],['Maliyet kuralı r=0,5',{rule:'cost',costR:0.5,risk:'rf'}],
- ['Havayolu kuralı',{rule:'ev',risk:'rf'}],['Makale yöntemi',{rule:'threshold',threshold:0.5,cap:2,limit:99,risk:'paper'}],['Şablon 1: kısa slotlar',{rule:'none',nSlots:39,slotMin:12,requests:49}],
- ['Şablon 2: kaydırmalı',{rule:'threshold',threshold:0.40,risk:'rf',offset:0.5}],['Şablon 3: tampon + geç',{rule:'threshold',threshold:0.30,risk:'rf',buffer:9,zone:10}]];
-const DEFAULTS={rule:'none',risk:'rf',threshold:0.30,costR:0.5,cap:2,limit:8,nSlots:32,slotMin:15,requests:40,offset:0,buffer:0,zone:0};
+ ['Havayolu kuralı',{rule:'ev',risk:'rf'}],['Makale yöntemi',{rule:'threshold',threshold:0.5,cap:2,limit:99,risk:'paper'}],['Şablon 1: kısa slotlar',{rule:'none',nSlots:40,slotMin:12,requests:50}],
+ ['Şablon 2: kaydırmalı',{rule:'threshold',threshold:0.40,risk:'rf',nSlots:32,slotMin:15,requests:40,offset:0.5}],['Şablon 3: tampon + geç',{rule:'threshold',threshold:0.30,risk:'rf',nSlots:32,slotMin:15,requests:40,buffer:16,zone:17,zoneEnd:31}]];
+const DEFAULTS={rule:'none',risk:'rf',threshold:0.30,costR:0.5,cap:2,limit:8,nSlots:32,slotMin:15,requests:40,offset:0,buffer:0,zone:0,zoneEnd:0};
 const RISKIDX={rf:4,lr:5,r1:6,r2:7,r3:8,r4:9,paper:10};
 const SRC_TR={rf:'Rastgele orman',lr:'Lojistik regresyon',r1:'Kural R1: hasta geçmişi',r2:'Kural R2: cinsiyet',r3:'Kural R3: yaş grubu',r4:'Kural R4: birleşik kurallar',paper:'Makale yöntemi (dengelenmiş sınıflandırıcı)'};
 let META,R=null,rule='none',sess=0,ver='r',t=0,playing=false,last=null,sd=null,lastMin=-1,page=0,rows=[],recSess=-1;
@@ -174,25 +186,22 @@ const dayName=iso=>new Date(iso+'T00:00').toLocaleDateString('tr-TR',{weekday:'l
 function setRule(r){rule=r;document.querySelectorAll('#ruleSeg button').forEach(b=>b.classList.toggle('on',b.dataset.r===r));$('ruleHint').textContent=RULES[r][1];
   $('pThreshold').hidden=r!=='threshold';$('pCost').hidden=r!=='cost';$('pLimits').hidden=r==='none';}
 function apply(p){const v={...DEFAULTS,...p};setRule(v.rule);$('risk').value=v.risk;$('threshold').value=v.threshold;$('costR').value=v.costR;$('cap').value=v.cap;$('limit').value=v.limit;
-  $('nSlots').value=v.nSlots;$('slotMin').value=v.slotMin;$('requests').value=v.requests;$('offset').value=String(v.offset);$('buffer').value=v.buffer;$('zone').value=v.zone;sync();}
+  $('nSlots').value=v.nSlots;$('slotMin').value=v.slotMin;$('requests').value=v.requests;$('offset').value=String(v.offset);$('buffer').value=v.buffer;$('zone').value=v.zone;$('zoneEnd').value=v.zoneEnd;sync();}
 function sync(){$('vThreshold').textContent='%'+Math.round(Number($('threshold').value)*100);$('vR').textContent=Number($('costR').value).toLocaleString('tr-TR',{minimumFractionDigits:1});
   const s=META.sources[$('risk').value];$('riskHint').textContent=`AUC ${s.auc.toFixed(2).replace('.',',')} (0,5 şans, 1 mükemmel) · ortalama tahmin %${(s.mean*100).toFixed(0)}, gerçek oran %${(META.no_show_rate*100).toFixed(0)}`;}
 function config(){const n=Number;return {day:$('day').value,risk:$('risk').value,
   rule:{type:rule,threshold:n($('threshold').value),r:n($('costR').value),max_per_slot:n($('cap').value),daily_limit:n($('limit').value)},
-  template:{n_slots:n($('nSlots').value),slot_min:n($('slotMin').value),offset:n($('offset').value),buffer:n($('buffer').value)||null,zone_start:n($('zone').value)||null},
-  session:{requests:n($('requests').value),service_mean:n($('svcMean').value),service_cv:n($('svcCv').value),lateness_sd:n($('late').value),seed:n($('seed').value)},
-  emergency:{enabled:$('emergencyEnabled').checked,time:$('emergencyTime').value,duration:n($('emergencyDuration').value)}};}
-function syncSavePlanButton(){const all=$('day').value==='all',emergency=$('emergencyEnabled').checked;$('savePlan').disabled=all;
-  $('saveHint').textContent=all?'DB planı kaydetmek için tek gün seçin.':(emergency?'Acil vaka olayı ve randevu planı aynı DB koşu kaydında saklanır.':'Her kayıt yeni bir simülasyon çalıştırması oluşturur.');}
-function syncEmergencyControls(){const enabled=$('emergencyEnabled').checked,all=$('day').value==='all';$('emergencyTime').disabled=!enabled;$('emergencyDuration').disabled=!enabled;
-  $('emergencyHint').textContent=all?'Acil vaka demosu için tek gün seçin.':(enabled?'Sentetik vaka seçilen günün ilk odasına eklenir. Süre 3–15 dk; öğle arasında vaka başlatılamaz. Kaydedersen olay bilgisi DB koşu kaydına yazılır.':'Varsayılan kapalı. Açınca tek güne, 08:00–17:00 arasına eklenir; 12:00–13:00 öğle arasına gelemez. Kaydedilen koşuda olay bilgisi randevu planıyla saklanır.');
-  syncSavePlanButton();}
+  template:{n_slots:n($('nSlots').value),slot_min:n($('slotMin').value),offset:n($('offset').value),buffer:n($('buffer').value)||null,zone_start:n($('zone').value)||null,zone_end:n($('zoneEnd').value)||null},
+  session:{requests:n($('requests').value),service_mean:n($('svcMean').value),service_cv:n($('svcCv').value),lateness_sd:n($('late').value),seed:n($('seed').value)}};}
+function syncSavePlanButton(){const all=$('day').value==='all';$('savePlan').disabled=all;
+  $('saveHint').textContent=all?'DB planı kaydetmek için tek gün seçin.':'Seçili günün slotları ve varsa veri kümesindeki acil olay DB koşu kaydına yazılır.';}
+function syncEmergencyInfo(){const date=$('day').value,event=(META.synthetic_emergency_events||[]).find(row=>row.date===date);
+  $('emergencyHint').textContent=date==='all'?'Tüm gün KPI koşusuna bu tekil sentetik olay eklenmez. 6 Haziran 2016’yı seçerek kaydı kullan.':(event?`Simülasyon verisi · ${event.date} ${event.time} · ${event.duration} dk · sentetik`:'Bu tarihte sentetik acil olay kaydı yok.');}
 async function run(savePlan=false){const requestCfg=config(),cfg={...requestCfg},st=$('status');
-  if(cfg.emergency.enabled&&cfg.day==='all'){st.className='err';st.textContent='Acil vaka demosu için tek gün seçin.';return;}
   if(savePlan)cfg.persist_plan=true;st.className='';st.innerHTML='SimPy çalışıyor'+(cfg.day==='all'?' (27 günün hepsi, birkaç saniye sürer)':'')+'...';
   if(savePlan){$('savePlan').disabled=true;$('saveHint').textContent='Plan DB’ye kaydediliyor...';}
-  try{const res=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cfg)});const j=await res.json();if(j.error)throw new Error(j.error);R=j;R.cfg=requestCfg;render();if(j.simulation_run_id)$('saveHint').textContent=`DB kaydı oluşturuldu · run #${j.simulation_run_id}`;}
-  catch(e){st.className='err';st.textContent='Hata: '+e.message;if(savePlan)$('saveHint').textContent='DB kaydı oluşturulamadı.';}
+  try{const res=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cfg)});const j=await res.json();if(j.error)throw new Error(j.error);R=j;R.cfg=requestCfg;render();if(j.simulation_run_id)$('saveHint').textContent=`DB kaydı oluşturuldu · run #${j.simulation_run_id}`;return true;}
+  catch(e){st.className='err';st.textContent='Hata: '+e.message;if(savePlan)$('saveHint').textContent='DB kaydı oluşturulamadı.';return false;}
   finally{if(savePlan)syncSavePlanButton();}
   }
 
@@ -205,7 +214,7 @@ function build(sIdx,which){const o=which==='b'?13:18,tpl=R.cfg.template,slotMin=
   const lunchAfter=240,lunchDuration=60,amSlots=Math.floor(lunchAfter/slotMin+1e-9),hasLunch=lunchAfter<planned,lunchEnd=hasLunch?lunchAfter+lunchDuration:null;
   const slotTime=s=>s<amSlots?s*slotMin:lunchAfter+lunchDuration+(s-amSlots)*slotMin;
   const ri=RISKIDX[R.cfg.risk],recs=R.records.filter(r=>r[12]===sIdx),eventRow=(R.emergency?.events||[]).find(e=>e.session===sIdx),emergency=eventRow?eventRow[which==='b'?'baseline':'rule']:null;
-  const ps=recs.map((r,i)=>{const p={n:i+1,id:r[0],age:r[2],lead:r[3],risk:r[ri],y:r[11],slot:r[o],ready:r[o+1],start:r[o+2],end:r[o+3],ob:!!r[o+4],segments:r[which==='b'?23:24]||[],interruptions:r[which==='b'?25:26]||0};
+  const ps=recs.map((r,i)=>{const p={n:i+1,id:r[0],age:r[2],lead:r[3],risk:r[ri],y:r[11],slot:r[o],ready:r[o+1],start:r[o+2],end:r[o+3],ob:!!r[o+4],segments:r[which==='b'?23:24]||[],interruptions:r[which==='b'?25:26]||0,record:r};
     if(!p.segments.length&&p.start!=null)p.segments=[[p.start,p.end]];p.st=p.slot<0?'noslot':(p.start==null?(p.y===0?'late':'noshow'):'seen');p.appt=p.slot>=0?slotTime(p.slot):null;return p;});
   const seen=ps.filter(p=>p.st==='seen'),noshow=ps.filter(p=>p.st==='noshow'),late=ps.filter(p=>p.st==='late'),noslot=ps.filter(p=>p.st==='noslot');
   const overlap=(s,e,a,b)=>Math.max(0,Math.min(e,b)-Math.max(s,a)),work=[[0,hasLunch?lunchAfter:T],...(hasLunch?[[lunchEnd,T]]:[])];
@@ -217,10 +226,15 @@ function build(sIdx,which){const o=which==='b'?13:18,tpl=R.cfg.template,slotMin=
     else if(p.st==='noshow')ev.push([p.appt,`Hasta ${p.n} gelmedi${p.ob?' (overbook ile eklenmişti)':''}`]);}
   if(emergency){const interrupted=ps.find(p=>p.id===emergency.interrupted_appointment_id);ev.push([emergency.arrival,'Sentetik hayatı tehdit eden acil vaka geldi']);ev.push([emergency.start,'Acil vaka muayeneye alındı']);ev.push([emergency.end,'Acil vaka tamamlandı']);if(interrupted){ev.push([emergency.arrival,`Hasta ${interrupted.n} muayenesi acil vaka için durakladı`]);ev.push([emergency.end,`Hasta ${interrupted.n} kalan muayenesine devam etti`]);}}
   ev.sort((a,b)=>a[0]-b[0]);return {ps,seen,noshow,noslot,m,ev,T,planned,slotMin,nSlots,lunchAfter:hasLunch?lunchAfter:null,lunchEnd,emergency,tEnd:Math.max(T,maxEnd)+6};}
-function pickRoom(){let best=0,score=-1;const cnt={};for(const r of R.records){const s=r[12];cnt[s]=cnt[s]||0;if(r[22])cnt[s]+=10;if(r[20]==null&&r[18]>=0)cnt[s]+=1;}
-  for(const s in cnt)if(cnt[s]>score){score=cnt[s];best=Number(s);}return best;}
+function showPatient(patientNumber){const p=sd[ver].ps.find(x=>x.n===Number(patientNumber));if(!p)return;const r=p.record,slot=(n,ob)=>n<0?'Atanmadı':`${n+1}. slot${ob?' · overbook':''}`,simStatus={seen:'Muayene edildi',noshow:'Gelmedi',late:'Slot süresi aşıldı',noslot:'Bu seansa atanmadı'}[p.st],wait=p.start==null||p.ready==null?'-':`${n1(p.start-p.ready)} dk`,service=p.segments.reduce((sum,[a,b])=>sum+b-a,0),viewName=ver==='b'?'Kural yok':'Seçilen kural';
+  $('patientTitle').textContent=`Hasta ${p.n} · Randevu ${p.id}`;
+  $('patientFacts').className='patient-facts';$('patientFacts').innerHTML=`<div><b>Veride gözlenen sonuç</b><br>${p.y?'Gelmedi':'Geldi'}</div><div><b>Simülasyon sonucu</b><br>${simStatus}</div><div><b>Gösterilen politika</b><br>${viewName} · ${slot(p.slot,p.ob)}</div><div><b>Kural yok ataması</b><br>${slot(r[13],!!r[17])}</div><div><b>Seçilen kural ataması</b><br>${slot(r[18],!!r[22])}</div><div><b>Muayeneye hazır olduğu saat</b><br>${p.ready==null?'-':fm(p.ready)}</div><div><b>Bekleme</b><br>${wait}</div><div><b>Toplam muayene süresi</b><br>${p.start==null?'-':`${n1(service)} dk`}</div><div><b>Acil kesintisi</b><br>${p.interruptions}</div><div><b>Randevu kaydı</b><br>${r[1]}</div>`;
+  $('patientRisks').innerHTML='<table><tr><th>Tahmin kaynağı</th><th>Gelmememe olasılığı</th></tr>'+Object.entries(RISKIDX).map(([key,index])=>`<tr><td>${SRC_TR[key]}${key===R.cfg.risk?' · seçili model':''}</td><td>%${n1(r[index]*100)}</td></tr>`).join('')+'</table>';
+  if(!$('patientDialog').open)$('patientDialog').showModal();}
+function pickRoom(){const totals=new Map();for(const r of R.records){const s=r[12],wait=Number.isFinite(r[19])&&Number.isFinite(r[20])?Math.max(0,r[20]-r[19]):0;totals.set(s,(totals.get(s)||0)+wait);}
+  return [...totals.entries()].sort((a,b)=>b[1]-a[1])[0]?.[0]??0;}
 function setupRoom(){const Sn=R.baseline.sessions;$('room').innerHTML=Array.from({length:Sn},(_,i)=>`<option value="${i}">${i+1}. oda</option>`).join('');
-  if(R.emergency?.enabled)sess=0;else if(sess>=Sn||R.cfg.day!==setupRoom.lastDay)sess=pickRoom();setupRoom.lastDay=R.cfg.day;$('room').value=sess;load();}
+  if(R.emergency?.enabled)sess=0;else if(sess>=Sn||R.cfg.day!==setupRoom.lastDay||R.cfg.session.seed!==setupRoom.lastSeed)sess=pickRoom();setupRoom.lastDay=R.cfg.day;setupRoom.lastSeed=R.cfg.session.seed;$('room').value=sess;load();}
 function load(){$('dayLabel').textContent=dayName(R.cfg.day);$('sumLine').textContent=summaryLine();sd={b:build(sess,'b'),r:build(sess,'r')};const v=sd[ver];t=0;playing=false;lastMin=-1;last=null;$('play').textContent='Simülasyonu başlat';drawStrip();update(true);cmpTable();}
 function drawStrip(){const v=sd[ver],lunch=720,lunchEnd=780,dayEnd=17*60;
   const times=(start,end)=>{const a=[];for(let minute=start;minute+v.slotMin<=end+1e-9;minute+=v.slotMin)a.push(minute);return a;};
@@ -229,16 +243,20 @@ function drawStrip(){const v=sd[ver],lunch=720,lunchEnd=780,dayEnd=17*60;
   renderRow('stripAM',amTimes);renderRow('stripPM',pmTimes);
   $('amRange').textContent=`08:00–${fm(lunch-480)}`;$('pmRange').textContent=`${fm(lunchEnd-480)}–17:00`;
   $('lunchLabel').textContent=`Öğle arası · ${fm(lunch-480)}–${fm(lunchEnd-480)}`;
-  const amSlots=amTimes.length;for(const p of v.ps){if(p.slot>=0){const isAm=p.slot<amSlots,slot=isAm?p.slot:p.slot-amSlots,target=$(`${isAm?'stripAM':'stripPM'}-${slot}`);if(target){const c=document.createElement('div');c.className='chip'+(p.ob?' ob':'');c.id='chip'+p.n;c.textContent=p.n;c.title=`Hasta ${p.n}: ${p.age} yaşında, risk %${Math.round(p.risk*100)}`;target.appendChild(c);}}}
+  const amSlots=amTimes.length;for(const p of v.ps){if(p.slot>=0){const isAm=p.slot<amSlots,slot=isAm?p.slot:p.slot-amSlots,target=$(`${isAm?'stripAM':'stripPM'}-${slot}`);if(target){const c=document.createElement('div');c.className='chip'+(p.ob?' ob':'');c.id='chip'+p.n;c.textContent=p.n;c.title=`Hasta ${p.n}: ${p.age} yaşında · ayrıntı ve tüm risk tahminleri için tıklayın`;c.setAttribute('role','button');c.tabIndex=0;c.setAttribute('aria-label',`Hasta ${p.n}, ${p.st}, ayrıntıları aç`);c.onclick=()=>showPatient(p.n);c.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();showPatient(p.n);}};target.appendChild(c);}}}
   if(v.emergency){const m=v.emergency.arrival,slot=m<240?Math.floor(m/v.slotMin):amSlots+Math.floor((m-300)/v.slotMin),isAm=slot<amSlots,target=$(`${isAm?'stripAM':'stripPM'}-${isAm?slot:slot-amSlots}`);if(target){const tag=document.createElement('span');tag.className='emergency-tag';tag.textContent='ACİL';tag.title=`Sentetik acil vaka · ${fm(m)}`;target.appendChild(tag);}}
   $('noslot').hidden=!v.noslot.length;$('noslot').innerHTML=v.noslot.length?`<b>${v.noslot.length} hastaya bu odada yer bulunamadı</b> (başka güne yazılır): ${v.noslot.map(p=>'Hasta '+p.n).join(', ')}.`:'';}
 const avCol=s=>({waiting:'var(--waiting)',room:'var(--room)'}[s]||'var(--planned)');
-function update(force){const v=sd[ver],T=v.T;const mi=Math.floor(t);
+function setTimelineLine(line,strip,progress){const slots=strip.children;if(!slots.length)return;
+  const position=Math.max(0,Math.min(1,progress))*slots.length,index=Math.min(Math.floor(position),slots.length-1),within=position-index;
+  const current=slots[index].getBoundingClientRect(),next=slots[index+1]?.getBoundingClientRect(),wrap=line.parentElement.getBoundingClientRect(),end=next?next.left:current.right;
+  line.style.left=(current.left-wrap.left+(end-current.left)*within)+'px';}
+function update(force){const v=sd[ver],T=v.T;const mi=Math.floor(t);$('nextWait').disabled=!v.seen.some(p=>p.start>p.ready);
   $('clock').textContent=fm(t);$('progbar').style.width=Math.min(100,100*t/v.tEnd)+'%';
   const amLine=$('nowlineAM'),pmLine=$('nowlinePM'),amStrip=$('stripAM'),pmStrip=$('stripPM');
-  if(v.lunchAfter===null||t<v.lunchAfter){const frac=Math.max(0,Math.min(1,t/(v.lunchAfter||v.T)));amLine.style.left=(amStrip.offsetLeft+frac*amStrip.offsetWidth)+'px';amLine.style.display='';pmLine.style.display='none';}
+  if(v.lunchAfter===null||t<v.lunchAfter){const frac=Math.max(0,Math.min(1,t/(v.lunchAfter||v.T)));setTimelineLine(amLine,amStrip,frac);amLine.style.display='';pmLine.style.display='none';}
   else if(t<v.lunchEnd){amLine.style.display='none';pmLine.style.display='none';}
-  else{const frac=Math.max(0,Math.min(1,(t-v.lunchEnd)/(v.planned-v.lunchAfter))),sw=pmStrip;pmLine.style.left=(sw.offsetLeft+frac*sw.offsetWidth)+'px';pmLine.style.display='';amLine.style.display='none';}
+  else{const frac=Math.max(0,Math.min(1,(t-v.lunchEnd)/(v.planned-v.lunchAfter)));setTimelineLine(pmLine,pmStrip,frac);pmLine.style.display='';amLine.style.display='none';}
   let done=0,wait=[],paused=[],room=null,no=0,lateCount=0,started=0,wsum=0;
   const activeEmergency=v.emergency&&v.emergency.start!=null&&t>=v.emergency.start&&t<v.emergency.end;
   for(const p of v.ps){const c=$('chip'+p.n);let s='planned';
@@ -253,11 +271,12 @@ function update(force){const v=sd[ver],T=v.T;const mi=Math.floor(t);
   const lunchPassed=v.lunchAfter!==null?Math.max(0,Math.min(limit,v.lunchEnd)-v.lunchAfter):0,idle=Math.max(0,Math.min(v.planned,limit-lunchPassed)-busy);$('cIdle').textContent=n0(idle);
   if(force||mi!==lastMin){lastMin=mi;
     if(activeEmergency){$('roomBox').innerHTML=`<div class="pc big"><div class="av" style="background:var(--noshow)">!</div><div class="meta"><b>Sentetik acil vaka</b><small>Hayatı tehdit eden · ${fm(v.emergency.arrival)} geliş · ${n0(Math.max(0,v.emergency.end-t))} dk kaldı</small><div class="bar2"><i style="width:${Math.min(100,100*(t-v.emergency.start)/(v.emergency.end-v.emergency.start))}%"></i></div><small>${v.emergency.interruption_count} muayene kesintisi</small></div></div>`;}
-    else if(room){const active=room.segments.find(([a,b])=>t>=a&&t<b),completed=room.segments.filter(([,b])=>b<=t).reduce((sum,[a,b])=>sum+b-a,0),total=room.segments.reduce((sum,[a,b])=>sum+b-a,0),remaining=room.segments.reduce((sum,[a,b])=>sum+Math.max(0,b-Math.max(t,a)),0),progress=total?(completed+t-active[0])/total:0;$('roomBox').innerHTML=`<div class="pc big"><div class="av" style="background:var(--room)">${room.n}</div><div class="meta"><b>Hasta ${room.n}${room.ob?'<span class="tag">overbook</span>':''}</b><small>${room.age} yaşında · gelmeme riski %${Math.round(room.risk*100)} · randevuya ${room.lead} gün önce yazılmış</small><div class="bar2"><i style="width:${Math.min(100,100*progress)}%"></i></div><small>${n0(remaining)} dk muayene kaldı</small></div></div>`;}
+    else if(room){const active=room.segments.find(([a,b])=>t>=a&&t<b),completed=room.segments.filter(([,b])=>b<=t).reduce((sum,[a,b])=>sum+b-a,0),total=room.segments.reduce((sum,[a,b])=>sum+b-a,0),remaining=room.segments.reduce((sum,[a,b])=>sum+Math.max(0,b-Math.max(t,a)),0),progress=total?(completed+t-active[0])/total:0;$('roomBox').innerHTML=`<div class="pc big" role="button" tabindex="0" onclick="showPatient(${room.n})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showPatient(${room.n})}"><div class="av" style="background:var(--room)">${room.n}</div><div class="meta"><b>Hasta ${room.n}${room.ob?'<span class="tag">overbook</span>':''}</b><small>${room.age} yaşında · gelmeme riski %${Math.round(room.risk*100)} · randevuya ${room.lead} gün önce yazılmış · ayrıntılar için tıklayın</small><div class="bar2"><i style="width:${Math.min(100,100*progress)}%"></i></div><small>${n0(remaining)} dk muayene kaldı</small></div></div>`;}
     else $('roomBox').innerHTML=`<div class="empty">${t>=T&&done>=v.m.seen?'Mesai bitti, tüm hastalar görüldü.':(t>=T?'Mesai saati doldu.':'Oda yeni hastayı bekliyor.')}</div>`;
-    const waitingCards=wait.sort((a,b)=>a.ready-b.ready).map(p=>`<div class="pc"><div class="av" style="background:var(--waiting)">${p.n}</div><div class="meta"><b>Hasta ${p.n}${p.ob?'<span class="tag">overbook</span>':''}</b><small>${p.age} yaşında · risk %${Math.round(p.risk*100)}</small></div><div class="t">${n0(t-p.ready)} dk</div></div>`),pausedCards=paused.map(p=>`<div class="pc"><div class="av" style="background:#7c3aed">${p.n}</div><div class="meta"><b>Hasta ${p.n} · muayene durakladı</b><small>Acil vaka bitince kalan muayenesine devam edecek.</small></div></div>`),cards=waitingCards.concat(pausedCards);$('waitBox').innerHTML=cards.length?cards.join(''):'<div class="empty">Bekleyen hasta yok.</div>';
+    const waitingCards=wait.sort((a,b)=>a.ready-b.ready).map(p=>`<div class="pc" role="button" tabindex="0" onclick="showPatient(${p.n})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showPatient(${p.n})}"><div class="av" style="background:var(--waiting)">${p.n}</div><div class="meta"><b>Hasta ${p.n}${p.ob?'<span class="tag">overbook</span>':''}</b><small>${p.age} yaşında · risk %${Math.round(p.risk*100)} · ayrıntılar için tıklayın</small></div><div class="t">${n0(t-p.ready)} dk</div></div>`),pausedCards=paused.map(p=>`<div class="pc" role="button" tabindex="0" onclick="showPatient(${p.n})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showPatient(${p.n})}"><div class="av" style="background:#7c3aed">${p.n}</div><div class="meta"><b>Hasta ${p.n} · muayene durakladı</b><small>Acil vaka bitince kalan muayenesine devam edecek. Ayrıntılar için tıklayın.</small></div></div>`),cards=waitingCards.concat(pausedCards);$('waitBox').innerHTML=cards.length?cards.join(''):'<div class="empty">Bekleyen hasta yok.</div>';
     const evs=v.ev.filter(e=>e[0]<=t).slice(-9).reverse();$('feed').innerHTML=evs.length?evs.map(e=>`<div><time>${fm(e[0])}</time>${e[1]}</div>`).join(''):'<div style="color:var(--mute)">Henüz bir şey olmadı.</div>';
     $('foot').textContent=t<=0?'Başlatmaya hazır':(t>=v.tEnd?'Gün bitti.':(playing?'Simülasyon çalışıyor...':'Duraklatıldı.'));}}
+function jumpToNextWait(){const v=sd[ver],waiting=v.seen.filter(p=>p.start>p.ready).sort((a,b)=>a.ready-b.ready);if(!waiting.length){$('foot').textContent='Bu odada bekleme kuyruğu oluşmadı.';return;}const p=waiting.find(x=>x.ready<=t&&t<x.start)||waiting.find(x=>x.ready>=t)||waiting[0];if(!(p.ready<=t&&t<p.start))t=p.ready;playing=false;last=null;lastMin=-1;$('play').textContent=t>0?'Devam et':'Simülasyonu başlat';update(true);}
 function cmpTable(){const b=sd.b.m,r=sd.r.m;const rows=[['Görülen hasta',b.seen,r.seen,0,1],['Gelmeyen hasta',b.noshow,r.noshow,0,0],['Slot süresini aşan',b.late_rejected,r.late_rejected,0,0],['Yeri bulunamayan',b.noslot,r.noslot,0,-1],['Ort. bekleme (dk)',b.wait,r.wait,1,-1],['Oda boşta (dk)',b.idle,r.idle,0,-1],['Mesai aşımı (dk)',b.ot,r.ot,0,-1]];
   $('cmp').innerHTML='<table><tr><th></th><th>Kural yok</th><th>Seçilen kural</th><th>Fark</th></tr>'+rows.map(([l,x,y,d,g])=>{const df=y-x,cls=(Math.abs(df)<1e-9||g===0)?'neu':(df*g>0?'good':'bad'),f=d?n1:n0;
     return `<tr><td>${l}</td><td>${f(x)}</td><td>${f(y)}</td><td class="${cls}">${df>=0?'+':''}${f(df)}</td></tr>`;}).join('')+'</table>';}
@@ -271,7 +290,7 @@ function delta(k,good,v,b){const d=v-b,p=b?100*d/b:null,cls=(Math.abs(d)<1e-9||g
 function renderOverview(){const c=R.cfg,rl=c.rule,tp=c.template;
   const dayTxt=c.day==='all'?`27 günün hepsi`:dayName(c.day);
   const ruleTxt={none:'kural yok',threshold:`eşik %${Math.round(rl.threshold*100)}, slotta en çok ${rl.max_per_slot} hasta, günde ${rl.daily_limit} overbook slot`,cost:`maliyet kuralı r = ${rl.r}, slotta en çok ${rl.max_per_slot} hasta, günde ${rl.daily_limit} overbook slot`,ev:`havayolu kuralı, slotta en çok ${rl.max_per_slot} hasta, günde ${rl.daily_limit} overbook slot`}[rl.type];
-  $('summary').innerHTML=`<b>${dayTxt}</b>: ${n0(R.baseline.appointments)} gerçek randevu, ${n0(R.baseline.sessions)} oda günlük planına dağıtıldı.<br>Talep varsayımı: oda başına günde ${R.requests} randevu isteği; şablon kapasitesi: ${tp.n_slots} slot x ${tp.slot_min} dk.<br>Risk tahmini: <b>${SRC_TR[c.risk]}</b>. Kural: <b>${ruleTxt}</b>${tp.offset?`, 2. hasta slotun %${tp.offset*100}'i kadar sonra`:''}${tp.buffer?`, ${tp.buffer}. slot boş`:''}${tp.zone_start?`, overbook ${tp.zone_start}. slottan sonra`:''}. ${n1(R.seconds)} saniyede hesaplandı.`;
+  $('summary').innerHTML=`<b>${dayTxt}</b>: ${n0(R.baseline.appointments)} gerçek randevu, ${n0(R.baseline.sessions)} oda günlük planına dağıtıldı.<br>Talep varsayımı: oda başına günde ${R.requests} randevu isteği; şablon kapasitesi: ${tp.n_slots} slot x ${tp.slot_min} dk.<br>Risk tahmini: <b>${SRC_TR[c.risk]}</b>. Kural: <b>${ruleTxt}</b>${tp.offset?`, 2. hasta slotun %${tp.offset*100}'i kadar sonra`:''}${tp.buffer?`, ${tp.buffer}. slot boş`:''}${tp.zone_start||tp.zone_end?`, overbook ${tp.zone_start||1}–${tp.zone_end||tp.n_slots}. slotlar arasında`:''}. ${n1(R.seconds)} saniyede hesaplandı.`;
   const k=R.risk;$('riskCards').innerHTML=[['Randevu sayısı',n0(k.n),'gerçek kayıt'],['AUC',k.auc===null?'-':k.auc.toFixed(3).replace('.',','),'sıralama kalitesi'],['Ortalama tahmin','%'+n1(k.mean_risk*100),'gerçek oran %'+n1(k.no_show_rate*100)],['En yüksek risk','%'+Math.round(k.max_risk*100),'en riskli hasta']]
     .concat(k.flagged_share!==undefined?[['Eşiğin üstündekiler','%'+n1(k.flagged_share*100),'kural yalnız bunlara işler']]:[]).map(x=>`<div class="kc"><h4>${x[0]}</h4><div class="v">${x[1]}</div><div class="s">${x[2]}</div></div>`).join('');
   $('riskNote').hidden=!(k.mean_risk>k.no_show_rate*1.5);$('riskNote').textContent='Ortalama tahmin gerçek gelmeme oranından çok yüksek: bu olasılıklar kalibre değil, gerçek olasılık bekleyen kurallar gereğinden fazla overbook eder.';
@@ -294,8 +313,8 @@ function renderRows(){const PS=50,np=Math.max(1,Math.ceil(rows.length/PS));page=
    rows.slice(page*PS,(page+1)*PS).map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${pc(r[4])}</td><td>${pc(r[5])}</td><td>${pc(r[6])}</td><td>${pc(r[7])}</td><td>${pc(r[8])}</td><td>${pc(r[9])}</td><td>${pc(r[10])}</td><td>${r[11]?'hayır':'evet'}</td><td>${r[12]+1}</td><td>${r[13]<0?'-':r[13]+1}</td><td>${w(r[15],r[14])}</td><td>${r[18]<0?'-':r[18]+1}</td><td>${w(r[20],r[19])}</td><td>${r[22]?'evet':''}</td><td>${status(r)}</td></tr>`).join('');}
 
 function ruleName(){const rl=R.cfg.rule;return {none:'Kural yok',threshold:`Eşik kuralı (risk ≥ %${Math.round(rl.threshold*100)})`,cost:`Maliyet kuralı (r = ${String(rl.r).replace('.',',')})`,ev:'Havayolu kuralı'}[rl.type];}
-function summaryLine(){const tp=R.cfg.template;return `Kural: ${ruleName()} · Risk: ${SRC_TR[R.cfg.risk]} · ${tp.n_slots} slot x ${tp.slot_min} dk`+(tp.offset?' · kaydırmalı':'')+(tp.buffer?' · tamponlu':'');}
-function render(){const resume=playing&&sd;renderOverview();const single=R.cfg.day!=='all';$('status').className='';
+function summaryLine(){const tp=R.cfg.template;return `Kural: ${ruleName()} · Risk: ${SRC_TR[R.cfg.risk]} · ${tp.n_slots} slot x ${tp.slot_min} dk`+(tp.offset?' · kaydırmalı':'')+(tp.buffer?` · ${tp.buffer}. slot tampon`:'')+(tp.zone_start||tp.zone_end?` · overbook ${tp.zone_start||1}–${tp.zone_end||tp.n_slots}. slotlar`:'');}
+function render(){const resume=playing&&sd;renderOverview();const single=R.cfg.day!=='all';$('eventLogOpen').hidden=!single;$('compareOpen').hidden=!single;$('status').className='';
   $('status').textContent=single?`Güncel: ${n0(R.baseline.appointments)} randevu ${n1(R.seconds)} saniyede simüle edildi.${R.simulation_run_id?` DB run #${R.simulation_run_id} kaydedildi.`:''} Bir odanın gününü başlatabilirsiniz.`:`Güncel: ${n0(R.baseline.appointments)} randevu ${n1(R.seconds)} saniyede simüle edildi.`;
   if(single){$('viewD').hidden=false;$('viewO').hidden=true;$('tabD').classList.add('on');$('tabO').classList.remove('on');setupRoom();if(resume){playing=true;last=null;$('play').textContent='Duraklat';update(true);}}
   else{$('viewD').hidden=true;$('viewO').hidden=false;$('tabO').classList.add('on');$('tabD').classList.remove('on');}}
@@ -306,18 +325,19 @@ async function init(){META=await (await fetch('/api/meta')).json();
   $('risk').innerHTML=Object.entries(META.sources).map(([k,s])=>`<option value="${k}">${SRC_TR[k]} (AUC ${s.auc.toFixed(2).replace('.',',')})</option>`).join('');
   $('ruleSeg').innerHTML=Object.entries(RULES).map(([k,v])=>`<button data-r="${k}">${v[0]}</button>`).join('');document.querySelectorAll('#ruleSeg button').forEach(b=>b.onclick=()=>setRule(b.dataset.r));
   $('presets').innerHTML=PRESETS.map((p,i)=>`<button class="pre" data-i="${i}">${p[0]}</button>`).join('');document.querySelectorAll('#presets button').forEach(b=>b.onclick=()=>{apply(PRESETS[b.dataset.i][1]);run();});
-  ['threshold','costR','risk'].forEach(id=>$(id).oninput=sync);['day','risk','cap','limit','nSlots','slotMin','offset','buffer','zone','requests','svcMean','svcCv','late','seed','threshold','costR','emergencyEnabled','emergencyTime','emergencyDuration'].forEach(id=>$(id).addEventListener('change',schedule));
+  ['threshold','costR','risk'].forEach(id=>$(id).oninput=sync);['day','risk','cap','limit','nSlots','slotMin','offset','buffer','zone','zoneEnd','requests','svcMean','svcCv','late','seed','threshold','costR'].forEach(id=>$(id).addEventListener('change',schedule));
   document.querySelectorAll('#ruleSeg button').forEach(b=>b.addEventListener('click',schedule));
   $('tabD').onclick=()=>{if(R&&R.cfg.day!=='all'){$('viewD').hidden=false;$('viewO').hidden=true;$('tabD').classList.add('on');$('tabO').classList.remove('on');}else $('status').textContent='Oda görünümü için tek bir gün seçip "Uygula ve çalıştır"a basın.';};
   $('tabO').onclick=()=>{if(R){$('viewD').hidden=true;$('viewO').hidden=false;$('tabO').classList.add('on');$('tabD').classList.remove('on');}};
+  [['settingsDialog','settingsOpen','settingsClose'],['feedDialog','eventLogOpen','feedClose'],['compareDialog','compareOpen','compareClose']].forEach(([dialogId,openId,closeId])=>{const dialog=$(dialogId),opener=$(openId),closer=$(closeId);opener.onclick=()=>{dialog.showModal();closer.focus();};closer.onclick=()=>dialog.close();dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});dialog.addEventListener('close',()=>opener.focus());});
   $('savePlan').onclick=()=>run(true);
   $('play').onclick=()=>{const v=sd[ver];if(t>=v.tEnd){t=0;lastMin=-1;}playing=!playing;last=null;$('play').textContent=playing?'Duraklat':(t>0?'Devam et':'Simülasyonu başlat');update(true);};
-  $('step').onclick=()=>{const v=sd[ver];playing=false;$('play').textContent='Devam et';t=Math.min(v.tEnd,(Math.floor(t/15)+1)*15);update(true);};
+  $('step').onclick=()=>{const v=sd[ver];playing=false;$('play').textContent='Devam et';t=Math.min(v.tEnd,Math.floor(t)+1);update(true);};$('nextWait').onclick=jumpToNextWait;$('reshuffle').onclick=()=>{$('seed').value=(Number($('seed').value)+1)%1000;run();};
   $('reset').onclick=()=>{t=0;playing=false;lastMin=-1;$('play').textContent='Simülasyonu başlat';update(true);};
   $('room').onchange=()=>{sess=Number($('room').value);load();};$('rnd').onclick=()=>{sess=Math.floor(Math.random()*R.baseline.sessions);$('room').value=sess;load();};
   $('vRule').onclick=()=>{ver='r';$('vRule').classList.add('on');$('vBase').classList.remove('on');load();};$('vBase').onclick=()=>{ver='b';$('vBase').classList.add('on');$('vRule').classList.remove('on');load();};
   $('fstatus').onchange=applyFilter;$('fsearch').oninput=applyFilter;$('prev').onclick=()=>{page=Math.max(0,page-1);renderRows();};$('next').onclick=()=>{page++;renderRows();};
-  $('day').addEventListener('change',syncEmergencyControls);$('emergencyEnabled').addEventListener('change',syncEmergencyControls);syncEmergencyControls();
+  $('day').addEventListener('change',syncEmergencyInfo);syncSavePlanButton();syncEmergencyInfo();
   apply(PRESETS[1][1]);requestAnimationFrame(frame);run();}
 init();
 </script></body></html>
