@@ -68,11 +68,13 @@ def decision_rows(d: dict) -> list[tuple[str, str, str]]:
         model = "**Pending**"
     lo, hi = d["service_range_min"]
     a = d.get("assumptions_approval", {})
-    approval = (
-        f"Provisionally approved ({a.get('date', '')}, {a.get('by', '')}); {a.get('note', '')}"
-        if a.get("status") == "provisional"
-        else "Awaiting approval"
-    )
+    approval = {
+        "provisional": f"Provisionally approved ({a.get('date', '')}, {a.get('by', '')})",
+        "reviewed": f"Reviewed by the {a.get('by', '')} on {a.get('date', '')}",
+        "approved": f"Approved ({a.get('date', '')}, {a.get('by', '')})",
+    }.get(a.get("status"), "Awaiting approval")
+    if a.get("note") and approval != "Awaiting approval":
+        approval += f"; {a['note']}"
     return [
         ("1. Model (#7)", model, "Team"),
         ("2. Longest mean wait", f"{d['wait_limit_min']} min (outpatient clinic)", "Team"),

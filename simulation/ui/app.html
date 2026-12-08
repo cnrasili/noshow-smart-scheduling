@@ -319,7 +319,7 @@ function render(){const resume=playing&&sd;renderOverview();const single=R.cfg.d
   if(single){$('viewD').hidden=false;$('viewO').hidden=true;$('tabD').classList.add('on');$('tabO').classList.remove('on');setupRoom();if(resume){playing=true;last=null;$('play').textContent='Duraklat';update(true);}}
   else{$('viewD').hidden=true;$('viewO').hidden=false;$('tabO').classList.add('on');$('tabD').classList.remove('on');}}
 
-async function init(){META=await (await fetch('/api/meta')).json();
+async function init(){META=await (await fetch('/api/meta')).json();if(META.error){const st=$('status');st.className='err';st.textContent='Hata: '+META.error;return;}
   $('day').innerHTML='<option value="all">27 günün hepsi (birkaç saniye)</option>'+META.dates.map(d=>`<option value="${d}">${dayName(d)}</option>`).join('');
   $('day').value=META.dates[META.dates.length-3];$('dataHint').textContent=`${META.records.toLocaleString('tr-TR')} gerçek randevu · gerçek gelmeme oranı %${(META.no_show_rate*100).toFixed(1).replace('.',',')} · riskler, günü görmemiş modellerle tahmin edildi`;
   $('risk').innerHTML=Object.entries(META.sources).map(([k,s])=>`<option value="${k}">${SRC_TR[k]} (AUC ${s.auc.toFixed(2).replace('.',',')})</option>`).join('');

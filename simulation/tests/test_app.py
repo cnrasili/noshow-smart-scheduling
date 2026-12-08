@@ -91,7 +91,7 @@ def test_simulation_data_rejects_an_emergency_during_lunch(
     ).to_csv(source, index=False)
     monkeypatch.setattr(app_module, "SIMULATION_EMERGENCIES", source)
 
-    with pytest.raises(ValueError, match="outside lunch"):
+    with pytest.raises(app_module.ScreenError, match="öğle arası dışında"):
         app_module.synthetic_emergency_events()
 
 
@@ -208,6 +208,18 @@ def test_screen_gets_turkish_errors_without_exception_names(app_module) -> None:
     assert app_module.error_response(RuntimeError("boom")) == (
         500,
         {"error": "Beklenmeyen bir hata oluştu (RuntimeError: boom)"},
+    )
+
+
+def test_screen_start_data_reports_errors_in_turkish(app_module, monkeypatch) -> None:
+    def broken_meta():
+        raise app_module.ScreenError("Sentetik acil vaka dosyasında gerekli sütunlar eksik.")
+
+    monkeypatch.setattr(app_module, "meta", broken_meta)
+
+    assert app_module.meta_response() == (
+        400,
+        {"error": "Sentetik acil vaka dosyasında gerekli sütunlar eksik."},
     )
 
 

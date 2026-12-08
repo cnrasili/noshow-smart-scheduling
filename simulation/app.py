@@ -139,16 +139,16 @@ def synthetic_emergency_events() -> list[dict]:
     }
     data = pd.read_csv(SIMULATION_EMERGENCIES, dtype=str, keep_default_na=False)
     if not columns.issubset(data.columns):
-        raise ValueError("synthetic emergency data is missing required columns")
+        raise ScreenError("Sentetik acil vaka dosyasında gerekli sütunlar eksik.")
     if data["event_id"].duplicated().any() or data["appointment_date"].duplicated().any():
-        raise ValueError("synthetic emergency data needs unique IDs and dates")
+        raise ScreenError(
+            "Sentetik acil vaka dosyasında her kaydın kimliği ve tarihi tekil olmalı."
+        )
 
     events = []
     for row in data.to_dict("records"):
         if row["kind"] != "life_threatening" or row["synthetic"].lower() != "true":
-            raise ValueError(
-                "simulation emergency records must be synthetic life-threatening cases"
-            )
+            raise ScreenError("Acil vaka kayıtları sentetik ve hayatı tehdit eden vakalar olmalı.")
         try:
             event_date = pd.Timestamp(row["appointment_date"]).strftime("%Y-%m-%d")
             time_text = row["arrival_time"]
@@ -157,13 +157,18 @@ def synthetic_emergency_events() -> list[dict]:
             duration = float(row["duration_min"])
             session_index = int(row["session_index"])
         except (TypeError, ValueError) as exc:
-            raise ValueError(
-                "synthetic emergency data has an invalid date, time, or duration"
+            raise ScreenError(
+                "Sentetik acil vaka dosyasında geçersiz bir tarih, saat ya da süre var."
             ) from exc
         if not 0 <= arrival < 540 or 240 <= arrival < 300:
-            raise ValueError("synthetic emergency time must be within clinic hours, outside lunch")
+            raise ScreenError(
+                "Sentetik acil vakanın saati mesai içinde ve öğle arası dışında olmalı."
+            )
         if not 3 <= duration <= 15 or session_index < 0:
-            raise ValueError("synthetic emergency duration or session index is invalid")
+            raise ScreenError(
+                "Sentetik acil vakanın süresi 3–15 dakika, oturum numarası 0 ya da daha "
+                "büyük olmalı."
+            )
         events.append(
             {
                 "event_id": row["event_id"],
@@ -659,6 +664,14 @@ def meta() -> dict:
     }
 
 
+def meta_response() -> tuple[int, dict]:
+    """HTTP status and body of the screen's start data, with errors in Turkish."""
+    try:
+        return 200, meta()
+    except Exception as exc:
+        return error_response(exc)
+
+
 # ---------------------------------------------------------------------------------------------- server
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
@@ -678,7 +691,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/", "/index.html"):
             return self.send(200, UI.read_bytes(), "text/html; charset=utf-8")
         if path == "/api/meta":
-            return self.send(200, meta())
+            return self.send(*meta_response())
         if path.startswith("/output/"):  # the static result pages, so the Back buttons keep working
             f = (OUT / path[len("/output/") :]).resolve()
             if OUT.resolve() in f.parents and f.is_file():
