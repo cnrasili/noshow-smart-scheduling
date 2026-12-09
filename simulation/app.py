@@ -600,6 +600,35 @@ def risk_stats(dates, risk_col: str, rule: dict):
     return out
 
 
+def prediction_stats(dates, risk_col: str) -> dict:
+    """Summaries for the confidence-interval and distribution charts of the Statistics card.
+
+    Per source: n, mean and standard deviation of the predicted no-show probability and the
+    observed no-show count; for the selected source also histogram counts by outcome and
+    percentiles, so the screen can draw intervals for any alpha without another run.
+    """
+    d = pool()[pool()["AppointmentDay"].isin(dates)]
+    y = d["y"].to_numpy()
+    sources = {
+        k: {
+            "n": int(len(d)),
+            "mean": float(d[col].mean()),
+            "sd": float(d[col].std(ddof=1)) if len(d) > 1 else 0.0,
+            "observed": int(y.sum()),
+        }
+        for k, (col, _) in SOURCES.items()
+    }
+    p = d[risk_col].to_numpy()
+    edges = np.linspace(0.0, 1.0, 41)
+    return {
+        "sources": sources,
+        "bins": edges.tolist(),
+        "hist_show": np.histogram(p[y == 0], bins=edges)[0].tolist(),
+        "hist_noshow": np.histogram(p[y == 1], bins=edges)[0].tolist(),
+        "percentiles": np.percentile(p, np.arange(0, 100.25, 0.25)).tolist() if len(p) else [],
+    }
+
+
 def run(cfg: dict) -> dict:
     started = time.time()
     data = pool()
@@ -633,6 +662,7 @@ def run(cfg: dict) -> dict:
             "rule": rule_cfg.session_wall_min,
         },
         "risk": risk_stats(dates, risk_col, cfg.get("rule", {})),
+        "stats": prediction_stats(dates, risk_col),
         "days": len(dates),
         "requests": rule_cfg.n_requests,
         "simulation_run_id": simulation_run_id,
