@@ -600,6 +600,41 @@ def risk_stats(dates, risk_col: str, rule: dict):
     return out
 
 
+def prediction_stats(dates, risk_col: str) -> dict:
+    """Summaries for the confidence-interval and distribution charts of the Statistics card.
+
+    Per source: n, mean and standard deviation of the predicted no-show probability, the
+    observed no-show count, and the mean and standard deviation of the paired difference
+    y - p (observed minus predicted, per appointment). The calibration-in-the-large interval
+    is mean(y - p) +/- z * sd(y - p) / sqrt(n); it covers 0 when the source is calibrated
+    on average. For the selected source also histogram counts by outcome and percentiles,
+    so the screen can draw intervals for any alpha without another run.
+    """
+    d = pool()[pool()["AppointmentDay"].isin(dates)]
+    y = d["y"].to_numpy()
+    many = len(d) > 1
+    sources = {
+        k: {
+            "n": int(len(d)),
+            "mean": float(d[col].mean()),
+            "sd": float(d[col].std(ddof=1)) if many else 0.0,
+            "observed": int(y.sum()),
+            "diff_mean": float((y - d[col].to_numpy()).mean()) if len(d) else 0.0,
+            "diff_sd": float((y - d[col].to_numpy()).std(ddof=1)) if many else 0.0,
+        }
+        for k, (col, _) in SOURCES.items()
+    }
+    p = d[risk_col].to_numpy()
+    edges = np.linspace(0.0, 1.0, 41)
+    return {
+        "sources": sources,
+        "bins": edges.tolist(),
+        "hist_show": np.histogram(p[y == 0], bins=edges)[0].tolist(),
+        "hist_noshow": np.histogram(p[y == 1], bins=edges)[0].tolist(),
+        "percentiles": np.percentile(p, np.arange(0, 100.25, 0.25)).tolist() if len(p) else [],
+    }
+
+
 def run(cfg: dict) -> dict:
     started = time.time()
     data = pool()
@@ -633,6 +668,7 @@ def run(cfg: dict) -> dict:
             "rule": rule_cfg.session_wall_min,
         },
         "risk": risk_stats(dates, risk_col, cfg.get("rule", {})),
+        "stats": prediction_stats(dates, risk_col),
         "days": len(dates),
         "requests": rule_cfg.n_requests,
         "simulation_run_id": simulation_run_id,
@@ -664,6 +700,193 @@ def meta() -> dict:
     }
 
 
+# ---------------------------------------------------------------------------------------------- replication test
+REP_METRICS = {
+    "seen": "Görülen hasta",
+    "mean_wait": "Ortalama bekleme (dk)",
+    "idle": "Boş oda süresi (dk)",
+    "overtime": "Mesai aşımı (dk)",
+    "utilization": "Oda doluluğu",
+    "late_rejected": "Geç gelip reddedilen",
+    "deferred": "Yeri olmayan",
+}
+REP_PRIMARY = ["seen", "mean_wait", "idle"]
+REP_MAX = 20000
+_rep_jobs: dict[int, dict] = {}
+_rep_lock = threading.Lock()
+
+
+def replication_sessions(cfg: dict, reps: int, seed: int, job: dict | None = None) -> pd.DataFrame:
+    """`reps` independent sessions with the screen's settings, each run without and with the rule.
+
+    A session is a random sample of `requests` real appointments of the selected day(s), in booking
+    order, with fresh random service times and lateness; both policies see the same session
+    (common random numbers), so the per-session differences are paired.
+    """
+    risk_col = SOURCES[cfg.get("risk", "rf")][0]
+    rule_cfg = session_config(cfg)
+    base_cfg = dataclasses.replace(rule_cfg, n_slots=32, slot_min=15.0)
+    base_layout, rule_layout = Layout(), build_layout(cfg.get("template", {}))
+    policy = build_policy(cfg.get("rule", {}))
+    data = pool()
+    day = cfg.get("day", "all")
+    if day != "all":
+        data = data[data["AppointmentDay"] == pd.Timestamp(day)]
+    n = min(rule_cfg.n_requests, len(data))
+    if n == 0:
+        raise ScreenError("Seçilen günde randevu yok.")
+    c0 = dataclasses.replace(base_cfg, requests=n)
+    c1 = dataclasses.replace(rule_cfg, requests=n)
+    sched = data["ScheduledDay"].to_numpy()
+    risk = data[risk_col].to_numpy()
+    shows = data["y"].to_numpy() == 0
+    keys = list(REP_METRICS)
+    out = np.empty((reps, 2, len(keys)))
+    for i in range(reps):
+        if job is not None and job.get("cancel"):
+            raise ScreenError("Test durduruldu.")
+        rng = np.random.default_rng([seed, i])
+        idx = rng.choice(len(data), n, replace=False)
+        idx = idx[np.argsort(sched[idx], kind="stable")]
+        draws = dataclasses.replace(draw_session(c0, rng, None), risk=risk[idx], shows=shows[idx])
+        r0 = simulate_session(c0, fixed_interval(), draws, layout=base_layout)
+        r1 = simulate_session(c1, policy, draws, layout=rule_layout)
+        out[i, 0] = [r0[k] for k in keys]
+        out[i, 1] = [r1[k] for k in keys]
+        if job is not None and i % 25 == 0:
+            job["done"] = i
+            time.sleep(0.001)  # let the page's other requests through
+    base = pd.DataFrame(out[:, 0], columns=keys)
+    rule = pd.DataFrame(out[:, 1], columns=keys)
+    return pd.concat({"base": base, "rule": rule}, axis=1)
+
+
+def replication_stats(res: pd.DataFrame, alpha: float, gamma: float, bonferroni: bool) -> dict:
+    """Paired-difference statistics per KPI, required replications and the convergence trace."""
+    from scipy import stats
+
+    R = len(res)
+    a = alpha / len(REP_PRIMARY) if bonferroni else alpha
+    tcrit = float(stats.t.ppf(1 - a / 2, R - 1))
+    rows = []
+    for k, label in REP_METRICS.items():
+        b, r = res["base"][k].to_numpy(), res["rule"][k].to_numpy()
+        d = r - b
+        mean, sd = float(d.mean()), float(d.std(ddof=1))
+        se = sd / np.sqrt(R)
+        half = tcrit * se
+        tstat = mean / se if se > 0 else None
+        p = float(2 * stats.t.sf(abs(tstat), R - 1)) if tstat is not None else None
+        need = None
+        if mean != 0 and sd > 0:
+            need = int(np.ceil((tcrit * sd / (gamma * abs(mean))) ** 2))
+        rows.append(
+            {
+                "key": k,
+                "label": label,
+                "primary": k in REP_PRIMARY,
+                "base_mean": float(b.mean()),
+                "base_sd": float(b.std(ddof=1)),
+                "rule_mean": float(r.mean()),
+                "rule_sd": float(r.std(ddof=1)),
+                "diff": mean,
+                "sd": sd,
+                "se": se,
+                "lo": mean - half,
+                "hi": mean + half,
+                "half": half,
+                "rel": half / abs(mean) if mean else None,
+                "t": tstat,
+                "p": p,
+                "d_z": mean / sd if sd > 0 else None,
+                "q05": float(np.quantile(d, 0.05)),
+                "q50": float(np.quantile(d, 0.5)),
+                "q95": float(np.quantile(d, 0.95)),
+                "need_R": need,
+            }
+        )
+    # convergence of the primary KPIs: running mean and half width at ~60 checkpoints
+    step = max(10, R // 60)
+    points = sorted({*range(step, R + 1, step), R})
+    trace = {}
+    for k in REP_PRIMARY:
+        d = (res["rule"][k] - res["base"][k]).to_numpy()
+        cs_, cs2 = np.cumsum(d), np.cumsum(d * d)
+        pts = []
+        for n in points:
+            if n < 2:
+                continue
+            m = cs_[n - 1] / n
+            var = max((cs2[n - 1] - n * m * m) / (n - 1), 0.0)
+            h = float(stats.t.ppf(1 - a / 2, n - 1)) * np.sqrt(var / n)
+            pts.append([n, float(m), float(h)])
+        trace[k] = pts
+    prim = [x for x in rows if x["primary"]]
+    met = all(x["rel"] is not None and x["rel"] <= gamma for x in prim)
+    stable = None
+    for i in range(len(points)):
+        if all(
+            all(abs(p[1]) > 0 and p[2] / abs(p[1]) <= gamma for p in trace[k][i:])
+            for k in REP_PRIMARY
+        ):
+            stable = trace[REP_PRIMARY[0]][i][0]
+            break
+    return {
+        "R": R,
+        "alpha": alpha,
+        "alpha_used": a,
+        "bonferroni": bonferroni,
+        "t_crit": tcrit,
+        "gamma": gamma,
+        "metrics": rows,
+        "trace": trace,
+        "criterion_met": met,
+        "stable_R": stable,
+        "need_R": max((x["need_R"] or 0) for x in prim),
+    }
+
+
+def start_replication(body: dict) -> dict:
+    cfg = body.get("cfg", {})
+    reps = int(body.get("reps", 2000))
+    if not 2 <= reps <= REP_MAX:
+        raise ScreenError(f"Replikasyon sayısı 2 ile {REP_MAX} arasında olmalı.")
+    alpha = float(body.get("alpha", 0.05))
+    gamma = float(body.get("gamma", 0.05))
+    bonferroni = bool(body.get("bonferroni", True))
+    seed = int(cfg.get("session", {}).get("seed", 0)) + 20261016
+    session_config(cfg)  # report a bad template now, not in the worker
+    with _rep_lock:
+        for j in _rep_jobs.values():
+            j["cancel"] = True  # one test at a time
+        job_id = max(_rep_jobs, default=0) + 1
+        job = {"id": job_id, "state": "running", "done": 0, "total": reps, "started": time.time()}
+        _rep_jobs.clear()
+        _rep_jobs[job_id] = job
+
+    def work():
+        try:
+            res = replication_sessions(cfg, reps, seed, job)
+            job["result"] = replication_stats(res, alpha, gamma, bonferroni)
+            job["result"]["seconds"] = round(time.time() - job["started"], 1)
+            job["result"]["cfg"] = cfg
+            job["done"] = reps
+            job["state"] = "done"
+        except Exception as exc:
+            job["state"] = "error"
+            job["error"] = error_response(exc)[1]["error"]
+
+    threading.Thread(target=work, daemon=True).start()
+    return {"job": job_id}
+
+
+def replication_status(job_id: int) -> tuple[int, dict]:
+    job = _rep_jobs.get(job_id)
+    if job is None:
+        return 404, {"error": "Test bulunamadı."}
+    return 200, {k: v for k, v in job.items() if k not in ("cancel", "started")}
+
+
 def meta_response() -> tuple[int, dict]:
     """HTTP status and body of the screen's start data, with errors in Turkish."""
     try:
@@ -692,6 +915,14 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, UI.read_bytes(), "text/html; charset=utf-8")
         if path == "/api/meta":
             return self.send(*meta_response())
+        if path == "/api/replication":
+            query = dict(
+                p.split("=", 1) for p in self.path.partition("?")[2].split("&") if "=" in p
+            )
+            try:
+                return self.send(*replication_status(int(query.get("job", 0))))
+            except ValueError:
+                return self.send(400, {"error": "Geçersiz test numarası."})
         if path.startswith("/output/"):  # the static result pages, so the Back buttons keep working
             f = (OUT / path[len("/output/") :]).resolve()
             if OUT.resolve() in f.parents and f.is_file():
@@ -703,10 +934,16 @@ class Handler(BaseHTTPRequestHandler):
         self.send(404, {"error": "not found"})
 
     def do_POST(self):
-        if self.path != "/api/run":
+        if self.path not in ("/api/run", "/api/replication", "/api/replication/cancel"):
             return self.send(404, {"error": "not found"})
         try:
             cfg = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or "{}")
+            if self.path == "/api/replication":
+                return self.send(200, start_replication(cfg))
+            if self.path == "/api/replication/cancel":
+                for job in _rep_jobs.values():
+                    job["cancel"] = True
+                return self.send(200, {"ok": True})
             self.send(200, run(cfg))
         except (
             Exception
