@@ -61,6 +61,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 [hidden]{display:none!important}
 .stat-h{margin:14px 0 4px;font-size:13px;color:var(--ink)}.chartbox{width:100%;overflow-x:auto}.chartbox svg{display:block;width:100%;height:auto;font-family:inherit}
 .chartbox text{fill:var(--mute);font-size:11px}.chartbox .lab{fill:var(--ink);font-size:12px}.chartbox .sel{fill:var(--acc2);font-weight:700}
+.stats-bar label,.stats-bar .hint{margin:0}.stats-bar select{width:auto}.chartbox text.c-acc{fill:var(--acc)}.chartbox text.c-acc2{fill:var(--acc2)}.chartbox text.c-noshow{fill:var(--noshow)}.chartbox text.c-mute{fill:var(--mute)}
 .tabs button.settings-open,.tabs button.utility-open{flex:0 0 44px;width:44px;height:44px;min-width:44px;padding:0;display:grid;place-items:center;line-height:0;border:1px solid rgba(0,0,0,.14);border-radius:10px;background:rgba(255,255,255,.16);color:#111}.tabs #eventLogOpen{margin-left:auto}.tabs #settingsOpen{margin-left:0}.settings-open svg,.utility-open svg,#settingsClose svg,.dialog-close svg{display:block;width:20px;height:20px}
 .settings-open:focus-visible,.utility-open:focus-visible,#settingsClose:focus-visible,.dialog-close:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
 #settingsDialog,.utility-dialog{width:min(920px,calc(100vw - 32px));max-height:calc(100vh - 40px);padding:0;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);box-shadow:var(--shadow);overflow:hidden}
@@ -69,6 +70,15 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 #settingsClose,.dialog-close{width:44px;height:44px;padding:0;display:grid;place-items:center;flex:none}.utility-body{max-height:calc(100vh - 108px);overflow:auto;padding:12px 16px 16px}.utility-body>.card{margin:0}
 #settingsDialog .side{max-height:calc(100vh - 108px);overflow:auto;padding:12px 16px 16px;grid-template-columns:1fr 1fr}
 @media (max-width:700px){#settingsDialog,.utility-dialog{width:calc(100vw - 20px);max-height:calc(100vh - 20px)}#settingsDialog .side{max-height:calc(100vh - 88px);grid-template-columns:1fr}.utility-body{max-height:calc(100vh - 88px);padding:10px}#waitBox{grid-template-columns:1fr}.tabs button#tabD,.tabs button#tabO{padding:9px 10px;white-space:nowrap;font-size:12px}.tab-wide{display:none}.tab-compact{display:inline}}
+#repFab{position:fixed;right:18px;bottom:18px;z-index:40;background:var(--acc);color:#fff;border:0;border-radius:22px;padding:10px 16px;font-weight:600;box-shadow:var(--shadow)}
+#repFab .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;margin-right:6px;vertical-align:1px;opacity:.5}#repFab.busy .dot{animation:repblink 1s infinite;opacity:1}@keyframes repblink{50%{opacity:.2}}
+#repPanel{position:fixed;right:18px;bottom:68px;z-index:40;width:min(720px,calc(100vw - 36px));max-height:calc(100vh - 110px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:12px 14px}
+#repPanel h2{margin:0;font-size:15px}#repPanel .rp-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+#repPanel .rp-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-items:end}#repPanel label{font-size:12px;color:var(--mute);display:block;margin:0 0 3px}
+#repPanel input,#repPanel select{width:100%}#repPanel .rp-row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+#repPanel .rp-tab{overflow-x:auto}#repPanel table{width:100%;border-collapse:collapse;font-size:11.5px;margin-top:8px}#repPanel th,#repPanel td{padding:4px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}#repPanel th:first-child,#repPanel td:first-child{text-align:left}
+#repPanel .ok{color:var(--good);font-weight:600}#repPanel .no{color:var(--bad);font-weight:600}#repPanel svg{width:100%;height:auto;display:block}#repPanel svg text{font-size:11px;fill:var(--mute)}
+#repPanel .rp-intro{margin:0 0 8px}#repPanel input[type=checkbox]{width:auto;vertical-align:-2px}#repStart{width:auto;margin:0}#repMsg{font-size:12px;color:var(--mute)}#repPanel .rp-gap{margin-top:8px}#repPanel .rp-charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}#repPanel svg text.rp-title{fill:var(--ink);font-weight:600}
 </style></head><body>
 <div class="top">
 <h1>Akıllı Randevu Simülasyonu</h1>
@@ -157,7 +167,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 <div class="card"><h2>Kuralın kullandığı risk tahmini</h2><div class="kgrid" id="riskCards"></div><div class="hint" id="riskNote" hidden></div></div>
 <div class="card"><h2>Sonuç: "kural yok" ile karşılaştırma</h2><div class="kgrid" id="kpis"></div></div>
 <div class="card" id="statsCard"><h2>İstatistikler</h2>
- <div class="pager"><label for="alpha" style="margin:0">Anlamlılık düzeyi α</label><select id="alpha" style="width:auto"><option value="0.01">α = 0,01 (%99 güven)</option><option value="0.05" selected>α = 0,05 (%95 güven)</option><option value="0.10">α = 0,10 (%90 güven)</option><option value="0.20">α = 0,20 (%80 güven)</option></select><span class="hint" style="margin:0">Seçilen gün(ler)deki tüm randevular üzerinden hesaplanır.</span></div>
+ <div class="pager stats-bar"><label for="alpha">Anlamlılık düzeyi α</label><select id="alpha"><option value="0.01">α = 0,01 (%99 güven)</option><option value="0.05" selected>α = 0,05 (%95 güven)</option><option value="0.10">α = 0,10 (%90 güven)</option><option value="0.20">α = 0,20 (%80 güven)</option></select><span class="hint">Seçilen gün(ler)deki tüm randevular üzerinden hesaplanır.</span></div>
  <h3 class="stat-h">Güven aralığı grafiği</h3><div id="ciChart" class="chartbox"></div><div class="hint" id="ciNote"></div>
  <h3 class="stat-h">Dağılım grafiği</h3><div id="distChart" class="chartbox"></div><div class="hint" id="distNote"></div>
 </div>
@@ -169,27 +179,17 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
  <p style="color:var(--mute);font-size:12px">Risk sütunları her kaynağın gelmeme olasılığıdır: RF rastgele orman, LR lojistik regresyon, R1 hasta geçmişi, R2 cinsiyet, R3 yaş grubu, R4 birleşik kurallar, Makale: dengelenmiş sınıflandırıcı. Simülasyon, 2. adımda seçtiğinizi kullanır.</p></div>
 </section>
 </main></div>
-<style>
-#repFab{position:fixed;right:18px;bottom:18px;z-index:40;background:var(--acc);color:#fff;border:0;border-radius:22px;padding:10px 16px;font-weight:600;box-shadow:var(--shadow)}
-#repFab .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;margin-right:6px;vertical-align:1px;opacity:.5}#repFab.busy .dot{animation:repblink 1s infinite;opacity:1}@keyframes repblink{50%{opacity:.2}}
-#repPanel{position:fixed;right:18px;bottom:68px;z-index:40;width:min(720px,calc(100vw - 36px));max-height:calc(100vh - 110px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:12px 14px}
-#repPanel h2{margin:0;font-size:15px}#repPanel .rp-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
-#repPanel .rp-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-items:end}#repPanel label{font-size:12px;color:var(--mute);display:block;margin:0 0 3px}
-#repPanel input,#repPanel select{width:100%}#repPanel .rp-row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
-#repPanel .rp-tab{overflow-x:auto}#repPanel table{width:100%;border-collapse:collapse;font-size:11.5px;margin-top:8px}#repPanel th,#repPanel td{padding:4px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}#repPanel th:first-child,#repPanel td:first-child{text-align:left}
-#repPanel .ok{color:var(--good);font-weight:600}#repPanel .no{color:var(--bad);font-weight:600}#repPanel svg{width:100%;height:auto;display:block}#repPanel svg text{font-size:11px;fill:var(--mute)}
-</style>
 <button id="repFab" type="button" aria-expanded="false" aria-controls="repPanel"><span class="dot"></span>Replikasyon testi</button>
 <section id="repPanel" hidden aria-labelledby="repTitle">
  <div class="rp-head"><h2 id="repTitle">Replikasyon testi</h2><button id="repClose" type="button" aria-label="Paneli kapat">Kapat</button></div>
- <div class="hint" style="margin:0 0 8px">Ekrandaki ayarlarla (gün, risk kaynağı, kural, şablon, seans) R bağımsız seans simüle edilir; her seans "kural yok" ve seçilen kuralla çalışır, farklar eşleştirilmiştir. Test arka planda çalışır, ekranı kullanmaya devam edebilirsiniz.</div>
+ <div class="hint rp-intro">Ekrandaki ayarlarla (gün, risk kaynağı, kural, şablon, seans) R bağımsız seans simüle edilir; her seans "kural yok" ve seçilen kuralla çalışır, farklar eşleştirilmiştir. Test arka planda çalışır, ekranı kullanmaya devam edebilirsiniz.</div>
  <div class="rp-form">
   <div><label for="repR">Replikasyon (R)</label><input id="repR" type="number" min="2" max="20000" step="100" value="2000"></div>
   <div><label for="repAlpha">α</label><select id="repAlpha"><option value="0.01">0,01</option><option value="0.05" selected>0,05</option><option value="0.10">0,10</option></select></div>
   <div><label for="repGamma">Hedef göreli hata γ</label><select id="repGamma"><option value="0.10">%10</option><option value="0.05" selected>%5</option><option value="0.02">%2</option><option value="0.01">%1</option></select></div>
-  <div><label><input id="repBon" type="checkbox" checked style="width:auto;vertical-align:-2px"> Bonferroni (3 KPI)</label></div>
+  <div><label><input id="repBon" type="checkbox" checked> Bonferroni (3 KPI)</label></div>
  </div>
- <div class="rp-row"><button id="repStart" class="big" type="button" style="width:auto;margin:0">Testi başlat</button><button id="repStop" type="button" hidden>Durdur</button><button id="repCsv" type="button" hidden>CSV indir</button><span id="repMsg" style="font-size:12px;color:var(--mute)"></span></div>
+ <div class="rp-row"><button id="repStart" class="big" type="button">Testi başlat</button><button id="repStop" type="button" hidden>Durdur</button><button id="repCsv" type="button" hidden>CSV indir</button><span id="repMsg"></span></div>
  <div class="prog" id="repProg" hidden><i></i></div>
  <div id="repOut"></div>
 </section>
@@ -356,7 +356,7 @@ function renderStats(){const S=R.stats;if(!S){$('statsCard').hidden=true;return;
   // data, so far off by design) unless it is selected; an interval outside the range is drawn as an arrow at the edge
   const inRange=rows.filter(r=>r.key!=='paper'||r.key===sel);
   let x0=Math.min(0,...inRange.map(r=>r.lo)),x1=Math.max(0,...inRange.map(r=>r.hi));const pad=Math.max(.002,(x1-x0)*.08);x0-=pad;x1+=pad;
-  const W=900,L=290,Rm=30,rowH=30,top=14,H=top+rows.length*rowH+52,X=v=>L+(v-x0)/(x1-x0)*(W-L-Rm);
+  const W=900,L=320,Rm=30,rowH=30,top=14,H=top+rows.length*rowH+52,X=v=>L+(v-x0)/(x1-x0)*(W-L-Rm);
   let svg=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Güven aralığı grafiği">`;
   const ticks=6;for(let i=0;i<=ticks;i++){const v=x0+(x1-x0)*i/ticks,x=X(v);svg+=`<line x1="${x}" y1="${top-4}" x2="${x}" y2="${H-46}" stroke="var(--line)"/><text x="${x}" y="${H-30}" text-anchor="middle">${pp(v,1)}</text>`;}
   svg+=`<line x1="${X(0)}" y1="${top-4}" x2="${X(0)}" y2="${H-46}" stroke="var(--ink)" stroke-dasharray="5 4" stroke-width="1.5"/>`;
@@ -365,7 +365,7 @@ function renderStats(){const S=R.stats;if(!S){$('statsCard').hidden=true;return;
     const tip=`<title>${r.label}: tahmin ${pct(r.pred,2)}, gerçek ${pct(obs,2)} · fark ${pp(r.m)} puan · %${conf} GA [${pp(r.lo)} ; ${pp(r.hi)}]</title>`;
     svg+=`<text class="${cls}" x="${L-10}" y="${y+4}" text-anchor="end">${r.label}${r.key===sel?' · seçili':''}</text>`;
     if(r.hi<x0||r.lo>x1){const left=r.hi<x0,ax=left?L+2:W-Rm-2,d=left?1:-1;
-      svg+=`<g>${tip}<path d="M${ax} ${y} l${10*d} -6 v12 z" fill="${col}"/><text x="${ax+16*d}" y="${y+4}" text-anchor="${left?'start':'end'}" style="fill:${col}">${pp(r.m,1)} puan [${pp(r.lo,1)} ; ${pp(r.hi,1)}] · eksen dışında</text></g>`;return;}
+      svg+=`<g>${tip}<path d="M${ax} ${y} l${10*d} -6 v12 z" fill="${col}"/><text x="${ax+16*d}" y="${y+4}" text-anchor="${left?'start':'end'}" class="${r.key===sel?'c-acc':'c-mute'}">${pp(r.m,1)} puan [${pp(r.lo,1)} ; ${pp(r.hi,1)}] · eksen dışında</text></g>`;return;}
     svg+=`<line x1="${X(r.lo)}" y1="${y}" x2="${X(r.hi)}" y2="${y}" stroke="${col}" stroke-width="3"/><line x1="${X(r.lo)}" y1="${y-6}" x2="${X(r.lo)}" y2="${y+6}" stroke="${col}" stroke-width="2"/><line x1="${X(r.hi)}" y1="${y-6}" x2="${X(r.hi)}" y2="${y+6}" stroke="${col}" stroke-width="2"/>`;
     svg+=`<circle cx="${X(r.m)}" cy="${y}" r="5" fill="${col}">${tip}</circle>`;});
   $('ciChart').innerHTML=svg+'</svg>';
@@ -385,10 +385,11 @@ function renderStats(){const S=R.stats;if(!S){$('statsCard').hidden=true;return;
     g+=`<rect x="${xa}" y="${yn}" width="${w}" height="${ys-yn}" fill="var(--noshow)" opacity=".85"><title>${pct(e[i],1)}–${pct(e[i+1],1)}: ${n0(hn[i])} gelmedi</title></rect>`;}
   const tickStep=upTo>.5?.1:.05;for(let v=0;v<=upTo+1e-9;v+=tickStep)g+=`<text x="${XX(v)}" y="${DH-DB+16}" text-anchor="middle">${pct(v,0)}</text>`;
   g+=`<text x="${(DL+DW-DR)/2}" y="${DH-4}" text-anchor="middle">Tahmin edilen gelmeme olasılığı (${SRC_TR[sel]})</text>`;
-  const vline=(v,col,dash,txt,dy)=>`<line x1="${XX(v)}" y1="${DT}" x2="${XX(v)}" y2="${DH-DB}" stroke="${col}" stroke-width="2" ${dash?'stroke-dasharray="5 4"':''}/><text class="lab" x="${XX(v)+4}" y="${DT+12+dy}" style="fill:${col}">${txt}</text>`;
-  g+=vline(lo,'var(--acc2)',true,`α/2: ${pct(lo)}`,0)+vline(hi,'var(--acc2)',true,`1−α/2: ${pct(hi)}`,0)+vline(mean,'var(--acc)',false,`ort. ${pct(mean)}`,16)+vline(obs,'var(--noshow)',true,`gerçek ${pct(obs)}`,32);
+  const vline=(v,col,cls,dash,txt,dy,side=1)=>{const x=XX(v),s=side<0?(x-DL<150?1:-1):(DW-DR-x<150?-1:1);return `<line x1="${x}" y1="${DT}" x2="${x}" y2="${DH-DB}" stroke="${col}" stroke-width="2" ${dash?'stroke-dasharray="5 4"':''}/><text class="lab ${cls}" x="${x+4*s}" y="${DT+12+dy}" text-anchor="${s<0?'end':'start'}">${txt}</text>`;};
+  const qLo=(50*alpha).toLocaleString('tr-TR',{maximumFractionDigits:1}),qHi=(100-50*alpha).toLocaleString('tr-TR',{maximumFractionDigits:1}),lik={99:"'luk",95:"'lik",90:"'lık",80:"'lik"}[conf]||'';
+  g+=vline(lo,'var(--acc2)','c-acc2',true,`${qLo}. yüzdelik: ${pct(lo)}`,0,-1)+vline(hi,'var(--acc2)','c-acc2',true,`${qHi}. yüzdelik: ${pct(hi)}`,0)+vline(mean,'var(--acc)','c-acc',false,`ort. ${pct(mean)}`,16)+vline(obs,'var(--noshow)','c-noshow',true,`gerçek ${pct(obs)}`,32);
   $('distChart').innerHTML=g+'</svg>';
-  $('distNote').innerHTML=`Yığılmış histogram: yeşil gelen, kırmızı gelmeyen hastalar. Gölgeli bölge tahminlerin ortadaki %${conf}'lik aralığı (${pct(lo)} – ${pct(hi)}): randevuların %${conf}'inin tahmini bu aralıkta. İyi bir modelde kırmızı çubuklar sağa, yeşiller sola yığılır.`;}
+  $('distNote').innerHTML=`Yığılmış histogram: yeşil gelen, kırmızı gelmeyen hastalar. Gölgeli bölge, tahminlerin ortadaki %${conf}${lik} dilimidir: ${qLo}. ile ${qHi}. yüzdelik arası (${pct(lo)} – ${pct(hi)}). Bu bir güven aralığı değildir; tek tek tahminlerin yayılımını gösterir, genişliği seçilen α ile değişir. İyi bir modelde kırmızı çubuklar sağa, yeşiller sola yığılır.`;}
 const status=r=>r[18]<0?'Yeri yok':(r[20]==null?(r[11]===0?'Slot süresi geçti':'Gelmedi'):'Görüldü');
 function applyFilter(){const f=$('fstatus').value,q=$('fsearch').value.trim();
   rows=R.records.filter(r=>(f==='all'||(f==='seen'&&status(r)==='Görüldü')||(f==='noshow'&&status(r)==='Gelmedi')||(f==='late'&&status(r)==='Slot süresi geçti')||(f==='deferred'&&status(r)==='Yeri yok')||(f==='ob'&&r[22]))&&(!q||String(r[0]).includes(q)));page=0;renderRows();}
@@ -450,20 +451,20 @@ async function poll(){let s;try{s=await (await fetch('/api/replication?job='+job
   if(s.state==='error'||s.error){$('repMsg').textContent=s.error||'Hata';return;}
   last=s.result;$('repMsg').textContent=`${n0(last.R)} seans ${fmt(last.seconds,1)} saniyede tamamlandı.`;$('repCsv').hidden=false;render(last);}
 function render(S){const conf=100*(1-S.alpha_used),c=S.cfg,day=c.day==='all'?'tüm günler':c.day;
-  let h=`<div class="hint" style="margin-top:8px">Ayarlar: ${day} · risk ${SRC_TR[c.risk]||c.risk} · ${c.template.n_slots} slot × ${c.template.slot_min} dk · ${c.session.requests} talep. Güven aralığı: t dağılımı, sd = ${n0(S.R-1)}, t = ${fmt(S.t_crit,3)}, %${fmt(conf,1)} güven${S.bonferroni?' (Bonferroni, α/3)':''}.</div>`;
+  let h=`<div class="hint rp-gap">Ayarlar: ${day} · risk ${SRC_TR[c.risk]||c.risk} · ${c.template.n_slots} slot × ${c.template.slot_min} dk · ${c.session.requests} talep. Güven aralığı: t dağılımı, serbestlik derecesi = ${n0(S.R-1)}, t = ${fmt(S.t_crit,3)}, %${fmt(conf,1)} güven${S.bonferroni?' (Bonferroni, α/3)':''}.</div>`;
   h+=`<div class="rp-tab"><table><thead><tr><th>KPI (seans başına)</th><th>Kural yok</th><th>Kural</th><th>Fark</th><th>%${fmt(conf,1)} GA</th><th>Göreli hata</th><th>p</th><th>d<sub>z</sub></th><th>Gereken R</th></tr></thead><tbody>`;
   S.metrics.forEach(m=>{const d=dig(m.key),ok=m.rel!=null&&m.rel<=S.gamma;
     h+=`<tr><td>${m.primary?'<b>'+m.label+'</b>':m.label}</td><td>${fmt(m.base_mean,d)}</td><td>${fmt(m.rule_mean,d)}</td><td>${sg(m.diff,d)}</td><td>[${sg(m.lo,d)} ; ${sg(m.hi,d)}]</td><td class="${m.primary?(ok?'ok':'no'):''}">${m.rel==null?'–':'%'+fmt(100*m.rel,1)}</td><td>${pv(m.p)}</td><td>${m.d_z==null?'–':sg(m.d_z,2)}</td><td>${m.need_R==null?'–':m.need_R>1e6?'> 1 milyon':n0(m.need_R)}</td></tr>`;});
   h+='</tbody></table></div>';
-  h+=`<div class="hint" style="margin-top:8px"><b>Karar:</b> ${S.criterion_met?`<span class="ok">Yeterli.</span> R = ${n0(S.R)} ile kalın yazılı üç KPI'nın göreli hatası %${fmt(100*S.gamma,0)}'in altında.`:`<span class="no">Yetersiz.</span> Kalın yazılı KPI'lardan en az birinin göreli hatası %${fmt(100*S.gamma,0)}'in üstünde.`} Pilot formülüne göre gereken R ≈ <b>${n0(S.need_R)}</b> (R ≥ (t·s<sub>d</sub>/γ·|x̄|)²)${S.stable_R?`; ölçüt R = ${n0(S.stable_R)}'den itibaren kalıcı olarak sağlanıyor`:''}. Nadir olaylarda (ör. mesai aşımı) fark 0'a yakın olduğu için göreli hata anlamlı değildir; bunlarda güven aralığının mutlak genişliğine bakın.</div>`;
-  h+='<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px">'+['seen','mean_wait','idle'].map(k=>chart(S,k)).join('')+'</div>';
+  h+=`<div class="hint rp-gap"><b>Karar:</b> ${S.criterion_met?`<span class="ok">Yeterli.</span> R = ${n0(S.R)} ile kalın yazılı üç KPI'nın göreli hatası en çok %${fmt(100*S.gamma,0)}.`:`<span class="no">Yetersiz.</span> Kalın yazılı KPI'lardan en az birinin göreli hatası hedefi (%${fmt(100*S.gamma,0)}) aşıyor.`} Pilot formülüne göre gereken R ≈ <b>${S.need_R?n0(S.need_R):'–'}</b> (R ≥ (t·s<sub>d</sub>/(γ·|x̄|))²)${S.stable_R?`; ölçüt R ≥ ${n0(S.stable_R)} için kalıcı olarak sağlanıyor`:''}. Nadir olaylarda (ör. mesai aşımı) fark 0'a yakın olduğu için göreli hata anlamlı değildir; bunlarda güven aralığının mutlak genişliğine bakın.</div>`;
+  h+='<div class="rp-charts">'+['seen','mean_wait','idle'].map(k=>chart(S,k)).join('')+'</div>';
   h+=`<div class="hint">Grafikler: R arttıkça ortalama fark (çizgi) ve güven aralığı (gölge). Kesikli çizgiler son ortalamanın ±%${fmt(100*S.gamma,0)} bandı.</div>`;
   $('repOut').innerHTML=h;}
 function chart(S,k){const p=S.trace[k],m=S.metrics.find(x=>x.key===k),W=200,H=130,L=6,R=6,T=16,B=18;if(!p.length)return'';
-  const fin=p[p.length-1][1],band=Math.abs(fin)*S.gamma;let lo=Math.min(...p.map(q=>q[1]-q[2]),fin-band),hi=Math.max(...p.map(q=>q[1]+q[2]),fin+band);const pad=(hi-lo)*.06;lo-=pad;hi+=pad;
+  const fin=p[p.length-1][1],band=Math.abs(fin)*S.gamma;let lo=Math.min(...p.map(q=>q[1]-q[2]),fin-band),hi=Math.max(...p.map(q=>q[1]+q[2]),fin+band);const pad=(hi-lo)*.06||1;lo-=pad;hi+=pad;
   const X=n=>L+(n-p[0][0])/Math.max(1,S.R-p[0][0])*(W-L-R),Y=v=>T+(1-(v-lo)/(hi-lo))*(H-T-B);
   const up=p.map(q=>`${X(q[0])},${Y(q[1]+q[2])}`).join(' '),dn=p.slice().reverse().map(q=>`${X(q[0])},${Y(q[1]-q[2])}`).join(' ');
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${m.label}: replikasyona göre güven aralığı"><text x="${L}" y="11" style="fill:var(--ink);font-weight:600">${m.label}</text>
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${m.label}: replikasyona göre güven aralığı"><text class="rp-title" x="${L}" y="11">${m.label}</text>
   <polygon points="${up} ${dn}" fill="var(--acc)" opacity=".18"/><line x1="${L}" x2="${W-R}" y1="${Y(fin+band)}" y2="${Y(fin+band)}" stroke="var(--mute)" stroke-dasharray="3 3"/><line x1="${L}" x2="${W-R}" y1="${Y(fin-band)}" y2="${Y(fin-band)}" stroke="var(--mute)" stroke-dasharray="3 3"/>
   <polyline points="${p.map(q=>`${X(q[0])},${Y(q[1])}`).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="2"/><text x="${L}" y="${H-4}">${n0(p[0][0])}</text><text x="${W-R}" y="${H-4}" text-anchor="end">R = ${n0(S.R)}</text></svg>`;}
 $('repCsv').onclick=()=>{if(!last)return;const head=['kpi','kural_yok_ort','kural_yok_sd','kural_ort','kural_sd','fark','fark_sd','se','ga_alt','ga_ust','goreli_hata','t','p','d_z','p05','medyan','p95','gereken_R'];
