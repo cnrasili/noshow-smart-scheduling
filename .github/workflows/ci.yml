@@ -45,6 +45,33 @@ jobs:
             git log --format='%h %s%n%b' "$range" | grep -i -B3 -E '^co-authored-by:|generated (by|with) '
             exit 1
           fi
+      # Commits are authored and committed by team accounts only
+      - name: Check commit identities
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          TEAM: cnrasili hazarikizler dormhi oggeogg1 web-flow
+        run: |
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
+            BASE=main
+          fi
+          list=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BASE...$HEAD_SHA" \
+            --jq '.commits[] | "\(.sha[0:7]) \(.author.login // "unknown") \(.committer.login // "unknown")"')
+          bad=$(echo "$list" | while read -r sha author committer; do
+            [ -n "$sha" ] || continue
+            for login in "$author" "$committer"; do
+              case " $TEAM " in
+                *" $login "*) ;;
+                *) echo "$sha author=$author committer=$committer" ;;
+              esac
+            done
+          done | sort -u)
+          if [ -n "$bad" ]; then
+            echo "Every commit must be authored and committed by a team account:"
+            echo "$bad"
+            exit 1
+          fi
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
