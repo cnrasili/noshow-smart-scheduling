@@ -24,7 +24,7 @@ function SmsList({ messages }: { messages: SmsMessage[] | null }) {
   return (
     <ul className="sms-list">
       {messages.map((message) => (
-        <li key={`${message.kind}-${message.sent_at}`}>
+        <li key={message.id}>
           <b>SMS · {SMS_KIND[message.kind]}</b>{' '}
           <time dateTime={message.sent_at} className="muted">
             {formatDateTime(message.sent_at)}
