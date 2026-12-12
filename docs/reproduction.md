@@ -79,7 +79,7 @@ python apply_decisions.py          # in ml/; about 3 minutes
 | `Service acceptance checks passed ... (random_forest-v1)` (the service's acceptance checks) |
 | `20000 random slots compared: 0 differences` (the service rule and the simulation rule decide the same) |
 
-Since PR #64 the parity check prints `ok` for the service settings `daily_overbook_limit` and `service_minutes`; before it, `DIFFERS` appeared there.
+The parity check prints `ok` for the service settings `threshold` and `service_minutes`; before PR #64, `DIFFERS` appeared for `service_minutes` and the daily overbook limit. The service has had no daily limit since 12 December 2026 (#102), so the check no longer compares it.
 
 Current expected results are maintained in the generated reports: [`results-summary.md`](results-summary.md) and [`waiting-time-distribution.md`](waiting-time-distribution.md). Reproducing the current project state should leave both files byte-for-byte unchanged.
 

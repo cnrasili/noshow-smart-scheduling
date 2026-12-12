@@ -89,14 +89,13 @@ Slot state is read from the `slots` and `appointments` tables through the `SlotD
 
 - Slot capacity is the slot's `max_patients` column.
 - The slot date is the date of `start_at` in `clinic_timezone` (`config.yaml`, default `Europe/Istanbul`), the same time zone as the database triggers.
-- Daily overbooks are the appointments after the first one in each slot of the department on that date.
+- There is no daily overbook limit (the advisor's decision of 9 December 2026): a booked slot accepts an extra patient whenever the threshold and the slot capacity allow it.
 
 Rule parameters are read from `config.yaml`. The current values are defaults until the simulation study sets the final ones.
 
 | Setting | Default | Meaning |
 |---|---|---|
 | `threshold` | 0.30 | Minimum `p_noshow` of the booked patient for an overbook |
-| `daily_overbook_limit` | 4 | Maximum overbooks per day of the department |
 
 Environment variables override the file, for example `OVERBOOKING__THRESHOLD=0.25`. With Docker Compose, rebuild the service after editing `config.yaml`.
 

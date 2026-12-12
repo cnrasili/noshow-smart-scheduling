@@ -98,7 +98,7 @@ INTERNAL_API_TOKEN=change-me uvicorn web_backend.main:app --reload
 
 ## Patient Messages
 
-`GET /patients/me/messages` returns the signed-in patient's demo SMS for "Randevularım": only their own messages with the status `sent`, newest first, with `kind` (`confirmation` or `reminder`), `sent_at` and `body`. The web backend only reads the overbooking service's `messages` table (see the [API contract](../../docs/api-contract.md#messages)); nothing about the A/B test is returned.
+`GET /patients/me/messages` returns the signed-in patient's demo SMS for "Randevularım": only their own messages with the status `sent`, newest first, with `id`, `kind` (`confirmation` or `reminder`), `sent_at` and `body`. The web backend only reads the overbooking service's `messages` table (see the [API contract](../../docs/api-contract.md#messages)); nothing about the A/B test is returned.
 
 ## Department Panel
 
