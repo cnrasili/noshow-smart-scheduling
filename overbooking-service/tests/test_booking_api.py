@@ -46,7 +46,6 @@ class FakeSlots:
     """In-memory slots for tests."""
 
     def __init__(self) -> None:
-        self.overbooks = 0
         self.slots = {
             10: SlotState(10, SLOT_DATE, 2, ()),
             11: SlotState(11, SLOT_DATE, 2, (SlotBooking(2, BOOKED),)),
@@ -59,9 +58,6 @@ class FakeSlots:
     def get_slot(self, slot_id: int) -> SlotState | None:
         return self.slots.get(slot_id)
 
-    def count_overbooks(self, slot_date: date) -> int:
-        return self.overbooks
-
 
 @pytest.fixture
 def slots(client: TestClient) -> FakeSlots:
@@ -69,9 +65,7 @@ def slots(client: TestClient) -> FakeSlots:
     app.dependency_overrides[get_slot_source] = lambda: fake
     app.dependency_overrides[get_data_source] = FakePatients
     app.dependency_overrides[get_predictor] = FakePredictor
-    app.dependency_overrides[get_rule] = lambda: OverbookingRule(
-        threshold=0.30, daily_overbook_limit=2
-    )
+    app.dependency_overrides[get_rule] = lambda: OverbookingRule(threshold=0.30)
     return fake
 
 
@@ -87,23 +81,15 @@ def test_empty_slot_is_normal_booking(client: TestClient, slots: FakeSlots):
 
 
 def test_high_risk_booked_slot_is_overbooked(client: TestClient, slots: FakeSlots):
-    slots.overbooks = 1
     data = post(client, slot_id=11)
     assert data["allow"] and data["overbook"]
-    assert data["reason"] == "Slot is booked; booked patient risk 0.41 >= 0.30; daily overbooks 1/2"
+    assert data["reason"] == "Slot is booked; booked patient risk 0.41 >= 0.30"
 
 
 def test_low_risk_booked_slot_is_rejected(client: TestClient, slots: FakeSlots):
     data = post(client, slot_id=12)
     assert not data["allow"]
     assert data["reason"] == "Slot is booked; booked patient risk 0.12 < 0.30"
-
-
-def test_daily_limit_rejects_overbook(client: TestClient, slots: FakeSlots):
-    slots.overbooks = 2
-    data = post(client, slot_id=11)
-    assert not data["allow"]
-    assert "daily overbook limit reached (2/2)" in data["reason"]
 
 
 def test_full_slot_is_rejected(client: TestClient, slots: FakeSlots):
@@ -159,6 +145,4 @@ def test_unknown_slot_in_database_returns_404(client: TestClient):
 
 
 def test_default_rule_comes_from_config():
-    rule = get_rule()
-    assert rule.threshold == 0.30
-    assert rule.daily_overbook_limit == 4
+    assert get_rule().model_dump() == {"threshold": 0.30}

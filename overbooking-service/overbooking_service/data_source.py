@@ -1,9 +1,9 @@
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime
 from typing import Protocol
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select, union_all
+from sqlalchemy import select, union_all
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -42,10 +42,6 @@ class SlotDataSource(Protocol):
     """Read access to slots and their bookings."""
 
     def get_slot(self, slot_id: int) -> SlotState | None: ...
-
-    def count_overbooks(self, slot_date: date) -> int:
-        """Number of overbooked appointments of the department on a date."""
-        ...
 
 
 class DbPatientSource:
@@ -121,21 +117,3 @@ class DbSlotSource:
             max_patients=slot.max_patients,
             bookings=tuple(SlotBooking(row.patient_id, row.booking_date) for row in bookings),
         )
-
-    def count_overbooks(self, slot_date: date) -> int:
-        # Every appointment after the first one in a slot is an overbook
-        day_start = datetime.combine(slot_date, time(), self.timezone).astimezone(UTC)
-        day_end = datetime.combine(slot_date + timedelta(days=1), time(), self.timezone).astimezone(
-            UTC
-        )
-        query = (
-            select(Appointment.slot_id, func.count())
-            .join(Slot, Slot.id == Appointment.slot_id)
-            .where(Slot.start_at >= day_start, Slot.start_at < day_end)
-            .group_by(Appointment.slot_id)
-        )
-        try:
-            counts = self.session.execute(query).all()
-        except SQLAlchemyError as exc:
-            raise DataSourceUnavailable("Slot data cannot be read") from exc
-        return sum(n - 1 for _, n in counts)

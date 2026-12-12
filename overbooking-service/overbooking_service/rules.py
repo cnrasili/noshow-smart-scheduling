@@ -8,7 +8,6 @@ class OverbookingRule(BaseModel):
     """Slot-level overbooking parameters."""
 
     threshold: float = Field(ge=0, le=1)
-    daily_overbook_limit: int = Field(ge=0)
 
 
 @dataclass(frozen=True)
@@ -18,9 +17,7 @@ class Decision:
     reason: str
 
 
-def decide(
-    booked_risks: Sequence[float], max_patients: int, daily_overbooks: int, rule: OverbookingRule
-) -> Decision:
+def decide(booked_risks: Sequence[float], max_patients: int, rule: OverbookingRule) -> Decision:
     """Decide whether a patient may be booked into a slot of max_patients capacity."""
     if not booked_risks:
         return Decision(allow=True, overbook=False, reason="Slot is empty")
@@ -42,19 +39,8 @@ def decide(
             reason=f"Slot is booked; booked patient risk {risk:.2f} < {rule.threshold:.2f}",
         )
 
-    risk_text = f"Slot is booked; booked patient risk {risk:.2f} >= {rule.threshold:.2f}"
-    if daily_overbooks >= rule.daily_overbook_limit:
-        return Decision(
-            allow=False,
-            overbook=False,
-            reason=(
-                f"{risk_text}; daily overbook limit reached "
-                f"({daily_overbooks}/{rule.daily_overbook_limit})"
-            ),
-        )
-
     return Decision(
         allow=True,
         overbook=True,
-        reason=f"{risk_text}; daily overbooks {daily_overbooks}/{rule.daily_overbook_limit}",
+        reason=f"Slot is booked; booked patient risk {risk:.2f} >= {rule.threshold:.2f}",
     )

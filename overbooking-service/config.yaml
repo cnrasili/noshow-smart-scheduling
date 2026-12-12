@@ -2,10 +2,9 @@
 clinic_timezone: Europe/Istanbul
 
 # Overbooking rule defaults; final values come from the simulation study
-# Slot capacity is each slot's max_patients in the booking database
+# Slot capacity is each slot's max_patients in the booking database; there is no daily limit
 overbooking:
   threshold: 0.30
-  daily_overbook_limit: 4
 
 # Confirmation and reminder messages
 reminders:

@@ -82,6 +82,7 @@ def decision_kind(decision: BookingDecision) -> str:
         return "extra" if decision.overbook else "normal"
     if decision.reason.startswith("Slot is full"):
         return "full"
+    # Older records of the daily limit, removed after the advisor's decision of 9 December 2026
     if "daily overbook limit" in decision.reason:
         return "limit"
     if decision.reason.startswith("Patient is already booked"):

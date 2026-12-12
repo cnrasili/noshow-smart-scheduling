@@ -40,7 +40,7 @@ The definitions follow `docs/kpi-definitions.md` and are the same on both sides.
 | Setting | Service (`config.yaml`) | Decision |
 |---|---|---|
 | Threshold | 0.30 | 0.30 |
-| Daily overbook limit | 4 | 4 |
+| Daily overbook limit | none (since 12 December 2026) | 4 |
 | Consultation time (`kpi.service_minutes`) | 7.5 min | 7.5 min |
 
 The service has used the decided values since PR #64 (17 October 2026); before that, the limit was 2 and the consultation time 12 min.

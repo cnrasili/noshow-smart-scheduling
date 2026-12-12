@@ -55,7 +55,7 @@ DECISION_KINDS = {
 }
 REFUSALS = {
     "low_risk": "Saatteki hastanın riski eşiğin altında",
-    "limit": "Günlük ek randevu sınırı dolu",
+    "limit": "Günlük ek randevu sınırı dolu (kaldırılan kural)",
     "full": "Saat dolu",
     "duplicate": "Hasta bu saatte zaten kayıtlı",
 }

@@ -28,7 +28,6 @@ router = APIRouter()
 
 def evaluate(
     patients: PatientDataSource,
-    slots: SlotDataSource,
     predictor: Predictor,
     rule: OverbookingRule,
     patient_id: int,
@@ -55,8 +54,7 @@ def evaluate(
         if booked is None:
             raise DataSourceUnavailable(f"Booked patient {booking.patient_id} not found")
         booked_risks.append(booked[1])
-    daily_overbooks = slots.count_overbooks(slot.slot_date) if slot.bookings else 0
-    return decide(booked_risks, slot.max_patients, daily_overbooks, rule), p_noshow, booked_risks
+    return decide(booked_risks, slot.max_patients, rule), p_noshow, booked_risks
 
 
 def decision_record(
@@ -105,9 +103,7 @@ def booking_decision(
         if body.booking_date > slot.slot_date:
             raise HTTPException(422, "booking_date must not be after the slot date")
 
-        evaluated = evaluate(
-            patients, slots, predictor, rule, body.patient_id, slot, body.booking_date
-        )
+        evaluated = evaluate(patients, predictor, rule, body.patient_id, slot, body.booking_date)
         if evaluated is None:
             raise HTTPException(404, f"Patient {body.patient_id} not found")
         decision, p_noshow, _ = evaluated

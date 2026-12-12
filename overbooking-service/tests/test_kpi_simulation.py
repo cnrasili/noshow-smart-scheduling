@@ -24,7 +24,7 @@ def test_kpi_screen_matches_the_simulation_with_the_same_assumptions(
     cs = importlib.import_module("clinic_sim")
 
     cfg = cs.SessionConfig()
-    policy = cs.threshold_rule(threshold, max_per_slot=2, daily_limit=4)
+    policy = cs.threshold_rule(threshold, max_per_slot=2)
     for rep in range(30):
         draws = cs.draw_session(cfg, np.random.default_rng([2026, rep]), None)
         draws = replace(

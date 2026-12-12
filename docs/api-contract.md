@@ -84,7 +84,7 @@ Errors:
 
 Called by the web backend before a patient is booked into a slot.
 
-The web backend applies its own checks first and answers `409` without calling the service when the patient already holds the slot, already has an appointment with the department on that day, or the slot is full. A patient may hold one appointment per department day since PR #78 (#74). Bookings of the same department day wait for each other until commit, so the daily overbook limit also holds under concurrent bookings.
+The web backend applies its own checks first and answers `409` without calling the service when the patient already holds the slot, already has an appointment with the department on that day, or the slot is full. A patient may hold one appointment per department day since PR #78 (#74). Bookings of the same department day wait for each other until commit, so the one-appointment-per-day rule also holds under concurrent bookings.
 
 Request:
 
@@ -103,13 +103,13 @@ Response:
   "allow": true,
   "overbook": true,
   "p_noshow": 0.34,
-  "reason": "Slot is booked; booked patient risk 0.41 >= 0.30; daily overbooks 1/4"
+  "reason": "Slot is booked; booked patient risk 0.41 >= 0.30"
 }
 ```
 
 `p_noshow` is the risk of the requesting patient for the slot date. `overbook` is `true` when the patient is added to an already booked slot.
 
-Rule (`max_patients` is the slot's capacity in the `slots` table; other parameters in `overbooking-service/config.yaml`):
+Rule (`max_patients` is the slot's capacity in the `slots` table; `threshold` is in `overbooking-service/config.yaml`):
 
 | Slot state | Decision |
 |---|---|
@@ -117,8 +117,9 @@ Rule (`max_patients` is the slot's capacity in the `slots` table; other paramete
 | Patient already booked in the slot | Reject |
 | Patients in slot >= `max_patients` | Reject |
 | Any booked patient's `p_noshow` < `threshold` | Reject |
-| Overbooks of the department on the slot date >= `daily_overbook_limit` | Reject |
 | Otherwise | Allow as overbook |
+
+There is no daily overbook limit (the advisor's decision of 9 December 2026): the number of overbooks the department already has on the slot date does not change the decision.
 
 Errors:
 

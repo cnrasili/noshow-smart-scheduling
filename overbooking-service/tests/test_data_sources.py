@@ -16,8 +16,9 @@ from overbooking_service.data_source import (
     DbSlotSource,
     SlotBooking,
 )
-from overbooking_service.dependencies import get_data_source
+from overbooking_service.dependencies import get_data_source, get_rule
 from overbooking_service.main import app
+from overbooking_service.rules import OverbookingRule
 
 CLINIC = ZoneInfo("Europe/Istanbul")
 
@@ -155,13 +156,6 @@ def test_unknown_slot_is_none(db: Session):
     assert DbSlotSource(db, CLINIC).get_slot(99) is None
 
 
-def test_overbooks_are_counted_per_clinic_day(db: Session):
-    source = DbSlotSource(db, CLINIC)
-    assert source.count_overbooks(date(2026, 11, 10)) == 4
-    assert source.count_overbooks(date(2026, 11, 11)) == 1
-    assert source.count_overbooks(date(2026, 11, 12)) == 0
-
-
 def test_missing_tables_raise_unavailable():
     with sessionmaker(bind=create_engine("sqlite://"))() as session:
         with pytest.raises(DataSourceUnavailable):
@@ -170,8 +164,6 @@ def test_missing_tables_raise_unavailable():
             DbPatientSource(session).get_history(1)
         with pytest.raises(DataSourceUnavailable):
             DbSlotSource(session, CLINIC).get_slot(1)
-        with pytest.raises(DataSourceUnavailable):
-            DbSlotSource(session, CLINIC).count_overbooks(date(2026, 11, 10))
 
 
 def test_predict_reads_patient_from_database(client: TestClient, db: Session):
@@ -188,6 +180,17 @@ def test_booking_decision_reads_slot_from_database(client: TestClient, db: Sessi
     response = client.post("/booking-decision", json=body)
     assert response.status_code == 200
     assert response.json()["reason"] == "Slot is full (3/3 patients)"
+
+
+def test_day_with_many_overbooks_still_accepts_an_extra_booking(client: TestClient, db: Session):
+    # 10 November already has 4 overbooks; only the threshold and the slot capacity apply
+    del app.dependency_overrides[get_data_source]
+    app.dependency_overrides[get_rule] = lambda: OverbookingRule(threshold=0.0)
+    body = {"patient_id": 4, "slot_id": 12, "booking_date": "2026-11-05"}
+    extra = client.post("/booking-decision", json=body).json()
+    assert (extra["allow"], extra["overbook"]) == (True, True)
+    full = client.post("/booking-decision", json={**body, "slot_id": 11}).json()
+    assert (full["allow"], full["reason"]) == (False, "Slot is full (2/2 patients)")
 
 
 def test_features_count_the_history_before_the_booking_date(client: TestClient, db: Session):
