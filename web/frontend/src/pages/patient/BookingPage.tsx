@@ -109,6 +109,8 @@ export function BookingPage() {
   function choose(slot: Slot) {
     setSelected(slot)
     setBooked(null)
+    // Only the result of the current booking is shown
+    setNotice(null)
   }
 
   async function confirm() {
@@ -116,6 +118,7 @@ export function BookingPage() {
     setBusy(true)
     try {
       setBooked(await api.book(selected.id))
+      setNotice(null)
     } catch (error) {
       const text = errorText(error)
       setNotice({ kind: 'error', text: BOOKING_ERRORS[text] ?? text })
