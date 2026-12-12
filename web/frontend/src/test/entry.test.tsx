@@ -79,14 +79,14 @@ describe('routing', () => {
     fakeBackend({ ...signIn(DEPARTMENT), ...PANEL })
     renderApp(PATHS.home)
 
-    expect(await screen.findByRole('link', { name: 'Bugünkü program' })).toBeVisible()
+    expect(await screen.findByRole('link', { name: 'Günlük program' })).toBeVisible()
   })
 
   it('keeps the department out of the patient screens', async () => {
     fakeBackend({ ...signIn(DEPARTMENT), ...PANEL })
     renderApp(PATHS.booking)
 
-    expect(await screen.findByRole('link', { name: 'Bugünkü program' })).toBeVisible()
+    expect(await screen.findByRole('link', { name: 'Günlük program' })).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'Randevu al' })).not.toBeInTheDocument()
   })
 
