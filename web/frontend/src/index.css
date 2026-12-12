@@ -432,6 +432,7 @@ th.r {
 
 .legend i {
   display: inline-block;
+  border: 1px solid var(--line);
   width: 11px;
   height: 11px;
   border-radius: 3px;
@@ -565,7 +566,12 @@ th.r {
   padding: 0 2px;
 }
 
-.wc.open {
+.wc .short {
+  display: none;
+}
+
+.wc.open,
+.legend .open {
   background: var(--freebg);
   border-color: #a9c4ec;
   color: var(--free);
@@ -573,7 +579,9 @@ th.r {
   cursor: pointer;
 }
 
-.wc.full {
+.wc.full,
+.wc.sameday,
+.legend .full {
   background: repeating-linear-gradient(
     45deg,
     var(--soft),
@@ -583,7 +591,8 @@ th.r {
   );
 }
 
-.wc.mine {
+.wc.mine,
+.legend .mine {
   background: var(--acc);
   color: #fff;
   border-color: var(--acc);
@@ -595,10 +604,17 @@ th.r {
   outline-offset: 1px;
 }
 
-.wc.closed {
+.wc.closed,
+.legend .closed {
   background: transparent;
   border-style: dashed;
   opacity: 0.5;
+}
+
+/* The dashed edge of a closed time is too faint at the legend's size */
+.legend .closed {
+  border-color: var(--mute);
+  opacity: 1;
 }
 
 /* Department board */
@@ -805,5 +821,16 @@ th.r {
 
   .wc {
     font-size: 10px;
+    /* Touch target size */
+    min-height: 44px;
+  }
+
+  .wc .long {
+    display: none;
+  }
+
+  .wc .short {
+    display: inline;
+    font-size: 14px;
   }
 }

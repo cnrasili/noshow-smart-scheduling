@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { api, errorText } from '../../api'
 import { DEPARTMENT_NAME } from '../../config'
@@ -23,14 +23,18 @@ const WORKDAYS = 5
 // Weeks ahead the patient can browse
 const WEEKS_AHEAD = 8
 
-type CellState = 'open' | 'full' | 'mine' | 'closed'
+// 'sameday': free, but the patient already has an appointment on that day
+type CellState = 'open' | 'full' | 'mine' | 'sameday' | 'closed'
 
 const CELL_TEXT: Record<CellState, string> = {
   open: 'Müsait',
   full: 'Dolu',
   mine: 'Randevum',
+  sameday: 'Müsait değil, bu gün randevunuz var',
   closed: 'Kapalı',
 }
+
+const ONE_PER_DAY = 'Aynı gün yalnızca bir randevu alabilirsiniz.'
 
 const SLOT_UNAVAILABLE = 'Bu saat dolu, başka bir saat seçin.'
 
@@ -41,15 +45,26 @@ const BOOKING_ERRORS: Record<string, string> = {
   'Slot is already booked': SLOT_UNAVAILABLE,
   'Slot is no longer available': SLOT_UNAVAILABLE,
   'You already booked this slot': 'Bu saatte zaten randevunuz var.',
-  'You already have an appointment on this day':
-    'Bu gün için zaten bir randevunuz var. Aynı gün yalnızca bir randevu alabilirsiniz.',
+  'You already have an appointment on this day': `Bu gün için zaten bir randevunuz var. ${ONE_PER_DAY}`,
   'Slot has already started': 'Bu saatin randevu zamanı geçti, başka bir saat seçin.',
 }
 
-function cellState(slot: Slot | undefined): CellState {
+/** Days of these slots on which the patient already has an appointment. */
+function bookedDays(slots: Slot[]): Set<string> {
+  return new Set(slots.filter((slot) => slot.booked_by_me).map((slot) => dayKey(slot.start_at)))
+}
+
+function cellState(slot: Slot | undefined, booked: Set<string>): CellState {
   if (!slot) return 'closed'
   if (slot.booked_by_me) return 'mine'
-  return slot.available ? 'open' : 'full'
+  if (!slot.available) return 'full'
+  // One appointment per patient and day, as the backend enforces
+  return booked.has(dayKey(slot.start_at)) ? 'sameday' : 'open'
+}
+
+function hasOpenTime(slots: Slot[]): boolean {
+  const booked = bookedDays(slots)
+  return slots.some((slot) => cellState(slot, booked) === 'open')
 }
 
 /** The first week to show: this week, or the next one on a weekend. */
@@ -63,16 +78,54 @@ export function BookingPage() {
   const minWeek = useMemo(() => firstWeek(), [])
   const [week, setWeek] = useState(minWeek)
   const [slots, setSlots] = useState<Slot[] | null>(null)
+  // False until the first week with a free time has been found
+  const [opened, setOpened] = useState(false)
   const [selected, setSelected] = useState<Slot | null>(null)
   const [booked, setBooked] = useState<Appointment | null>(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<NoticeState | null>(null)
   const closeNotice = useCallback(() => setNotice(null), [])
+  // A refused booking is explained in the summary, next to the button that was pressed
+  const [bookingError, setBookingError] = useState<NoticeState | null>(null)
+  const closeBookingError = useCallback(() => setBookingError(null), [])
+  const bookingErrorRef = useRef<HTMLDivElement>(null)
 
   const days = useMemo(() => [...Array(WORKDAYS).keys()].map((n) => addDays(week, n)), [week])
   const load = useCallback(() => api.slots(days[0], days[WORKDAYS - 1]), [days])
 
   useEffect(() => {
+    // Open the first week that has a free time, or this week if none has
+    let current = true
+    async function findWeek() {
+      let first: Slot[] | null = null
+      for (let n = 0; n < WEEKS_AHEAD; n++) {
+        const monday = addDays(minWeek, 7 * n)
+        const next = await api.slots(monday, addDays(monday, WORKDAYS - 1))
+        if (!current) return
+        first ??= next
+        if (hasOpenTime(next)) {
+          setWeek(monday)
+          setSlots(next)
+          return
+        }
+      }
+      setSlots(first)
+    }
+    findWeek()
+      .catch((error) => {
+        if (current) setNotice({ kind: 'error', text: errorText(error) })
+      })
+      .finally(() => {
+        if (current) setOpened(true)
+      })
+    return () => {
+      current = false
+    }
+  }, [minWeek])
+
+  useEffect(() => {
+    // Weeks the patient browses to are read when they are opened
+    if (!opened || slots !== null) return
     // Ignore a late answer after the week has changed
     let current = true
     load()
@@ -83,7 +136,12 @@ export function BookingPage() {
     return () => {
       current = false
     }
-  }, [load])
+  }, [opened, slots, load])
+
+  useEffect(() => {
+    // On a phone the summary is below the calendar, out of view
+    if (bookingError) bookingErrorRef.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [bookingError])
 
   const byCell = useMemo(
     () =>
@@ -95,6 +153,7 @@ export function BookingPage() {
       ),
     [slots],
   )
+  const bookedOn = useMemo(() => bookedDays(slots ?? []), [slots])
   const times = useMemo(
     () => [...new Set((slots ?? []).map((slot) => formatTime(slot.start_at)))].sort(),
     [slots],
@@ -110,7 +169,7 @@ export function BookingPage() {
     setSelected(slot)
     setBooked(null)
     // Only the result of the current booking is shown
-    setNotice(null)
+    setBookingError(null)
   }
 
   async function confirm() {
@@ -118,10 +177,10 @@ export function BookingPage() {
     setBusy(true)
     try {
       setBooked(await api.book(selected.id))
-      setNotice(null)
+      setBookingError(null)
     } catch (error) {
       const text = errorText(error)
-      setNotice({ kind: 'error', text: BOOKING_ERRORS[text] ?? text })
+      setBookingError({ kind: 'error', text: BOOKING_ERRORS[text] ?? text })
     } finally {
       setSelected(null)
       setBusy(false)
@@ -173,7 +232,7 @@ export function BookingPage() {
                 <div className="t">{time}</div>
                 {days.map((day) => {
                   const slot = byCell.get(`${day}|${time}`)
-                  const state = cellState(slot)
+                  const state = cellState(slot, bookedOn)
                   const isSelected = slot !== undefined && selected?.id === slot.id
                   return (
                     <button
@@ -185,7 +244,15 @@ export function BookingPage() {
                       aria-label={`${formatLongDate(day)} ${time}: ${CELL_TEXT[state]}`}
                       onClick={() => slot && choose(slot)}
                     >
-                      {state === 'open' || state === 'mine' ? CELL_TEXT[state] : ''}
+                      {state === 'open' && CELL_TEXT.open}
+                      {state === 'mine' && (
+                        <>
+                          <span className="long">{CELL_TEXT.mine}</span>
+                          <span className="short" aria-hidden="true">
+                            ✓
+                          </span>
+                        </>
+                      )}
                     </button>
                   )
                 })}
@@ -195,22 +262,25 @@ export function BookingPage() {
         )}
         <div className="legend">
           <span>
-            <i style={{ background: 'var(--freebg)', border: '1px solid #a9c4ec' }} />
+            <i className="open" />
             Müsait
           </span>
           <span>
-            <i style={{ background: 'var(--soft)' }} />
+            <i className="full" />
             Dolu
           </span>
           <span>
-            <i style={{ background: 'var(--acc)' }} />
+            <i className="mine" />
             Randevum
           </span>
           <span>
-            <i style={{ border: '1px dashed var(--mute)' }} />
+            <i className="closed" />
             Kapalı
           </span>
         </div>
+        {slots?.some((slot) => cellState(slot, bookedOn) === 'sameday') && (
+          <p className="note">Randevunuz olan günün diğer saatleri alınamaz. {ONE_PER_DAY}</p>
+        )}
       </main>
       <aside className="side" aria-label="Randevu özeti">
         <PatientWho />
@@ -239,6 +309,9 @@ export function BookingPage() {
         ) : (
           <section>
             <h2>Randevu özeti</h2>
+            <div ref={bookingErrorRef}>
+              <Notice notice={bookingError} onClose={closeBookingError} />
+            </div>
             {selected ? (
               <>
                 <p>
