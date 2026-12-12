@@ -14,7 +14,7 @@ const PORTAL: Record<Role, { name: string; menu: { to: string; label: string }[]
   department: {
     name: 'Departman paneli',
     menu: [
-      { to: PATHS.panel, label: 'Bugünkü program' },
+      { to: PATHS.panel, label: 'Günlük program' },
       { to: PATHS.schedule, label: 'Çalışma takvimi' },
     ],
   },

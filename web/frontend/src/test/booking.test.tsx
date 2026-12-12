@@ -153,6 +153,78 @@ describe('booking', () => {
     expect(screen.queryByText(refused)).not.toBeInTheDocument()
   })
 
+  it('shows a refused booking in the summary, not at the top of the page', async () => {
+    backend(() => ({ status: 409, body: { detail: 'Slot is not available' } }))
+    const user = await openBooking()
+
+    await user.click(cell(MONDAY, '08:00'))
+    await user.click(screen.getByRole('button', { name: 'Randevuyu onayla' }))
+
+    const side = screen.getByRole('complementary', { name: 'Randevu özeti' })
+    const alert = await within(side).findByRole('alert')
+    expect(alert).toHaveTextContent('Bu saat dolu, başka bir saat seçin.')
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+
+    await user.click(within(alert).getByRole('button', { name: 'Kapat' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('marks the other times of a day with an own booking as not available', async () => {
+    const sameDay = slot(14, TUESDAY, '08:15')
+    fakeBackend({
+      ...signIn(PATIENT),
+      'GET /slots': (_, url) =>
+        url.searchParams.get('date_from') === MONDAY ? [...SLOTS, sameDay] : [],
+    })
+    await openBooking()
+
+    expect(cell(TUESDAY, '08:15')).toHaveAccessibleName(
+      `${formatLongDate(TUESDAY)} 08:15: Müsait değil, bu gün randevunuz var`,
+    )
+    expect(cell(TUESDAY, '08:15')).toBeDisabled()
+    expect(cell(TUESDAY, '08:15')).toHaveTextContent('')
+    expect(cell(MONDAY, '08:00')).toBeEnabled()
+    expect(
+      screen.getByText(
+        'Randevunuz olan günün diğer saatleri alınamaz. Aynı gün yalnızca bir randevu alabilirsiniz.',
+      ),
+    ).toBeVisible()
+  })
+
+  it('opens the first week that has a free time', async () => {
+    const nextMonday = addDays(MONDAY, 7)
+    const later = slot(21, nextMonday, '09:00')
+    const calls = fakeBackend({
+      ...signIn(PATIENT),
+      'GET /slots': (_, url) => {
+        const from = url.searchParams.get('date_from')
+        // This week has only a full time and a day with an own booking
+        if (from === MONDAY) return [FULL, MINE, slot(14, TUESDAY, '08:15')]
+        return from === nextMonday ? [later] : []
+      },
+    })
+    await openBooking()
+
+    expect(cell(nextMonday, '09:00')).toBeEnabled()
+    expect(screen.getByRole('button', { name: '‹ Önceki hafta' })).toBeEnabled()
+    expect(calls.filter((c) => c.path === '/slots').map((c) => c.search)).toEqual([
+      `?date_from=${MONDAY}&date_to=${addDays(MONDAY, 4)}`,
+      `?date_from=${nextMonday}&date_to=${addDays(nextMonday, 4)}`,
+    ])
+  })
+
+  it('opens this week when no week has a free time', async () => {
+    const calls = fakeBackend({
+      ...signIn(PATIENT),
+      'GET /slots': (_, url) => (url.searchParams.get('date_from') === MONDAY ? [FULL] : []),
+    })
+    await openBooking()
+
+    expect(cell(MONDAY, '08:15')).toBeDisabled()
+    expect(screen.getByRole('button', { name: '‹ Önceki hafta' })).toBeDisabled()
+    expect(calls.filter((c) => c.path === '/slots')).toHaveLength(8)
+  })
+
   it('browses the following weeks but not the past', async () => {
     const calls = backend()
     const user = await openBooking()

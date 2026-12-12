@@ -99,7 +99,7 @@ describe('department login', () => {
     await signIn('aile.hekimligi', 'Kullanıcı adı')
 
     const menu = await screen.findByRole('navigation', { name: 'Menü' })
-    expect(within(menu).getByRole('link', { name: 'Bugünkü program' })).toBeInTheDocument()
+    expect(within(menu).getByRole('link', { name: 'Günlük program' })).toBeInTheDocument()
     expect(calls.find((c) => c.path === '/auth/login')?.body).toEqual({
       role: 'department',
       username: 'aile.hekimligi',
