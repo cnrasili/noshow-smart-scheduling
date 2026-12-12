@@ -1,5 +1,5 @@
-# Checks that concurrent bookings of one department day keep the daily overbook limit;
-# needs a disposable PostgreSQL database
+# Checks that concurrent bookings of one department day keep one appointment per patient
+# and day; needs a disposable PostgreSQL database
 import os
 import subprocess
 import sys
@@ -24,9 +24,6 @@ DB_DIR = Path(__file__).resolve().parents[3] / "db"
 
 pytestmark = pytest.mark.skipif(not TEST_DATABASE_URL, reason="NOSHOW_TEST_DATABASE_URL is not set")
 
-# The overbooking service's limit per department day
-DAILY_OVERBOOK_LIMIT = 4
-
 
 @pytest.fixture(scope="module")
 def engine() -> Iterator[Engine]:
@@ -46,39 +43,22 @@ def engine() -> Iterator[Engine]:
 
 
 class SlowOverbookingService:
-    """Counts the day's overbooks from committed appointments, like the overbooking service.
+    """Allows every booking, but answers slowly.
 
-    It answers slowly, so a booking decided at the same time would see the same count.
+    Two bookings decided at the same time would both have passed the day check before either
+    is committed.
     """
 
-    def __init__(self, engine: Engine, day: date) -> None:
-        self.engine = engine
-        self.day = day
-
     def booking_decision(self, patient_id: int, slot_id: int, booking_date: date):
-        with self.engine.connect() as conn:
-            overbooks = conn.execute(
-                text(
-                    "SELECT coalesce(sum(n - 1), 0) FROM ("
-                    "  SELECT count(*) AS n FROM appointments"
-                    "  WHERE appointment_date = :day GROUP BY slot_id"
-                    ") AS per_slot"
-                ),
-                {"day": self.day},
-            ).scalar_one()
         time.sleep(0.5)
-        allow = overbooks < DAILY_OVERBOOK_LIMIT
-        return BookingDecision(allow=allow, overbook=allow, p_noshow=0.6, reason="test")
+        return BookingDecision(allow=True, overbook=False, p_noshow=0.1, reason="test")
 
     def appointment_booked(self, *_) -> bool:
         return True
 
 
 def _setup_day(engine: Engine, day: date) -> list[int]:
-    """Five two-patient slots: three already overbooked, two with one patient each.
-
-    Returns the ids of the two half-full slots.
-    """
+    """One patient and two empty slots of the department day; returns the slot ids."""
     with engine.begin() as conn:
         conn.execute(
             text(
@@ -86,17 +66,15 @@ def _setup_day(engine: Engine, day: date) -> list[int]:
                 "RESTART IDENTITY CASCADE"
             )
         )
-        for number in range(1, 11):
-            conn.execute(
-                text(
-                    "INSERT INTO patients (patient_number, full_name, email, age, gender) "
-                    "VALUES (:number, :name, :email, 30, 'F')"
-                ),
-                {"number": str(number), "name": f"Hasta {number}", "email": f"p{number}@test"},
+        conn.execute(
+            text(
+                "INSERT INTO patients (patient_number, full_name, email, age, gender) "
+                "VALUES ('1', 'Hasta 1', 'p1@test', 30, 'F')"
             )
+        )
         conn.execute(text("INSERT INTO doctors (full_name) VALUES ('General Practice')"))
         slot_ids = []
-        for hour in range(9, 14):
+        for hour in (9, 10):
             start = datetime.combine(day, datetime.min.time(), CLINIC_TZ) + timedelta(hours=hour)
             slot_ids.append(
                 conn.execute(
@@ -107,50 +85,36 @@ def _setup_day(engine: Engine, day: date) -> list[int]:
                     {"start": start.astimezone(UTC), "end": start + timedelta(minutes=15)},
                 ).scalar_one()
             )
-        booked = [(slot_ids[0], 1), (slot_ids[0], 2), (slot_ids[1], 3), (slot_ids[1], 4)]
-        booked += [(slot_ids[2], 5), (slot_ids[2], 6), (slot_ids[3], 7), (slot_ids[4], 8)]
-        for slot_id, patient_id in booked:
-            conn.execute(
-                text(
-                    "INSERT INTO appointments (patient_id, slot_id, appointment_date, "
-                    "booking_date) VALUES (:patient_id, :slot_id, :day, :booked)"
-                ),
-                {"patient_id": patient_id, "slot_id": slot_id, "day": day, "booked": today()},
-            )
-    return slot_ids[3:]
+    return slot_ids
 
 
-def test_concurrent_overbooks_keep_the_daily_limit(engine: Engine) -> None:
+def test_concurrent_bookings_of_one_patient_keep_one_appointment_per_day(engine: Engine) -> None:
     day = today() + timedelta(days=5)
-    half_full = _setup_day(engine, day)
-    service = SlowOverbookingService(engine, day)
-    results: list[int] = []
+    slot_ids = _setup_day(engine, day)
+    service = SlowOverbookingService()
+    results: list[tuple[int, str | None]] = []
 
-    def book_as(patient_id: int, slot_id: int) -> None:
-        account = UserAccount(role="patient", patient_id=patient_id)
+    def book_slot(slot_id: int) -> None:
+        account = UserAccount(role="patient", patient_id=1)
         with Session(engine) as db:
             try:
                 book(BookingRequest(slot_id=slot_id), account, db, service, BackgroundTasks())
-                results.append(201)
+                results.append((201, None))
             except HTTPException as error:
-                results.append(error.status_code)
+                results.append((error.status_code, error.detail))
 
-    threads = [
-        threading.Thread(target=book_as, args=(9, half_full[0])),
-        threading.Thread(target=book_as, args=(10, half_full[1])),
-    ]
+    threads = [threading.Thread(target=book_slot, args=(slot_id,)) for slot_id in slot_ids]
     for thread in threads:
         thread.start()
     for thread in threads:
         thread.join(timeout=10)
 
-    assert sorted(results) == [201, 409]
+    assert sorted(results) == [
+        (201, None),
+        (409, "You already have an appointment on this day"),
+    ]
     with engine.connect() as conn:
-        overbooks = conn.execute(
-            text(
-                "SELECT coalesce(sum(n - 1), 0) FROM ("
-                "  SELECT count(*) AS n FROM appointments GROUP BY slot_id"
-                ") AS per_slot"
-            )
+        appointments = conn.execute(
+            text("SELECT count(*) FROM appointments WHERE patient_id = 1")
         ).scalar_one()
-    assert overbooks == DAILY_OVERBOOK_LIMIT
+    assert appointments == 1

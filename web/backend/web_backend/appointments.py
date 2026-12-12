@@ -90,9 +90,9 @@ def book(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Slot has already started")
     day = start_at.astimezone(CLINIC_TZ).date()
 
-    # Bookings of the same department day wait for each other until commit: the overbooking
-    # service counts the day's overbooks from committed appointments, so its daily limit only
-    # holds if no other booking of the day is being decided meanwhile (PostgreSQL)
+    # Bookings of the same department day wait for each other until commit, so a patient
+    # who books two slots of the day at the same moment cannot pass the one-appointment-per-day
+    # check below twice before either booking is committed (PostgreSQL)
     _lock_department_day(db, slot.doctor_id, day)
     # Lock the slot so two concurrent bookings cannot both see it empty (PostgreSQL)
     db.refresh(slot, with_for_update=True)
