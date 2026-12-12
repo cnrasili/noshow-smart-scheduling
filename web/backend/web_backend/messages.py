@@ -16,6 +16,8 @@ router = APIRouter(tags=["messages"])
 
 
 class MessageOut(BaseModel):
+    # Messages sent in the same round share sent_at, so clients key them by id
+    id: int
     kind: Literal["confirmation", "reminder"]
     sent_at: datetime
     body: str
@@ -40,7 +42,12 @@ def my_messages(
         .order_by(Message.sent_at.desc(), Message.id.desc())
     )
     return [
-        MessageOut(kind=message.kind, sent_at=as_utc(message.sent_at), body=message.body)
+        MessageOut(
+            id=message.id,
+            kind=message.kind,
+            sent_at=as_utc(message.sent_at),
+            body=message.body,
+        )
         for message in messages
         if message.kind in ("confirmation", "reminder")
     ]

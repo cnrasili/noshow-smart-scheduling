@@ -37,6 +37,7 @@ export interface Appointment {
 
 // A demo SMS that reached the patient
 export interface SmsMessage {
+  id: number
   kind: 'confirmation' | 'reminder'
   sent_at: string
   body: string

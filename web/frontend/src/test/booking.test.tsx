@@ -129,6 +129,30 @@ describe('booking', () => {
     ).toBeInTheDocument()
   })
 
+  it('clears the error of a refused booking when the next booking succeeds', async () => {
+    let refuse = true
+    backend((body) =>
+      refuse
+        ? { status: 409, body: { detail: 'You already have an appointment on this day' } }
+        : booked((body as { slot_id: number }).slot_id),
+    )
+    const user = await openBooking()
+    const refused =
+      'Bu gün için zaten bir randevunuz var. Aynı gün yalnızca bir randevu alabilirsiniz.'
+
+    await user.click(cell(MONDAY, '08:00'))
+    await user.click(screen.getByRole('button', { name: 'Randevuyu onayla' }))
+    expect(await screen.findByText(refused)).toBeInTheDocument()
+
+    refuse = false
+    await user.click(cell(MONDAY, '08:00'))
+    expect(screen.queryByText(refused)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Randevuyu onayla' }))
+
+    expect(await screen.findByRole('heading', { name: 'Randevunuz alındı ✓' })).toBeVisible()
+    expect(screen.queryByText(refused)).not.toBeInTheDocument()
+  })
+
   it('browses the following weeks but not the past', async () => {
     const calls = backend()
     const user = await openBooking()

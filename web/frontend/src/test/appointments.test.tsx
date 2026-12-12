@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Appointment, SmsMessage } from '../types'
 import { PATIENT, clinicTime, fakeBackend, plusMinutes, renderApp, signIn } from './backend'
 
@@ -22,8 +22,8 @@ const PAST: Appointment = {
 }
 
 const MESSAGES: SmsMessage[] = [
-  { kind: 'reminder', sent_at: '2026-10-19T06:00:00Z', body: 'Randevunuz yarın.' },
-  { kind: 'confirmation', sent_at: '2026-10-17T06:00:00Z', body: 'Randevunuz alındı.' },
+  { id: 2, kind: 'reminder', sent_at: '2026-10-19T06:00:00Z', body: 'Randevunuz yarın.' },
+  { id: 1, kind: 'confirmation', sent_at: '2026-10-17T06:00:00Z', body: 'Randevunuz alındı.' },
 ]
 
 describe('my appointments', () => {
@@ -44,6 +44,34 @@ describe('my appointments', () => {
       expect.stringMatching(/^SMS · Randevu hatırlatması.*“Randevunuz yarın\.”$/),
       expect.stringMatching(/^SMS · Randevu onayı.*“Randevunuz alındı\.”$/),
     ])
+  })
+
+  it('shows each message of one sending round once, without a key warning', async () => {
+    // The overbooking service gives every message of a round the same sent_at
+    const sentAt = '2026-12-10T18:38:42.743334Z'
+    const round: SmsMessage[] = [3, 2, 1].map((id) => ({
+      id,
+      kind: 'confirmation',
+      sent_at: sentAt,
+      body: `Onay ${id}`,
+    }))
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    fakeBackend({
+      ...signIn(PATIENT),
+      'GET /patients/me/appointments': () => [],
+      'GET /patients/me/messages': () => round,
+    })
+    renderApp('/randevularim')
+
+    const sms = await screen.findByRole('region', { name: 'SMS mesajları' })
+    const items = await within(sms).findAllByRole('listitem')
+    expect(items.map((item) => item.querySelector('p')?.textContent)).toEqual([
+      '“Onay 3”',
+      '“Onay 2”',
+      '“Onay 1”',
+    ])
+    expect(consoleError.mock.calls.flat().join(' ')).not.toMatch(/same key/)
+    consoleError.mockRestore()
   })
 
   it('cancels an appointment after confirmation', async () => {
