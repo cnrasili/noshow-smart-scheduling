@@ -6,7 +6,7 @@ their history come from the dataset, and the seed only opens login accounts for 
 Running it again only adds what is missing. DEMO_PASSWORD is a demo value for local use only.
 """
 
-from datetime import time, timedelta
+from datetime import time
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -14,8 +14,7 @@ from sqlalchemy.orm import Session
 from noshow_db.models.core import Doctor, Patient, UserAccount
 from noshow_db.session import SessionLocal
 from web_backend.accounts import WorkingHours, create_department, open_patient_account
-from web_backend.clinic import today
-from web_backend.slots import generate_slots
+from web_backend.slots import open_coming_days
 
 DEMO_PASSWORD = "demo1234"
 
@@ -25,8 +24,6 @@ DEPARTMENT_USERNAME = "aile.hekimligi"
 WORKING_HOURS = [
     WorkingHours(weekday=weekday, start_time=time(8), end_time=time(12)) for weekday in range(5)
 ]
-# Slots are opened from today for this many days; the department can open more later
-SLOT_DAYS = 28
 
 # Dataset patients with different histories who get a demo login account
 DEMO_PATIENTS = [
@@ -79,7 +76,7 @@ def seed(db: Session) -> None:
     """Create the missing demo accounts and the department's slots for the coming weeks."""
     department_id = _ensure_department(db)
     _ensure_patient_accounts(db)
-    generate_slots(db, department_id, today(), today() + timedelta(days=SLOT_DAYS - 1))
+    open_coming_days(db, department_id)
     db.commit()
 
 

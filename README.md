@@ -41,7 +41,7 @@ The project is developed as an interdisciplinary study combining industrial engi
 
 | Area | What it does |
 |---|---|
-| **Booking application** | Patients choose a day and a time of the department "Aile Hekimliği" and manage their appointments. The department's staff see the daily patient list, record attendance and open slots from the working hours. Patients log in with their dataset patient number, the department with its username; accounts are opened by the hospital, there is no registration. |
+| **Booking application** | Patients choose a day and a time of the department "Aile Hekimliği" and manage their appointments. The slots of the next four weeks open automatically from the working hours, without official holidays. The department's staff see the daily patient list, record attendance and open later days. Patients log in with their dataset patient number, the department with its username; accounts are opened by the hospital, there is no registration. |
 | **No-show prediction** | Each booking is scored with the patient's no-show probability, computed only from information known at booking time. |
 | **Selective overbooking** | A booked slot accepts an extra patient only when every booked patient is likely to miss the appointment, within the slot capacity. Every decision is logged with its reason. |
 | **Confirmation and reminders** | A confirmation SMS is sent at booking and a reminder SMS before the appointment; cancelled appointments stop their reminders. The SMS are demo messages addressed by the patient number and shown in the admin service; no phone number or e-mail address is used. |

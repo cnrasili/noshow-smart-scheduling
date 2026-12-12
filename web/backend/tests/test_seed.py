@@ -19,11 +19,11 @@ from web_backend.seed import (
     DEMO_PASSWORD,
     DEMO_PATIENTS,
     DEPARTMENT_USERNAME,
-    SLOT_DAYS,
     DatasetNotLoadedError,
     EarlierDemoError,
     seed,
 )
+from web_backend.slots import SLOT_DAYS
 
 DATASET = Path(__file__).resolve().parents[3] / "ml/data/raw/KaggleV2-May-2016.csv"
 DEMO_NUMBERS = [number for number, _ in DEMO_PATIENTS]

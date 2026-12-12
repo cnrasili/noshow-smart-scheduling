@@ -72,7 +72,7 @@ def without_demo_patients(monkeypatch) -> None:
     monkeypatch.setattr(seed_module, "DEMO_PATIENTS", [])
 
 
-@pytest.mark.usefixtures("thirty_minute_slots")
+@pytest.mark.usefixtures("thirty_minute_slots", "no_holidays")
 def test_generated_slots_use_the_configured_length(db, make_department) -> None:
     doctor = make_department()
     db.add(DoctorSchedule(doctor_id=doctor.id, weekday=0, start_time=time(9), end_time=time(12)))
@@ -86,7 +86,7 @@ def test_generated_slots_use_the_configured_length(db, make_department) -> None:
     assert _lengths(db) == {timedelta(minutes=30)}
 
 
-@pytest.mark.usefixtures("thirty_minute_slots")
+@pytest.mark.usefixtures("thirty_minute_slots", "no_holidays")
 def test_doctor_generation_uses_the_configured_length(client, db, make_department, login) -> None:
     doctor = make_department()
     db.add(DoctorSchedule(doctor_id=doctor.id, weekday=0, start_time=time(9), end_time=time(12)))

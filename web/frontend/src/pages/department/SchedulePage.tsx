@@ -5,12 +5,14 @@ import type { ScheduleDay } from '../../types'
 import { DEPARTMENT_NAME } from '../../config'
 import { Notice, PageTop, type NoticeState } from '../../ui'
 
+// The web backend opens the slots of this many coming days by itself (SLOT_DAYS)
+const OPEN_DAYS = 28
 const GENERATION_DAYS = 14
 
 export function SchedulePage() {
   const [schedule, setSchedule] = useState<ScheduleDay[] | null>(null)
-  const [dateFrom, setDateFrom] = useState(todayKey)
-  const [dateTo, setDateTo] = useState(() => addDays(todayKey(), GENERATION_DAYS - 1))
+  const [dateFrom, setDateFrom] = useState(() => addDays(todayKey(), OPEN_DAYS))
+  const [dateTo, setDateTo] = useState(() => addDays(todayKey(), OPEN_DAYS + GENERATION_DAYS - 1))
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<NoticeState | null>(null)
 
@@ -34,7 +36,7 @@ export function SchedulePage() {
         text:
           created > 0
             ? `${range} arasında ${created} yeni slot oluşturuldu.`
-            : `${range} arasındaki tüm slotlar zaten tanımlı.`,
+            : `${range} arasında açılacak yeni slot yok.`,
       })
     } catch (error) {
       setNotice({ kind: 'error', text: errorText(error) })
@@ -86,8 +88,9 @@ export function SchedulePage() {
         <h2>Slot aç</h2>
         <form onSubmit={generate}>
           <p className="muted">
-            Seçilen tarih aralığında çalışma saatlerine göre slotlar açılır. Daha önce açılmış
-            slotlar ve alınmış randevular değişmez.
+            Önümüzdeki dört haftanın slotları kendiliğinden açılır. Daha sonraki günler için tarih
+            aralığı seçin. Resmî tatillerde slot açılmaz; daha önce açılmış slotlar ve alınmış
+            randevular değişmez.
           </p>
           <div className="form-row">
             <label>

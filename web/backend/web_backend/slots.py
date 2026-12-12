@@ -13,12 +13,15 @@ from noshow_db.models.core import Appointment, DoctorSchedule, Slot
 from web_backend.auth import CurrentAccount, DepartmentAccount
 from web_backend.clinic import CLINIC_TZ, as_utc, today
 from web_backend.db import get_db
+from web_backend.holidays import is_holiday
 
 # Used when SLOT_MINUTES is not set: 16 slots from 08:00 to 12:00, one session as in the
 # simulation (#9)
 DEFAULT_SLOT_MINUTES = 15
 MIN_SLOT_MINUTES = 5
 MAX_SLOT_MINUTES = 120
+# Slots are kept open from today for this many days; the department can open later days
+SLOT_DAYS = 28
 MAX_GENERATION_DAYS = 62
 DEFAULT_LISTING_DAYS = 14
 
@@ -62,9 +65,9 @@ def generate_slots(
     """Create the missing slots of a doctor between two dates, both inclusive.
 
     Slots are slot_minutes long, by default SLOT_MINUTES. Each working interval is split
-    into back-to-back slots; a remainder shorter than one slot is left unused. Existing slots
-    are kept and a new slot that would overlap one is skipped, so the call can be repeated,
-    also after the slot length has changed.
+    into back-to-back slots; a remainder shorter than one slot is left unused. Official
+    holidays get no slots. Existing slots are kept and a new slot that would overlap one is
+    skipped, so the call can be repeated, also after the slot length has changed.
     """
     schedules = {
         schedule.weekday: schedule
@@ -89,7 +92,7 @@ def generate_slots(
     day = date_from
     while day <= date_to:
         schedule = schedules.get(day.weekday())
-        if schedule is not None:
+        if schedule is not None and not is_holiday(day):
             start = datetime.combine(day, schedule.start_time, CLINIC_TZ)
             day_end = datetime.combine(day, schedule.end_time, CLINIC_TZ)
             while start + length <= day_end:
@@ -103,6 +106,11 @@ def generate_slots(
 
     db.add_all(created)
     return created
+
+
+def open_coming_days(db: Session, doctor_id: int) -> list[Slot]:
+    """Create the missing slots of a doctor from today for SLOT_DAYS days."""
+    return generate_slots(db, doctor_id, today(), today() + timedelta(days=SLOT_DAYS - 1))
 
 
 class GenerateSlotsRequest(BaseModel):

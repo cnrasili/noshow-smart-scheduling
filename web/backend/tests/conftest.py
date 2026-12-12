@@ -11,12 +11,25 @@ from sqlalchemy.pool import StaticPool
 import noshow_db.models  # noqa: F401
 from noshow_db.base import Base
 from noshow_db.models.core import Doctor, Patient, UserAccount
+from web_backend import main, slots
 from web_backend.db import get_db
 from web_backend.main import app
 from web_backend.overbooking import OverbookingClient, get_overbooking_client
 from web_backend.security import hash_password
 
 PASSWORD = "test-password"
+
+
+@pytest.fixture(autouse=True)
+def no_automatic_slots(monkeypatch) -> None:
+    """The job behind the app would open slots in the real database."""
+    monkeypatch.setattr(main, "keep_slots_open", lambda stop: None)
+
+
+@pytest.fixture
+def no_holidays(monkeypatch) -> None:
+    """For tests that open slots on a day counted from today, which can be a holiday."""
+    monkeypatch.setattr(slots, "is_holiday", lambda day: False)
 
 
 @pytest.fixture

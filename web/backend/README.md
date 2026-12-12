@@ -33,9 +33,15 @@ Slot capacity and appointment dates are enforced by PostgreSQL triggers. Their t
 NOSHOW_TEST_DATABASE_URL=postgresql+psycopg://noshow:noshow@localhost:5432/noshow_test pytest
 ```
 
+## Opening Slots
+
+The web backend keeps the department's slots open from today for the next 28 days (`SLOT_DAYS` in `web_backend/slots.py`). At startup and then every hour it creates the slots that are missing from the working hours (`web_backend/slot_opening.py`), so patients can book at any time, also when the system is started again after a long break. After a failure, for example while the database is starting, it tries again a minute later. Nothing is opened before the department exists. The department opens later days itself in "Çalışma takvimi" (`POST /doctors/me/slots/generate`). Existing slots and appointments never change.
+
+No slots are opened on official holidays (`web_backend/holidays.py`), in any of these ways. The holidays with a fixed date apply every year. The religious holidays come from the [official holiday lists](https://vakithesaplama.diyanet.gov.tr) of the Presidency of Religious Affairs, which end in 2035; later years have to be added to the file. The half-day holidays start at 13:00, after the session, so their mornings stay open.
+
 ## Slot Length
 
-`SLOT_MINUTES` sets the length of newly generated slots in minutes, both for the department opening slots and for the demo seed. It defaults to `15`, which gives 16 slots in the session from 08:00 to 12:00 (#9), and must be a whole number from 5 to 120; any other value stops the web backend at startup with a clear message.
+`SLOT_MINUTES` sets the length of newly generated slots in minutes, for the slots opened automatically, by the department and by the demo seed. It defaults to `15`, which gives 16 slots in the session from 08:00 to 12:00 (#9), and must be a whole number from 5 to 120; any other value stops the web backend at startup with a clear message.
 
 ```bash
 SLOT_MINUTES=20 uvicorn web_backend.main:app --reload

@@ -1,4 +1,7 @@
 import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from threading import Event, Thread
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,8 +15,19 @@ from web_backend import (
     messages,
     slots,
 )
+from web_backend.slot_opening import keep_slots_open
 
-app = FastAPI(title="Appointment Booking API")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    stop = Event()
+    # A daemon thread does not hold up the exit while the database does not answer
+    Thread(target=keep_slots_open, args=(stop,), daemon=True).start()
+    yield
+    stop.set()
+
+
+app = FastAPI(title="Appointment Booking API", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

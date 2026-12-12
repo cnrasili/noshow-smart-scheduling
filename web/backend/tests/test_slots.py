@@ -58,6 +58,14 @@ def test_days_without_working_hours_get_no_slots(db, doctor) -> None:
     assert generate_slots(db, doctor.id, tuesday, tuesday) == []
 
 
+def test_holidays_get_no_slots(db, doctor) -> None:
+    # Eid al-Adha on Monday and its last day with 19 May on Wednesday, then a usual Monday
+    created = generate_slots(db, doctor.id, date(2027, 5, 17), date(2027, 5, 24))
+
+    days = {as_utc(slot.start_at).astimezone(CLINIC_TZ).date() for slot in created}
+    assert days == {date(2027, 5, 24)}
+
+
 def test_remainder_shorter_than_a_slot_is_unused(db, doctor) -> None:
     wednesday = MONDAY + timedelta(days=2)
     generate_slots(db, doctor.id, wednesday, wednesday, slot_minutes=20)
@@ -97,6 +105,7 @@ def _next_monday() -> date:
     return today() + timedelta(days=7 - today().weekday())
 
 
+@pytest.mark.usefixtures("no_holidays")
 def test_doctor_generates_own_slots(client, db, doctor, login) -> None:
     monday = _next_monday()
     response = client.post(
