@@ -11,8 +11,8 @@ Closing the window stops the program.
 
 Needs ml/data/processed/risks_all_days.csv (created by ml/build_reports.py). Stop the server with Ctrl+C.
 
-The baseline is always "no rule": fixed 15-minute slots, one patient per slot. The default day has 32 slots
-and 40 booking requests. Both runs see the same patients, show-ups, lateness and consultation lengths (common
+The baseline is always "no rule": fixed 12-minute slots, one patient per slot. The default day has 40 slots
+and 50 booking requests. Both runs see the same patients, show-ups, lateness and consultation lengths (common
 random numbers), so every difference comes from your choices.
 """
 
@@ -31,6 +31,7 @@ from datetime import datetime, timedelta
 from datetime import time as time_of_day
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs
 
 import numpy as np
 import pandas as pd
@@ -63,6 +64,11 @@ SOURCES = {  # key: (column, label)
     "paper": ("p_paper", "Paper-style classifier (rebalanced training)"),
 }
 RISK_COLUMNS = ["p", "p_lr", "p_r1", "p_r2", "p_r3", "p_r4", "p_paper"]
+# Default full clinic day (08:00-17:00, lunch 12:00-13:00): 40 slots of 12 minutes, 50 booking
+# requests (25 % excess demand) and up to 10 overbooked slots; consultation mean 10 min, CV 0.43.
+BASELINE_N_SLOTS, BASELINE_SLOT_MIN = 40, 12.0
+DEFAULT_REQUESTS, DEFAULT_DAILY_LIMIT = 50, 10
+DEFAULT_SERVICE_MEAN, DEFAULT_SERVICE_CV = 10.0, 0.43
 _pool = None
 _lock = threading.Lock()
 
@@ -195,7 +201,7 @@ def emergency_for_date(date) -> dict | None:
 def build_policy(rule: dict):
     kind = rule.get("type", "none")
     cap = int(rule.get("max_per_slot", 2))
-    limit = int(rule.get("daily_limit", 8))
+    limit = int(rule.get("daily_limit", DEFAULT_DAILY_LIMIT))
     if kind == "threshold":
         return threshold_rule(float(rule.get("threshold", 0.3)), cap, limit)
     if kind == "cost":
@@ -206,7 +212,7 @@ def build_policy(rule: dict):
 
 
 def build_layout(t: dict) -> Layout:
-    n = int(t.get("n_slots", 32))
+    n = int(t.get("n_slots", BASELINE_N_SLOTS))
     buffer = t.get("buffer")
     zone = t.get("zone_start")
     zone_end = t.get("zone_end")
@@ -224,8 +230,8 @@ def build_layout(t: dict) -> Layout:
 
 def session_config(cfg: dict) -> SessionConfig:
     s, t = cfg.get("session", {}), cfg.get("template", {})
-    n_slots = int(t.get("n_slots", 32))
-    slot_min = float(t.get("slot_min", 15))
+    n_slots = int(t.get("n_slots", BASELINE_N_SLOTS))
+    slot_min = float(t.get("slot_min", BASELINE_SLOT_MIN))
     lunch_after = 240.0
     lunch_duration = 60.0
     available_slots = int(lunch_after // slot_min) + int((480 - lunch_after) // slot_min)
@@ -239,10 +245,10 @@ def session_config(cfg: dict) -> SessionConfig:
         slot_min=slot_min,
         lunch_after_min=lunch_after,
         lunch_duration_min=lunch_duration,
-        service_mean=float(s.get("service_mean", 7.5)),
-        service_cv=float(s.get("service_cv", 0.5)),
+        service_mean=float(s.get("service_mean", DEFAULT_SERVICE_MEAN)),
+        service_cv=float(s.get("service_cv", DEFAULT_SERVICE_CV)),
         punctuality_sd=float(s.get("lateness_sd", 4)),
-        requests=int(s.get("requests", 40)),
+        requests=int(s.get("requests", DEFAULT_REQUESTS)),
     )
 
 
@@ -319,8 +325,8 @@ def simulate_dates(
     rule_cfg = base_cfg
     base_layout, rule_layout = Layout(), build_layout(cfg.get("template", {}))
     base_cfg = dataclasses.replace(
-        base_cfg, n_slots=32, slot_min=15.0
-    )  # baseline template: 32 x 15 min across the full clinic day, no rule
+        base_cfg, n_slots=BASELINE_N_SLOTS, slot_min=BASELINE_SLOT_MIN
+    )  # baseline template: 40 x 12 min across the full clinic day, no rule
     policy = build_policy(cfg.get("rule", {}))
     seed0 = int(cfg.get("session", {}).get("seed", 0))
     data = pool()
@@ -635,6 +641,201 @@ def prediction_stats(dates, risk_col: str) -> dict:
     }
 
 
+def calibration_stats(risk_col: str = "p", level: float = 0.95) -> dict:
+    """95 % confidence intervals of the mean prediction error (observed - predicted, percentage points).
+
+    Per day: t interval, mean +/- t(n-1) * sd / sqrt(n); a day with fewer than two appointments
+    or no spread gets no interval. All days together: appointment-weighted mean with a
+    cluster-robust standard error that treats each day as a cluster (CR1), t(G-1) with G days.
+    """
+    from scipy import stats
+
+    data = pool()
+    err = (data["y"] - data[risk_col]) * 100.0
+    day = data["AppointmentDay"].dt.normalize()
+    q = 1 - (1 - level) / 2
+    days = []
+    for date, e in err.groupby(day):
+        n = len(e)
+        mean, sd = float(e.mean()), float(e.std(ddof=1)) if n > 1 else 0.0
+        row = {"date": pd.Timestamp(date).strftime("%Y-%m-%d"), "n": n, "mean": mean}
+        if n > 1 and sd > 0:
+            df = n - 1
+            se = sd / np.sqrt(n)
+            half = float(stats.t.ppf(q, df)) * se
+            row.update(se=se, df=df, lo=mean - half, hi=mean + half)
+        days.append(row)
+    n, groups = len(err), len(days)
+    mean = float(err.mean())
+    overall = {"n": n, "days": groups, "mean": mean}
+    if groups > 1:
+        resid = (err - mean).groupby(day).sum()
+        se = float(np.sqrt(groups / (groups - 1) * (resid**2).sum()) / n)
+        if se > 0:
+            half = float(stats.t.ppf(q, groups - 1)) * se
+            overall.update(se=se, df=groups - 1, lo=mean - half, hi=mean + half)
+    source = dict(SOURCES.values())[risk_col]
+    return {"source": source, "level": level, "overall": overall, "days": days}
+
+
+def control_chart() -> dict:
+    """p chart and Laney p' chart of the daily no-show rate.
+
+    p chart: centre p_bar = total no-shows / total appointments, limits p_bar +/- 3 sigma_i with
+    sigma_i = sqrt(p_bar (1 - p_bar) / n_i). Laney p': z_i = (p_i - p_bar) / sigma_i, sigma_z =
+    mean moving range of consecutive z / 1.128, limits p_bar +/- 3 sigma_i sigma_z (Laney 2002).
+    Rule 2: eight consecutive days on the same side of the centre line.
+    """
+    data = pool()
+    day = data["AppointmentDay"].dt.normalize()
+    g = data.groupby(day)["y"].agg(["size", "sum"])
+    n, x = g["size"].to_numpy(float), g["sum"].to_numpy(float)
+    p_bar = float(x.sum() / n.sum())
+    p = x / n
+    sigma = np.sqrt(p_bar * (1 - p_bar) / n)
+    z = (p - p_bar) / sigma
+    mr = np.abs(np.diff(z))
+    sigma_z = float(mr.mean() / 1.128) if len(mr) else 1.0
+    side, run, in_run = np.sign(p - p_bar), 0, np.zeros(len(p), bool)
+    for i in range(len(p)):
+        run = run + 1 if i and side[i] == side[i - 1] and side[i] != 0 else 1
+        if run >= 8:
+            in_run[i - run + 1 : i + 1] = True
+    days = [
+        {
+            "date": pd.Timestamp(d).strftime("%Y-%m-%d"),
+            "n": int(n[i]),
+            "no_show": int(x[i]),
+            "p": float(p[i]),
+            "z": float(z[i]),
+            "p_lcl": float(max(0.0, p_bar - 3 * sigma[i])),
+            "p_ucl": float(min(1.0, p_bar + 3 * sigma[i])),
+            "laney_lcl": float(max(0.0, p_bar - 3 * sigma[i] * sigma_z)),
+            "laney_ucl": float(min(1.0, p_bar + 3 * sigma[i] * sigma_z)),
+            "run8": bool(in_run[i]),
+        }
+        for i, d in enumerate(g.index)
+    ]
+    return {
+        "p_bar": p_bar,
+        "n": int(n.sum()),
+        "no_show": int(x.sum()),
+        "sigma_z": sigma_z,
+        "days": days,
+    }
+
+
+# Calibration check limits (project choice, tied to the 0.30 threshold; awaiting the advisor's
+# approval): a mean calibration error of 2 points moves the effective threshold to about 0.28-0.32,
+# 5 points to 0.25-0.35, which changes the rule's decisions noticeably.
+CALIBRATION_ECE_OK, CALIBRATION_ECE_URGENT = 2.0, 5.0
+CALIBRATION_SLOPE_RANGE = (0.8, 1.2)
+
+
+def calibration_check(risk_col: str = "p", groups: int = 10, level: float = 0.95) -> dict:
+    """Reliability diagram of a risk source and a verdict on whether it needs recalibration.
+
+    Appointments are cut into `groups` equal-sized groups by predicted risk. Per group: mean
+    prediction, observed no-show rate with a Wilson interval. ECE = appointment-weighted mean of
+    |observed - predicted| in percentage points. Intercept (calibration-in-the-large, slope fixed
+    at 1) and slope come from a logistic recalibration on logit(p), as in ml/build_reports.py.
+    Verdict: ok if ECE <= 2 and slope in [0.8, 1.2]; urgent if ECE > 5; otherwise recommended.
+    """
+    from scipy import stats
+    from scipy.optimize import brentq
+    from sklearn.linear_model import LogisticRegression
+
+    data = pool()
+    p = data[risk_col].to_numpy(float)
+    y = data["y"].to_numpy(float)
+    n = len(p)
+    z_crit = float(stats.norm.ppf(1 - (1 - level) / 2))
+    group = pd.qcut(pd.Series(p).rank(method="first"), groups, labels=False).to_numpy()
+    rows = []
+    for g in range(groups):
+        mask = group == g
+        k, x = int(mask.sum()), float(y[mask].sum())
+        rate = x / k
+        centre = (rate + z_crit**2 / (2 * k)) / (1 + z_crit**2 / k)
+        half = (
+            z_crit * np.sqrt(rate * (1 - rate) / k + z_crit**2 / (4 * k * k)) / (1 + z_crit**2 / k)
+        )
+        rows.append(
+            {
+                "group": g + 1,
+                "n": k,
+                "p_min": float(p[mask].min()),
+                "p_max": float(p[mask].max()),
+                "predicted": float(p[mask].mean()),
+                "observed": rate,
+                "lo": float(centre - half),
+                "hi": float(centre + half),
+            }
+        )
+    ece = sum(r["n"] * abs(r["observed"] - r["predicted"]) for r in rows) / n * 100
+    logit = np.log(np.clip(p, 1e-3, 1 - 1e-3) / (1 - np.clip(p, 1e-3, 1 - 1e-3)))
+    intercept = float(brentq(lambda a: np.mean(1 / (1 + np.exp(-(logit + a)))) - y.mean(), -5, 5))
+    slope = float(LogisticRegression(C=1e6).fit(logit.reshape(-1, 1), y).coef_[0][0])
+    slope_ok = CALIBRATION_SLOPE_RANGE[0] <= slope <= CALIBRATION_SLOPE_RANGE[1]
+    if ece > CALIBRATION_ECE_URGENT:
+        verdict = "urgent"
+    elif ece > CALIBRATION_ECE_OK or not slope_ok:
+        verdict = "recommended"
+    else:
+        verdict = "ok"
+    return {
+        "source": dict(SOURCES.values())[risk_col],
+        "n": n,
+        "level": level,
+        "groups": rows,
+        "ece": float(ece),
+        "intercept": intercept,
+        "slope": slope,
+        "slope_ok": slope_ok,
+        "brier": float(np.mean((p - y) ** 2)),
+        "verdict": verdict,
+        "limits": {
+            "ece_ok": CALIBRATION_ECE_OK,
+            "ece_urgent": CALIBRATION_ECE_URGENT,
+            "slope": list(CALIBRATION_SLOPE_RANGE),
+        },
+    }
+
+
+_calibration_check: dict[str, dict] = {}
+
+
+def calibration_check_response(source: str = "rf") -> tuple[int, dict]:
+    """Calibration check of the random forest or the logistic regression, once per server start."""
+    try:
+        if source not in ("rf", "lr"):
+            return 400, {"error": "Kaynak rf veya lr olmalıdır."}
+        if source not in _calibration_check:
+            _calibration_check[source] = calibration_check(SOURCES[source][0])
+        return 200, _calibration_check[source]
+    except Exception as exc:
+        return error_response(exc)
+
+
+CALIBRATION_LEVELS = (0.90, 0.95, 0.99)
+_calibration: dict[float, dict] = {}
+
+
+def calibration_response(level: str | float = 0.95) -> tuple[int, dict]:
+    """The random forest's calibration intervals at a 90, 95 or 99 % confidence level and the
+    daily no-show control chart, computed once per level and server start."""
+    try:
+        level = float(level)
+        if not any(abs(level - allowed) < 1e-9 for allowed in CALIBRATION_LEVELS):
+            return 400, {"error": "Güven düzeyi 0.90, 0.95 veya 0.99 olmalıdır."}
+        level = min(CALIBRATION_LEVELS, key=lambda allowed: abs(allowed - level))
+        if level not in _calibration:
+            _calibration[level] = {**calibration_stats(level=level), "control": control_chart()}
+        return 200, _calibration[level]
+    except Exception as exc:
+        return error_response(exc)
+
+
 def run(cfg: dict) -> dict:
     started = time.time()
     data = pool()
@@ -662,6 +863,7 @@ def run(cfg: dict) -> dict:
         "rule": rule,
         "per_day": per_day,
         "records": records,
+        "baseline_template": {"n_slots": base_cfg.n_slots, "slot_min": base_cfg.slot_min},
         "session_min": {"baseline": base_cfg.session_min, "rule": rule_cfg.session_min},
         "session_wall_min": {
             "baseline": base_cfg.session_wall_min,
@@ -725,7 +927,7 @@ def replication_sessions(cfg: dict, reps: int, seed: int, job: dict | None = Non
     """
     risk_col = SOURCES[cfg.get("risk", "rf")][0]
     rule_cfg = session_config(cfg)
-    base_cfg = dataclasses.replace(rule_cfg, n_slots=32, slot_min=15.0)
+    base_cfg = dataclasses.replace(rule_cfg, n_slots=BASELINE_N_SLOTS, slot_min=BASELINE_SLOT_MIN)
     base_layout, rule_layout = Layout(), build_layout(cfg.get("template", {}))
     policy = build_policy(cfg.get("rule", {}))
     data = pool()
@@ -846,35 +1048,332 @@ def replication_stats(res: pd.DataFrame, alpha: float, gamma: float, bonferroni:
     }
 
 
+EFFECT_METRICS = ["seen", "mean_wait", "idle", "overtime", "utilization"]
+EFFECT_NONNEGATIVE = {"mean_wait", "overtime"}  # densities are reflected at 0 for these
+EFFECT_RULES = ("threshold", "cost", "ev")
+EFFECT_REPS = 500
+_effect_cache: dict[str, dict] = {}
+
+
+def rule_effect(
+    cfg: dict, reps: int = EFFECT_REPS, level: float = 0.95, grid_points: int = 120
+) -> dict:
+    """Day-level KPI distributions without a rule and with each rule, on the screen's settings.
+
+    Every rule runs on the same `reps` sessions as the no-rule baseline (common random numbers),
+    so each rule's difference to the baseline is paired. Per series: mean with a t interval, and a
+    Gaussian kernel density of the day values on a grid shared by all series (no normal shape
+    is assumed). The rules use the screen's threshold, r, slot cap and daily limit.
+    """
+    from scipy import stats
+
+    key = json.dumps({**cfg, "_reps": reps, "_level": level}, sort_keys=True)
+    if key in _effect_cache:
+        return _effect_cache[key]
+    seed = int(cfg.get("session", {}).get("seed", 0)) + 20261016
+    rule = cfg.get("rule", {})
+    values, diffs = {}, {}
+    for kind in EFFECT_RULES:
+        res = replication_sessions({**cfg, "rule": {**rule, "type": kind}}, reps, seed)
+        values.setdefault("none", {k: res["base"][k].to_numpy() for k in EFFECT_METRICS})
+        values[kind] = {k: res["rule"][k].to_numpy() for k in EFFECT_METRICS}
+        diffs[kind] = {k: (res["rule"][k] - res["base"][k]).to_numpy() for k in EFFECT_METRICS}
+    q = 1 - (1 - level) / 2
+
+    def interval(v):
+        m = float(v.mean())
+        if len(v) < 2:
+            return m, None, None
+        half = float(stats.t.ppf(q, len(v) - 1)) * float(v.std(ddof=1)) / np.sqrt(len(v))
+        return m, m - half, m + half
+
+    metrics = {}
+    for k in EFFECT_METRICS:
+        pooled = np.concatenate([values[s][k] for s in values])
+        lo, hi = (float(x) for x in np.quantile(pooled, [0.002, 0.998]))
+        pad = max(hi - lo, 1e-9) * 0.05
+        lo, hi = lo - pad, hi + pad
+        if k in EFFECT_NONNEGATIVE:
+            lo = 0.0
+        grid = np.linspace(lo, hi, grid_points)
+        out = {"grid": [lo, hi]}
+        for s, vals in values.items():
+            v = vals[k]
+            if len(v) > 1 and v.std() > 0:
+                kde = stats.gaussian_kde(v)
+                dens = kde(grid) + (kde(-grid) if k in EFFECT_NONNEGATIVE else 0.0)
+            else:
+                dens = np.zeros_like(grid)
+            m, a, b = interval(v)
+            row = {
+                "density": [float(x) for x in dens],
+                "mean": m,
+                "lo": a,
+                "hi": b,
+                "skew": float(stats.skew(v)) if v.std() > 0 else 0.0,
+            }
+            if s in diffs:
+                dm, da, db = interval(diffs[s][k])
+                row["diff"] = {"mean": dm, "lo": da, "hi": db}
+            out[s] = row
+        metrics[k] = out
+    result = {
+        "reps": reps,
+        "level": level,
+        "selected": rule.get("type", "none"),
+        "rule": {
+            "threshold": rule.get("threshold"),
+            "r": rule.get("r"),
+            "max_per_slot": rule.get("max_per_slot"),
+            "daily_limit": rule.get("daily_limit"),
+        },
+        "metrics": metrics,
+    }
+    if len(_effect_cache) > 20:
+        _effect_cache.clear()
+    _effect_cache[key] = result
+    return result
+
+
+REP_PILOT = 5  # pilot passes that estimate the simulation noise
+REP_PASS_MAX = 200
+REP_GAMMAS = (0.05, 0.10, 0.20)
+REP_WORKERS = max(1, min(7, (os.cpu_count() or 2) - 1))
+
+
+def full_data_pass(cfg: dict, seed: int, index: int, progress=None, cancel=None) -> np.ndarray:
+    """One pass over every real date: all of its appointments dealt to sessions in booking order.
+
+    Each session runs without a rule (40 x 12 min) and with the screen's rule on the same draws
+    (common random numbers). Rows: [day index, rule - baseline per REP_METRICS, baseline values].
+    Passes differ only in their random numbers (service times, lateness, dealing to sessions).
+    """
+    risk_col = SOURCES[cfg.get("risk", "rf")][0]
+    rule_cfg = session_config(cfg)
+    base_cfg = dataclasses.replace(rule_cfg, n_slots=BASELINE_N_SLOTS, slot_min=BASELINE_SLOT_MIN)
+    base_layout, rule_layout = Layout(), build_layout(cfg.get("template", {}))
+    policy = build_policy(cfg.get("rule", {}))
+    data = pool()
+    keys = list(REP_METRICS)
+    days = sorted(data["AppointmentDay"].unique())
+    per_day = data.groupby("AppointmentDay").size()
+    total = int(sum(-(-int(n) // rule_cfg.n_requests) for n in per_day))
+    rows = []
+    for g, date in enumerate(days):
+        day = data[data["AppointmentDay"] == date]
+        rng = np.random.default_rng([seed, index, g])
+        for _, part in deal_sessions(day, rule_cfg.n_requests, int(rng.integers(1 << 31))):
+            if cancel is not None and cancel():
+                raise ScreenError("Test durduruldu.")
+            c0 = dataclasses.replace(base_cfg, requests=len(part))
+            c1 = dataclasses.replace(rule_cfg, requests=len(part))
+            draws = dataclasses.replace(
+                draw_session(c0, rng, None),
+                risk=part[risk_col].to_numpy(),
+                shows=part["y"].to_numpy() == 0,
+            )
+            r0 = simulate_session(c0, fixed_interval(), draws, layout=base_layout)
+            r1 = simulate_session(c1, policy, draws, layout=rule_layout)
+            rows.append([g] + [r1[k] - r0[k] for k in keys] + [r0[k] for k in keys])
+            if progress is not None and len(rows) % 20 == 0:
+                progress(len(rows) / total)
+    return np.array(rows, dtype=float)
+
+
+def _cluster_half(day: np.ndarray, values: np.ndarray, tcrit: float) -> tuple[float, float]:
+    """Mean and t half width with day-clustered (CR1) standard error."""
+    n = len(values)
+    mean = float(values.mean())
+    _, codes = np.unique(day, return_inverse=True)
+    groups = codes.max() + 1
+    if groups < 2:
+        return mean, float("nan")
+    u = np.bincount(codes, weights=values - mean)
+    se = float(np.sqrt(groups / (groups - 1) * np.sum(u**2)) / n)
+    return mean, tcrit * se
+
+
+def replication_plan(pilot: list[np.ndarray], gamma: float, alpha_used: float) -> dict:
+    """Passes needed so that the simulation noise is at most gamma x the data uncertainty.
+
+    R = ceil((t_{k0-1} * s_sim / (gamma * h_data))^2), where s_sim is the standard deviation of the
+    pilot passes' mean differences and h_data the day-clustered half width of the 27-day interval.
+    """
+    from scipy import stats
+
+    k0 = len(pilot)
+    q = 1 - alpha_used / 2
+    t_pilot = float(stats.t.ppf(q, k0 - 1))
+    avg = np.mean(pilot, axis=0)
+    groups = len(np.unique(avg[:, 0]))
+    t_data = float(stats.t.ppf(q, groups - 1)) if groups > 1 else float("nan")
+    rows, need = [], k0
+    for i, (k, label) in enumerate(REP_METRICS.items()):
+        means = [float(p[:, 1 + i].mean()) for p in pilot]
+        s_sim = float(np.std(means, ddof=1))
+        _, h_data = _cluster_half(avg[:, 0], avg[:, 1 + i], t_data)
+        r_need = None
+        if h_data > 0 and np.isfinite(h_data):
+            r_need = max(1, int(np.ceil((t_pilot * s_sim / (gamma * h_data)) ** 2)))
+        if k in REP_PRIMARY and r_need is not None:
+            need = max(need, r_need)
+        rows.append(
+            {
+                "key": k,
+                "label": label,
+                "primary": k in REP_PRIMARY,
+                "pilot": means,
+                "s_sim": s_sim,
+                "h_data": h_data,
+                "need_R": r_need,
+            }
+        )
+    return {
+        "k0": k0,
+        "t_pilot": t_pilot,
+        "gamma": gamma,
+        "alpha_used": alpha_used,
+        "G": groups,
+        "R": min(need, REP_PASS_MAX),
+        "need_R": need,
+        "capped": need > REP_PASS_MAX,
+        "metrics": rows,
+    }
+
+
+def replication_result(passes: list[np.ndarray], plan: dict, alpha_used: float) -> dict:
+    """Day-clustered interval of each KPI difference and the Monte Carlo half width of the passes."""
+    from scipy import stats
+
+    R = len(passes)
+    q = 1 - alpha_used / 2
+    avg = np.mean(passes, axis=0)
+    groups = len(np.unique(avg[:, 0]))
+    t_data = float(stats.t.ppf(q, groups - 1)) if groups > 1 else float("nan")
+    t_mc = float(stats.t.ppf(q, R - 1))
+    width = len(REP_METRICS)
+    rows = []
+    for i, prow in enumerate(plan["metrics"]):
+        diff, h_data = _cluster_half(avg[:, 0], avg[:, 1 + i], t_data)
+        means = [float(p[:, 1 + i].mean()) for p in passes]
+        h_mc = t_mc * float(np.std(means, ddof=1)) / np.sqrt(R)
+        base = float(avg[:, 1 + width + i].mean())
+        ok = bool(h_mc <= plan["gamma"] * h_data) if h_data > 0 else h_mc == 0
+        rows.append(
+            {
+                **prow,
+                "base_mean": base,
+                "rule_mean": base + diff,
+                "diff": diff,
+                "lo": diff - h_data,
+                "hi": diff + h_data,
+                "half": h_data,
+                "h_mc": h_mc,
+                "ratio": h_mc / h_data if h_data > 0 else None,
+                "passes": means,
+                "ok": ok,
+            }
+        )
+    return {
+        "R": R,
+        "G": groups,
+        "sessions": int(len(avg)),
+        "t_data": t_data,
+        "t_mc": t_mc,
+        "metrics": rows,
+        "criterion_met": all(r["ok"] for r in rows if r["primary"]),
+    }
+
+
 def start_replication(body: dict) -> dict:
+    """Full-data replication test: pilot passes, the required pass count, then the test passes."""
     cfg = body.get("cfg", {})
-    reps = int(body.get("reps", 2000))
-    if not 2 <= reps <= REP_MAX:
-        raise ScreenError(f"Replikasyon sayısı 2 ile {REP_MAX} arasında olmalı.")
+    gamma = float(body.get("gamma", 0.10))
+    if not any(abs(gamma - g) < 1e-9 for g in REP_GAMMAS):
+        raise ScreenError("γ yalnızca 0,05, 0,10 veya 0,20 olabilir.")
     alpha = float(body.get("alpha", 0.05))
-    gamma = float(body.get("gamma", 0.05))
     bonferroni = bool(body.get("bonferroni", True))
+    alpha_used = alpha / len(REP_PRIMARY) if bonferroni else alpha
     seed = int(cfg.get("session", {}).get("seed", 0)) + 20261016
     session_config(cfg)  # report a bad template now, not in the worker
+    workers = REP_WORKERS
     with _rep_lock:
         for j in _rep_jobs.values():
             j["cancel"] = True  # one test at a time
         job_id = max(_rep_jobs, default=0) + 1
-        job = {"id": job_id, "state": "running", "done": 0, "total": reps, "started": time.time()}
+        job = {
+            "id": job_id,
+            "state": "running",
+            "stage": "pilot",
+            "done": 0,
+            "frac": 0.0,
+            "pilot": REP_PILOT,
+            "R": None,
+            "workers": workers,
+            "started": time.time(),
+        }
         _rep_jobs.clear()
         _rep_jobs[job_id] = job
+    cancelled = lambda: bool(job.get("cancel"))  # noqa: E731
 
     def work():
+        executor = None
         try:
-            res = replication_sessions(cfg, reps, seed, job)
-            job["result"] = replication_stats(res, alpha, gamma, bonferroni)
-            job["result"]["seconds"] = round(time.time() - job["started"], 1)
-            job["result"]["cfg"] = cfg
-            job["done"] = reps
-            job["state"] = "done"
+            passes = []
+            for j in range(REP_PILOT):
+                job["frac"] = 0.0
+                passes.append(
+                    full_data_pass(cfg, seed, j, lambda f: job.__setitem__("frac", f), cancelled)
+                )
+                job["done"] = j + 1
+            per_pass = (time.time() - job["started"]) / REP_PILOT
+            plan = replication_plan(passes, gamma, alpha_used)
+            rest = plan["R"] - REP_PILOT
+            # parallel passes share the cores (measured ~0.3 x workers speed-up)
+            if workers > 1 and rest > 0:
+                eta = per_pass * rest / max(1.0, 0.3 * workers) + 4
+            else:
+                eta = per_pass * rest
+            job.update(plan=plan, R=plan["R"], stage="test", frac=0.0, eta=round(eta, 1))
+            if rest > 0 and workers > 1:
+                from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
+
+                executor = ProcessPoolExecutor(max_workers=min(workers, rest))
+                pending = {
+                    executor.submit(full_data_pass, cfg, seed, j)
+                    for j in range(REP_PILOT, plan["R"])
+                }
+                done_passes = {}
+                while pending:
+                    finished, pending = wait(pending, timeout=0.5, return_when=FIRST_COMPLETED)
+                    if cancelled():
+                        raise ScreenError("Test durduruldu.")
+                    for f in finished:
+                        done_passes[len(done_passes)] = f.result()
+                        job["done"] = REP_PILOT + len(done_passes)
+                passes += [done_passes[i] for i in sorted(done_passes)]
+            else:
+                for j in range(REP_PILOT, plan["R"]):
+                    passes.append(full_data_pass(cfg, seed, j, cancel=cancelled))
+                    job["done"] = j + 1
+            result = replication_result(passes, plan, alpha_used)
+            result.update(
+                plan=plan,
+                alpha=alpha,
+                alpha_used=alpha_used,
+                bonferroni=bonferroni,
+                gamma=gamma,
+                cfg=cfg,
+                workers=workers,
+                seconds=round(time.time() - job["started"], 1),
+            )
+            job.update(result=result, done=plan["R"], stage="done", state="done")
         except Exception as exc:
             job["state"] = "error"
             job["error"] = error_response(exc)[1]["error"]
+        finally:
+            if executor is not None:
+                executor.shutdown(wait=False, cancel_futures=True)
 
     threading.Thread(target=work, daemon=True).start()
     return {"job": job_id}
@@ -915,6 +1414,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, UI.read_bytes(), "text/html; charset=utf-8")
         if path == "/api/meta":
             return self.send(*meta_response())
+        if path == "/api/calibration_check":
+            query = parse_qs(self.path.partition("?")[2])
+            return self.send(*calibration_check_response(query.get("source", ["rf"])[0]))
+        if path == "/api/calibration":
+            query = parse_qs(self.path.partition("?")[2])
+            return self.send(*calibration_response(query.get("level", ["0.95"])[0]))
         if path == "/api/replication":
             query = dict(
                 p.split("=", 1) for p in self.path.partition("?")[2].split("&") if "=" in p
@@ -934,10 +1439,17 @@ class Handler(BaseHTTPRequestHandler):
         self.send(404, {"error": "not found"})
 
     def do_POST(self):
-        if self.path not in ("/api/run", "/api/replication", "/api/replication/cancel"):
+        if self.path not in (
+            "/api/run",
+            "/api/replication",
+            "/api/replication/cancel",
+            "/api/rule_effect",
+        ):
             return self.send(404, {"error": "not found"})
         try:
             cfg = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or "{}")
+            if self.path == "/api/rule_effect":
+                return self.send(200, rule_effect(cfg))
             if self.path == "/api/replication":
                 return self.send(200, start_replication(cfg))
             if self.path == "/api/replication/cancel":

@@ -244,14 +244,21 @@ def test_saved_plan_reuses_emergency_event_read_back_from_database(app_module, m
         "duration": 5.0,
         "time": "08:04",
     }
-    plan = SimpleNamespace(booked_slots=[[0]] + [[] for _ in range(31)], appointment_minutes={0: 0})
+
+    def plan(n_slots: int) -> SimpleNamespace:
+        return SimpleNamespace(
+            booked_slots=[[0]] + [[] for _ in range(n_slots - 1)], appointment_minutes={0: 0}
+        )
+
     monkeypatch.setattr(app_module, "emergency_for_date", lambda _: expected_event)
 
     def save_and_reload(**kwargs):
         parameters = kwargs["parameters"].copy()
         assert parameters["emergency_event"] == expected_event
         parameters["emergency_event"] = stored_event
-        return 17, {("baseline", 0): plan, ("rule", 0): plan}, parameters
+        # the baseline keeps the default 40 x 12 template; the rule uses run_config's 32 slots
+        plans = {("baseline", 0): plan(app_module.BASELINE_N_SLOTS), ("rule", 0): plan(32)}
+        return 17, plans, parameters
 
     monkeypatch.setattr(app_module, "persist_and_load_plan", save_and_reload)
     result = app_module.run(cfg)

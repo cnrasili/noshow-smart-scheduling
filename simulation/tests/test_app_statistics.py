@@ -41,23 +41,23 @@ def data(app_module, monkeypatch) -> pd.DataFrame:
     return frame
 
 
-def replication_config(rule: dict, n_slots: int = 32) -> dict:
+def replication_config(rule: dict, n_slots: int = 40) -> dict:
     return {
         "day": "2016-01-04",
         "risk": "rf",
         "rule": rule,
-        "template": {"n_slots": n_slots, "slot_min": 15},
+        "template": {"n_slots": n_slots, "slot_min": 12},
         "session": {
-            "requests": 40,
-            "service_mean": 7.5,
-            "service_cv": 0.5,
+            "requests": 50,
+            "service_mean": 10,
+            "service_cv": 0.43,
             "lateness_sd": 4,
             "seed": 5,
         },
     }
 
 
-THRESHOLD_RULE = {"type": "threshold", "threshold": 0.3, "max_per_slot": 2, "daily_limit": 8}
+THRESHOLD_RULE = {"type": "threshold", "threshold": 0.3, "max_per_slot": 2, "daily_limit": 10}
 
 
 def test_prediction_stats_summarise_every_source(app_module, data) -> None:
@@ -92,6 +92,88 @@ def test_prediction_stats_of_one_appointment_have_no_spread(app_module, data) ->
     assert source["diff_sd"] == 0.0
 
 
+def test_calibration_intervals_are_t_intervals_and_skip_days_without_spread(
+    app_module, data
+) -> None:
+    result = app_module.calibration_stats("p")
+
+    err = (data["y"] - data["p"]) * 100
+    day = err[data["AppointmentDay"] == DAY]
+    first, single = result["days"]
+    half = stats.t.ppf(0.975, len(day) - 1) * day.std(ddof=1) / np.sqrt(len(day))
+    assert first["n"] == 60
+    assert first["mean"] == pytest.approx(day.mean())
+    assert (first["lo"], first["hi"]) == pytest.approx((day.mean() - half, day.mean() + half))
+    assert single["n"] == 1
+    assert "lo" not in single and "hi" not in single  # one appointment: no interval is invented
+
+    overall = result["overall"]
+    resid = (err - err.mean()).groupby(data["AppointmentDay"]).sum()
+    se = np.sqrt(2 / 1 * (resid**2).sum()) / len(err)
+    assert overall["n"] == 61 and overall["days"] == 2 and overall["df"] == 1
+    assert overall["mean"] == pytest.approx(err.mean())
+    assert overall["hi"] - overall["mean"] == pytest.approx(stats.t.ppf(0.975, 1) * se)
+
+
+def test_calibration_level_widens_the_interval_and_rejects_other_levels(
+    app_module, data, monkeypatch
+) -> None:
+    monkeypatch.setattr(app_module, "_calibration", {})
+    widths = {}
+    for level in ("0.90", "0.95", "0.99"):
+        status, body = app_module.calibration_response(level)
+        assert status == 200 and body["level"] == pytest.approx(float(level))
+        day = body["days"][0]
+        widths[level] = day["hi"] - day["lo"]
+        assert day["hi"] - day["mean"] == pytest.approx(
+            stats.t.ppf(1 - (1 - float(level)) / 2, day["df"]) * day["se"]
+        )
+    assert widths["0.90"] < widths["0.95"] < widths["0.99"]
+    assert app_module.calibration_response("0.80")[0] == 400
+
+
+def test_calibration_check_groups_wilson_intervals_and_verdict(
+    app_module, data, monkeypatch
+) -> None:
+    result = app_module.calibration_check("p", groups=4)
+
+    groups = result["groups"]
+    assert [g["n"] for g in groups] == [16, 15, 15, 15]  # 61 appointments in equal-sized groups
+    order = np.argsort(data["p"].to_numpy(), kind="stable")
+    first = data.iloc[order[:16]]
+    assert groups[0]["predicted"] == pytest.approx(first["p"].mean())
+    assert groups[0]["observed"] == pytest.approx(first["y"].mean())
+    assert groups[0]["lo"] <= groups[0]["observed"] <= groups[0]["hi"]
+    ece = sum(g["n"] * abs(g["observed"] - g["predicted"]) for g in groups) / len(data) * 100
+    assert result["ece"] == pytest.approx(ece)
+
+    # the verdict follows the limits: ECE above the urgent limit is urgent whatever the slope
+    monkeypatch.setattr(app_module, "CALIBRATION_ECE_URGENT", ece - 1e-6)
+    monkeypatch.setattr(app_module, "CALIBRATION_ECE_OK", ece - 2e-6)
+    assert app_module.calibration_check("p", groups=4)["verdict"] == "urgent"
+    monkeypatch.setattr(app_module, "CALIBRATION_ECE_URGENT", ece + 2.0)
+    monkeypatch.setattr(app_module, "CALIBRATION_ECE_OK", ece + 1.0)
+    monkeypatch.setattr(app_module, "CALIBRATION_SLOPE_RANGE", (-1e9, 1e9))
+    assert app_module.calibration_check("p", groups=4)["verdict"] == "ok"
+    assert app_module.calibration_check_response("r4")[0] == 400
+
+
+def test_control_chart_has_binomial_and_laney_limits(app_module, data) -> None:
+    result = app_module.control_chart()
+
+    p_bar = data["y"].sum() / len(data)
+    first, single = result["days"]
+    assert result["p_bar"] == pytest.approx(p_bar)
+    assert first["n"] == 60 and single["n"] == 1
+    sigma = np.sqrt(p_bar * (1 - p_bar) / 60)
+    assert first["p_ucl"] == pytest.approx(min(1.0, p_bar + 3 * sigma))
+    assert first["p_lcl"] == pytest.approx(max(0.0, p_bar - 3 * sigma))
+    sigma_z = abs(first["z"] - single["z"]) / 1.128  # one moving range with two days
+    assert result["sigma_z"] == pytest.approx(sigma_z)
+    assert first["laney_ucl"] == pytest.approx(min(1.0, p_bar + 3 * sigma * sigma_z))
+    assert not first["run8"]
+
+
 def test_run_returns_the_statistics_of_the_chosen_day(app_module, data) -> None:
     result = app_module.run(replication_config(THRESHOLD_RULE))
 
@@ -117,6 +199,29 @@ def test_replication_without_a_rule_repeats_the_baseline(app_module, data) -> No
     result = app_module.replication_sessions(replication_config({"type": "none"}), 4, seed=11)
 
     pd.testing.assert_frame_equal(result["base"], result["rule"])
+
+
+def test_rule_effect_pairs_each_rule_with_the_same_baseline(app_module, data, monkeypatch) -> None:
+    monkeypatch.setattr(app_module, "_effect_cache", {})
+    rule = {"type": "threshold", "threshold": 0.3, "r": 0.5, "max_per_slot": 2, "daily_limit": 10}
+    cfg = replication_config(rule)
+    result = app_module.rule_effect(cfg, reps=20, grid_points=40)
+
+    assert result["selected"] == "threshold" and result["reps"] == 20
+    seed = cfg["session"]["seed"] + 20261016
+    for kind in ("threshold", "cost", "ev"):
+        res = app_module.replication_sessions({**cfg, "rule": {**rule, "type": kind}}, 20, seed)
+        for k in app_module.EFFECT_METRICS:
+            series = result["metrics"][k]
+            assert series["none"]["mean"] == pytest.approx(res["base"][k].mean())
+            d = (res["rule"][k] - res["base"][k]).to_numpy()
+            assert series[kind]["diff"]["mean"] == pytest.approx(d.mean())
+            if d.std() > 0:
+                half = stats.t.ppf(0.975, 19) * d.std(ddof=1) / np.sqrt(20)
+                assert series[kind]["diff"]["hi"] == pytest.approx(d.mean() + half)
+            assert len(series[kind]["density"]) == 40
+            assert min(series[kind]["density"]) >= 0
+    assert result["metrics"]["mean_wait"]["grid"][0] == 0.0  # waits cannot be negative
 
 
 def paired_results(app_module, replications: int = 50) -> pd.DataFrame:
@@ -169,10 +274,47 @@ def test_replication_stats_split_alpha_with_bonferroni(app_module) -> None:
     assert out["t_crit"] == pytest.approx(stats.t.ppf(1 - 0.05 / 6, len(res) - 1))
 
 
-@pytest.mark.parametrize("reps", [1, 20001])
-def test_replication_test_rejects_a_count_out_of_range(app_module, reps) -> None:
+@pytest.mark.parametrize("gamma", [0.01, 0.5])
+def test_replication_test_rejects_other_targets(app_module, gamma) -> None:
     with pytest.raises(app_module.ScreenError):
-        app_module.start_replication({"cfg": {}, "reps": reps})
+        app_module.start_replication({"cfg": {}, "gamma": gamma})
+
+
+def test_full_data_pass_uses_every_record_once_per_pass(app_module, data) -> None:
+    cfg = replication_config(THRESHOLD_RULE, 16)
+
+    first = app_module.full_data_pass(cfg, 7, 0)
+    again = app_module.full_data_pass(cfg, 7, 0)
+    other = app_module.full_data_pass(cfg, 7, 1)
+
+    # 60 records on DAY -> sessions of 50 and 10; 1 record on SINGLE_DAY -> one session
+    assert first[:, 0].tolist() == [0, 0, 1]
+    np.testing.assert_array_equal(first, again)
+    assert not np.array_equal(first, other)
+
+
+def test_replication_plan_follows_the_pass_count_formula(app_module) -> None:
+    keys = list(app_module.REP_METRICS)
+    rng = np.random.default_rng(4)
+    day = np.repeat(np.arange(6), 5)
+    pilot = []
+    for _ in range(5):
+        diffs = rng.normal(2.0, 1.0, (len(day), len(keys)))
+        pilot.append(np.column_stack([day, diffs, np.zeros_like(diffs)]))
+
+    plan = app_module.replication_plan(pilot, gamma=0.10, alpha_used=0.05)
+
+    t = stats.t.ppf(0.975, 4)
+    avg = np.mean(pilot, axis=0)
+    for i, row in enumerate(plan["metrics"]):
+        s_sim = np.std([p[:, 1 + i].mean() for p in pilot], ddof=1)
+        u = pd.Series(avg[:, 1 + i] - avg[:, 1 + i].mean()).groupby(day).sum()
+        h = stats.t.ppf(0.975, 5) * np.sqrt(6 / 5 * (u**2).sum()) / len(day)
+        assert row["s_sim"] == pytest.approx(s_sim)
+        assert row["h_data"] == pytest.approx(h)
+        assert row["need_R"] == max(1, int(np.ceil((t * s_sim / (0.10 * h)) ** 2)))
+    primary = [r["need_R"] for r in plan["metrics"] if r["primary"]]
+    assert plan["R"] == min(max(5, *primary), app_module.REP_PASS_MAX)
 
 
 def wait_for(app_module, job: int) -> dict:
@@ -186,21 +328,33 @@ def wait_for(app_module, job: int) -> dict:
     raise AssertionError("replication test did not finish")
 
 
-def test_replication_test_runs_in_the_background(app_module, data) -> None:
-    body = {"cfg": replication_config(THRESHOLD_RULE, 16), "reps": 30, "bonferroni": True}
+def test_replication_test_runs_pilot_then_the_computed_passes(
+    app_module, data, monkeypatch
+) -> None:
+    # worker processes would not see the test data
+    monkeypatch.setattr(app_module, "REP_WORKERS", 1)
+    monkeypatch.setattr(app_module, "REP_PASS_MAX", 8)
+    body = {"cfg": replication_config(THRESHOLD_RULE, 16), "gamma": 0.10, "bonferroni": True}
 
     job = app_module.start_replication(body)["job"]
     status = wait_for(app_module, job)
 
-    assert status["state"] == "done"
-    assert status["done"] == 30
-    assert status["result"]["R"] == 30
+    assert status["state"] == "done", status.get("error")
+    result = status["result"]
+    assert result["R"] == result["plan"]["R"] == status["done"]
+    assert 5 <= result["R"] <= 8
+    assert result["G"] == 2 and result["sessions"] == 3
+    assert result["alpha_used"] == pytest.approx(0.05 / 3)
+    for m in result["metrics"]:
+        assert len(m["passes"]) == result["R"]
+        assert m["lo"] <= m["diff"] <= m["hi"]
     assert "cancel" not in status
     assert app_module.replication_status(job + 1)[0] == 404
 
 
-def test_replication_test_can_be_stopped(app_module, data) -> None:
-    body = {"cfg": replication_config(THRESHOLD_RULE, 16), "reps": 20000}
+def test_replication_test_can_be_stopped(app_module, data, monkeypatch) -> None:
+    monkeypatch.setattr(app_module, "REP_WORKERS", 1)
+    body = {"cfg": replication_config(THRESHOLD_RULE, 16)}
 
     job = app_module.start_replication(body)["job"]
     app_module._rep_jobs[job]["cancel"] = True
