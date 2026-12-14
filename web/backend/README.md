@@ -41,7 +41,7 @@ No slots are opened on official holidays (`web_backend/holidays.py`), in any of 
 
 ## Slot Length
 
-`SLOT_MINUTES` sets the length of newly generated slots in minutes, for the slots opened automatically, by the department and by the demo seed. It defaults to `15`, which gives 16 slots in the session from 08:00 to 12:00 (#9), and must be a whole number from 5 to 120; any other value stops the web backend at startup with a clear message.
+`SLOT_MINUTES` sets the length of newly generated slots in minutes, for the slots opened automatically, by the department and by the demo seed. It defaults to `12`, which gives 20 slots in the session from 08:00 to 12:00 (#9), and must be a whole number from 5 to 120; any other value stops the web backend at startup with a clear message.
 
 ```bash
 SLOT_MINUTES=20 uvicorn web_backend.main:app --reload

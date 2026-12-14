@@ -20,7 +20,7 @@ def _lengths(db) -> set[timedelta]:
 
 @pytest.mark.parametrize("value", [None, "", "  "])
 def test_default_slot_length(value) -> None:
-    assert read_slot_minutes(value) == DEFAULT_SLOT_MINUTES == 15
+    assert read_slot_minutes(value) == DEFAULT_SLOT_MINUTES == 12
 
 
 @pytest.mark.parametrize(("value", "minutes"), [("15", 15), (" 30 ", 30), ("5", 5), ("120", 120)])

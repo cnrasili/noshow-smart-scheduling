@@ -57,7 +57,7 @@ def test_the_coming_weeks_are_opened_without_holidays(db, department, set_today)
     # Four weeks of five working days without 1 January, a Friday
     assert len(by_day) == 19
     assert date(2027, 1, 1) not in by_day
-    assert set(by_day.values()) == {16}
+    assert set(by_day.values()) == {20}
     assert (min(by_day), max(by_day)) == (MONDAY, date(2027, 1, 8))
 
 
@@ -72,7 +72,7 @@ def test_the_next_day_adds_only_the_new_day(db, department, set_today) -> None:
     slot_opening.open_slots()
 
     new_day = MONDAY + timedelta(days=SLOT_DAYS)
-    assert _slots_by_day(db) == before | {new_day: 16}
+    assert _slots_by_day(db) == before | {new_day: 20}
 
 
 def test_slots_open_again_after_years_without_use(db, department, set_today) -> None:

@@ -86,10 +86,10 @@ def test_generation_can_be_repeated_without_duplicates(db, doctor) -> None:
     second = generate_slots(db, doctor.id, MONDAY, week_end)
     db.commit()
 
-    # Monday 09:00-12:00 and Wednesday 13:00-14:00 in 15-minute slots
-    assert len(first) == 16
+    # Monday 09:00-12:00 and Wednesday 13:00-14:00 in 12-minute slots
+    assert len(first) == 20
     assert second == []
-    assert db.scalar(select(func.count()).select_from(Slot)) == 16
+    assert db.scalar(select(func.count()).select_from(Slot)) == 20
 
 
 def test_other_doctors_are_not_affected(db, doctor, make_department) -> None:
@@ -115,7 +115,7 @@ def test_doctor_generates_own_slots(client, db, doctor, login) -> None:
     )
 
     assert response.status_code == 200
-    assert response.json() == {"created": 12}
+    assert response.json() == {"created": 15}
 
 
 @pytest.mark.parametrize(

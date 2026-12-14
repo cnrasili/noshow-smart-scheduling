@@ -113,19 +113,19 @@ def test_seed_creates_one_department_without_a_doctor(db, dataset) -> None:
     assert {(h.start_time.hour, h.end_time.hour) for h in hours} == {(8, 12)}
 
 
-def test_seed_opens_sixteen_quarter_hour_slots_per_working_day(db, dataset) -> None:
+def test_seed_opens_twenty_twelve_minute_slots_per_working_day(db, dataset) -> None:
     seed(db)
 
     slots = db.scalars(select(Slot).order_by(Slot.start_at)).all()
     by_day: dict = {}
     for slot in slots:
         start = as_utc(slot.start_at).astimezone(CLINIC_TZ)
-        assert as_utc(slot.end_at) - as_utc(slot.start_at) == timedelta(minutes=15)
+        assert as_utc(slot.end_at) - as_utc(slot.start_at) == timedelta(minutes=12)
         by_day.setdefault(start.date(), []).append(start.strftime("%H:%M"))
     assert all(day.weekday() < 5 for day in by_day)
-    assert {len(times) for times in by_day.values()} == {16}
+    assert {len(times) for times in by_day.values()} == {20}
     assert {times[0] for times in by_day.values()} == {"08:00"}
-    assert {times[-1] for times in by_day.values()} == {"11:45"}
+    assert {times[-1] for times in by_day.values()} == {"11:48"}
     assert min(by_day) >= today()
     assert max(by_day) < today() + timedelta(days=SLOT_DAYS)
 

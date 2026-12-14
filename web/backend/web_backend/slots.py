@@ -15,9 +15,9 @@ from web_backend.clinic import CLINIC_TZ, as_utc, today
 from web_backend.db import get_db
 from web_backend.holidays import is_holiday
 
-# Used when SLOT_MINUTES is not set: 16 slots from 08:00 to 12:00, one session as in the
+# Used when SLOT_MINUTES is not set: 20 slots from 08:00 to 12:00, one session as in the
 # simulation (#9)
-DEFAULT_SLOT_MINUTES = 15
+DEFAULT_SLOT_MINUTES = 12
 MIN_SLOT_MINUTES = 5
 MAX_SLOT_MINUTES = 120
 # Slots are kept open from today for this many days; the department can open later days
