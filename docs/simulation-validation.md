@@ -23,7 +23,7 @@ Exact inputs, assertions, and printed KPI values are in simulation/validate_simu
 
 ## Demand assumption on the simulation screen
 
-The interactive results summary shows the daily request count (`R.requests`) beside the slot template (`tp.n_slots` and `tp.slot_min`). Its current default is 40 requests for 32 slots of 15 minutes; the one-hour lunch changes the morning/afternoon split without changing total open minutes. The generic four-hour `simulate_session` validation cases above still use 20 requests for 16 slots.
+The interactive results summary shows the daily request count (`R.requests`) beside the slot template (`tp.n_slots` and `tp.slot_min`). Its current default is 50 requests for 40 slots of 12 minutes; the one-hour lunch changes the morning/afternoon split without changing total open minutes. The generic four-hour `simulate_session` validation cases above still use 20 requests for 16 slots.
 
 ## Literature comparison
 

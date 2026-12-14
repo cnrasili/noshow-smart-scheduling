@@ -11,11 +11,10 @@
   "individual_wait_limit_min": 60,
   "rule": "threshold",
   "threshold": 0.30,
-  "daily_limit": 5,
   "max_per_slot": 2,
   "service_mean_min": 10,
   "service_range_min": [7.5, 12.5],
-  "service_simulation_bounds_min": [3, 30],
+  "service_simulation_bounds_min": [3, 15],
   "service_cv": 0.43,
   "slot_min": 12,
   "slot_basis": "12-minute project scenario: the slot is close to the 10-minute mean consultation (Turkish family-practice survey: mean 10.7 min, SD 4.64, range 3-30); no Turkey-wide standard is claimed",
@@ -31,7 +30,7 @@
     "status": "reviewed",
     "by": "advisor",
     "date": "2026-12-06",
-    "note": "face validity of the scenario (section 6); advisor feedback confirmed the current consultation distribution and values; decisions on 14 Dec 2026: mean waiting time below 15 min, individual waiting time at or below 60 min, and an active noon consultation finishes before lunch; clinician returns at 13:00"
+    "note": "face validity of the scenario (section 6); decisions on 14 Dec 2026: mean waiting time below 15 min, individual waiting time at or below 60 min, one consultation at most 15 min (simulation draws 3-15 min), no daily overbook limit, and the active noon consultation and the patients waiting at noon are seen before lunch; clinician returns at 13:00"
   },
   "deadline": "2026-12-16"
 }

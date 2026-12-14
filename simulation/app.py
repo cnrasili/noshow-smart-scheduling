@@ -65,9 +65,9 @@ SOURCES = {  # key: (column, label)
 }
 RISK_COLUMNS = ["p", "p_lr", "p_r1", "p_r2", "p_r3", "p_r4", "p_paper"]
 # Default full clinic day (08:00-17:00, lunch 12:00-13:00): 40 slots of 12 minutes, 50 booking
-# requests (25 % excess demand) and up to 10 overbooked slots; consultation mean 10 min, CV 0.43.
+# requests (25 % excess demand), no daily overbook limit; consultation mean 10 min, CV 0.43.
 BASELINE_N_SLOTS, BASELINE_SLOT_MIN = 40, 12.0
-DEFAULT_REQUESTS, DEFAULT_DAILY_LIMIT = 50, 10
+DEFAULT_REQUESTS = 50
 DEFAULT_SERVICE_MEAN, DEFAULT_SERVICE_CV = 10.0, 0.43
 _pool = None
 _lock = threading.Lock()
@@ -201,13 +201,12 @@ def emergency_for_date(date) -> dict | None:
 def build_policy(rule: dict):
     kind = rule.get("type", "none")
     cap = int(rule.get("max_per_slot", 2))
-    limit = int(rule.get("daily_limit", DEFAULT_DAILY_LIMIT))
     if kind == "threshold":
-        return threshold_rule(float(rule.get("threshold", 0.3)), cap, limit)
+        return threshold_rule(float(rule.get("threshold", 0.3)), cap)
     if kind == "cost":
-        return cost_rule(float(rule.get("r", 0.5)), cap, limit)
+        return cost_rule(float(rule.get("r", 0.5)), cap)
     if kind == "ev":
-        return expected_value_rule(cap, limit)
+        return expected_value_rule(cap)
     return fixed_interval()
 
 
@@ -1072,7 +1071,7 @@ def rule_effect(
     Every rule runs on the same `reps` sessions as the no-rule baseline (common random numbers),
     so each rule's difference to the baseline is paired. Per series: mean with a t interval, and a
     Gaussian kernel density of the day values on a grid shared by all series (no normal shape
-    is assumed). The rules use the screen's threshold, r, slot cap and daily limit.
+    is assumed). The rules use the screen's threshold, r and slot cap, with no daily limit.
     """
     from scipy import stats
 
@@ -1134,7 +1133,6 @@ def rule_effect(
             "threshold": rule.get("threshold"),
             "r": rule.get("r"),
             "max_per_slot": rule.get("max_per_slot"),
-            "daily_limit": rule.get("daily_limit"),
         },
         "metrics": metrics,
     }

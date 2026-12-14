@@ -9,7 +9,7 @@ The definitions follow `docs/kpi-definitions.md` and are the same on both sides.
 | KPI | Simulation (`simulation/clinic_sim.py`) | Application (`GET /kpi`, `docs/api-contract.md`) | What the difference does |
 |---|---|---|---|
 | Wait | Start of the consultation − max(appointment time, patient's arrival); arrivals vary with real lateness | Patients are assumed to **arrive on time**; consultation start and end are not recorded | The application sees only the waiting caused by the queue; the effect of lateness in the simulation is invisible |
-| Consultation time | Log-normal parameter mean 10 min (typical 7.5–12.5 min; simulated 3–30 min), CV 0.43 | A fixed time, `kpi.service_minutes` (7.5 in the service since PR #64) | Variability raises waiting and overtime; a fixed time shows them smaller |
+| Consultation time | Log-normal parameter mean 10 min (typical 7.5–12.5 min; simulated 3–15 min), CV 0.43 | A fixed time, `kpi.service_minutes` (10 in the service since 14 December 2026) | Variability raises waiting and overtime; a fixed time shows them smaller |
 | Idle time | Minutes without a patient within the session | Same definition, with fixed-time patients | Similar; the difference comes from the consultation time |
 | Overtime | End of the last consultation − end of the session | Same definition, with fixed-time patients | Same |
 | Utilization | Busy time ÷ session length | Same definition | Same |
@@ -23,8 +23,8 @@ The definitions follow `docs/kpi-definitions.md` and are the same on both sides.
 |---|---|---|---|
 | No-show risk | **Measured** (predicted on the 27 days the model did not see) | `ml/data/processed/` | Evaluation split by time (`docs/model-comparison.md`) |
 | Show-up / no-show | **Measured** (110,521 real appointments) | Kaggle data | — |
-| Log-normal consultation time, mean parameter 10 min (typical 7.5–12.5; simulated 3–30 min) | **Decision** (advisor feedback, 14 Dec 2026) | `docs/decisions.json` | Scenario values reviewed; not a local statistical fit |
-| Threshold 30%, daily limit 5, max 2 patients per slot | **Decision** (team) | `docs/decisions.json` | Four-hour analytical setting; full-day default scales to 10 extra bookings |
+| Log-normal consultation time, mean parameter 10 min (typical 7.5–12.5; simulated 3–15 min) | **Decision** (project manager, 14 Dec 2026: one consultation at most 15 min) | `docs/decisions.json` | Scenario values; not a local statistical fit |
+| Threshold 30%, no daily limit, max 2 patients per slot | **Decision** (team; no daily limit since 14 Dec 2026) | `docs/decisions.json` | Same rule in the analytical sessions and the full-day screen |
 | Mean wait below 15 min; individual wait no more than 60 min | **Decision** (advisor, 14 Dec 2026) | `decisions.json` | Mean and individual limits are checked separately |
 | Slots of 12 min, 20 slots (4 hours) | **Decision** (team; advisor reviewed the scenario) | `docs/decisions.json` | Full-day default is 40 slots × 12 min; not a Turkey-wide standard |
 | Consultation variability 0.43 | **Decision** (advisor feedback, 14 Dec 2026) | `docs/decisions.json` | Log-normal duration remains a scenario, not a local statistical fit |
@@ -40,10 +40,10 @@ The definitions follow `docs/kpi-definitions.md` and are the same on both sides.
 | Setting | Service (`config.yaml`) | Decision |
 |---|---|---|
 | Threshold | 0.30 | 0.30 |
-| Daily overbook limit | none (since 12 December 2026) | 5 per four-hour analytical session; up to 10 for the interactive full-day default |
-| Consultation time (`kpi.service_minutes`) | 7.5 min in the service | 10 min simulation parameter |
+| Daily overbook limit | none (since 12 December 2026) | none (since 14 December 2026) |
+| Consultation time (`kpi.service_minutes`) | 10 min (since 14 December 2026) | 10 min simulation parameter |
 
-The service has used the decided values since PR #64 (17 October 2026); before that, the limit was 2 and the consultation time 12 min.
+The service has used the decided values since PR #64 (17 October 2026); before that, the limit was 2 and the consultation time 12 min. On 14 December 2026 its consultation time went from 7.5 to 10 min, the simulation's new mean.
 
 ## 4. Sensitivity: how much does each assumption change the result?
 
@@ -75,7 +75,7 @@ The current table is in section 4 of `docs/experiment-results.md` (difference of
 | Value | Class | Current value | How a real measurement replaces it | Source status |
 |---|---|---|---|---|
 | No-show risk, show-up / no-show | **Measured** | 110,521 appointments | The application's `attended` records (`GET /ab/summary`, `/kpi`) | Dataset |
-| Consultation time | **Decision** | Log-normal parameter mean 10 min, CV 0.43; typical 7.5–12.5; simulated 3–30 min | Recording the start and end times of consultations (the service does not record them today); at least a few hundred consultations | Turkish survey; scenario values reviewed by advisor, not a local statistical fit |
+| Consultation time | **Decision** | Log-normal parameter mean 10 min, CV 0.43; typical 7.5–12.5; simulated 3–15 min | Recording the start and end times of consultations (the service does not record them today); at least a few hundred consultations | Turkish survey, capped at 15 min by the decision of 14 Dec 2026; not a local statistical fit |
 | Slot | **Decision** | 12 min × 20 analytically; 40 × 12 min in the full-day default | The department's real calendar setting | Project scenario; not a Turkey-wide standard |
 | Patient lateness | **Assumption** | Deviation 4 min | Recording the patient's check-in time | No source; the dataset has no arrival times |
 | Demand (number of requests) | **Assumption** | 25 for 20 analytical slots; 50 for 40 full-day slots | Records of daily booking requests (accepted and refused) | No source; the dataset holds only the accepted ones |

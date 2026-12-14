@@ -33,7 +33,7 @@ class SessionConfig:
     service_mean: float = 10.0  # log-normal mean parameter before the configured bounds
     service_cv: float = 0.43  # coefficient of variation (Turkish survey: SD 4.64 / mean 10.7)
     service_min: float = 3.0  # simulation lower bound (minutes)
-    service_max: float = 30.0  # simulation upper bound (minutes; survey range 3-30)
+    service_max: float = 15.0  # simulation upper bound (minutes; one consultation at most 15)
     arrival_grace_min: float = 15.0  # a patient may arrive up to 15 minutes after the slot start
     punctuality_sd: float = 4.0  # sd of arrival offset around the slot start (minutes)
     extra_requests: int = 5  # booking requests beyond the number of slots (25 % demand pressure)
@@ -80,14 +80,20 @@ def fixed_interval() -> Policy:
     return lambda booked, overbooks: False
 
 
-def threshold_rule(threshold: float, max_per_slot: int = 2, daily_limit: int = 5) -> Policy:
+def threshold_rule(
+    threshold: float, max_per_slot: int = 2, daily_limit: int | None = None
+) -> Policy:
     """Same logic as overbooking-service rules.decide.
 
-    Overbook only if every booked patient is risky.
+    Overbook only if every booked patient is risky. No daily limit unless one is given.
     """
 
     def allow(booked: Sequence[float], overbooks: int) -> bool:
-        return len(booked) < max_per_slot and min(booked) >= threshold and overbooks < daily_limit
+        return (
+            len(booked) < max_per_slot
+            and min(booked) >= threshold
+            and (daily_limit is None or overbooks < daily_limit)
+        )
 
     return allow
 
@@ -95,7 +101,9 @@ def threshold_rule(threshold: float, max_per_slot: int = 2, daily_limit: int = 5
 def lunch_break_after_noon_work(
     busy: list[tuple[float, float]], lunch: tuple[float, float] | None
 ) -> tuple[float, float] | None:
-    """Delay the lunch start until an active noon consultation and its interruptions finish."""
+    """Delay the lunch start until the work running at noon finishes.
+
+    That is the active consultation, its interruptions and the patients seen right after it."""
     if lunch is None:
         return None
     start, end = lunch
@@ -112,7 +120,9 @@ def lunch_break_after_noon_work(
     return lunch
 
 
-def cost_rule(r: float, max_per_slot: int = 2, daily_limit: int = 5, capacity: int = 1) -> Policy:
+def cost_rule(
+    r: float, max_per_slot: int = 2, daily_limit: int | None = None, capacity: int = 1
+) -> Policy:
     """Cost-based rule R5-A: add a patient if P(shows >= C) < 1/(1+r)."""
 
     def q(booked: Sequence[float]) -> float:
@@ -122,12 +132,18 @@ def cost_rule(r: float, max_per_slot: int = 2, daily_limit: int = 5, capacity: i
         return float(dist[capacity:].sum())
 
     def allow(booked: Sequence[float], overbooks: int) -> bool:
-        return len(booked) < max_per_slot and overbooks < daily_limit and q(booked) < 1 / (1 + r)
+        return (
+            len(booked) < max_per_slot
+            and (daily_limit is None or overbooks < daily_limit)
+            and q(booked) < 1 / (1 + r)
+        )
 
     return allow
 
 
-def expected_value_rule(max_per_slot: int = 2, daily_limit: int = 5, capacity: int = 1) -> Policy:
+def expected_value_rule(
+    max_per_slot: int = 2, daily_limit: int | None = None, capacity: int = 1
+) -> Policy:
     """Airline-style baseline R5-B (docs/formulas/overbooking.md).
 
     Add a patient while the expected number of arrivals of the slot stays below its capacity
@@ -136,7 +152,7 @@ def expected_value_rule(max_per_slot: int = 2, daily_limit: int = 5, capacity: i
     def allow(booked: Sequence[float], overbooks: int) -> bool:
         return (
             len(booked) < max_per_slot
-            and overbooks < daily_limit
+            and (daily_limit is None or overbooks < daily_limit)
             and sum(1 - p for p in booked) < capacity
         )
 
@@ -282,8 +298,10 @@ def simulate_session(
         first_start = None
         interruptions = 0
         service_intervals: list[list[float]] = []
+        # Patients already waiting at noon are seen before the break (#101)
+        waiting_at_noon = lunch is not None and ready < lunch[0]
         while True:
-            if lunch and lunch[0] <= env.now < lunch[1]:
+            if lunch and lunch[0] <= env.now < lunch[1] and not waiting_at_noon:
                 yield env.timeout(lunch[1] - env.now)
                 continue
             request_priority = -1 if life_threatening else 0 if interruptions else priority
@@ -292,7 +310,7 @@ def simulate_session(
                     yield req
                 except simpy.Interrupt:
                     continue
-                if lunch and lunch[0] <= env.now < lunch[1]:
+                if lunch and lunch[0] <= env.now < lunch[1] and not waiting_at_noon:
                     continue
                 if first_start is None:
                     first_start = env.now

@@ -108,7 +108,7 @@ Wait = start of the consultation − max(appointment time, patient's arrival). T
 - Under the rule, **{over_15:.2f}%** of patients wait longer than 15 min; this is allowed if their wait stays within 60 min.
 - **{over_60:.2f}%** of patients wait longer than 60 min, violating the individual ceiling.
 - At least one patient of a session exceeds 60 min: {100 * long_f:.1f}% with fixed intervals, {100 * long_r:.1f}% under the rule.
-- The long waits fall mostly on the patients in overbooked slots (third row).
+- Patients in overbooked slots wait longer on average and exceed 15 min more often (third row).
 
 ## 2. Cost per extra patient (per session)
 
@@ -120,7 +120,7 @@ Wait = start of the consultation − max(appointment time, patient's arrival). T
 
 The rule sees **{extra:.2f} extra patients** per session; the cost is **{dwait:.1f} patient-minutes** of extra waiting in total and **{dover:.2f} min** of overtime. Per extra patient that is about **{dwait / extra:.1f} min** of total waiting and about **{dover / extra:.2f} min** of overtime.
 
-These figures depend on the simulation assumptions (across log-normal service-time parameter means of 5–10 min, the increase in waiting ranges from 0.4 to 2.2 min, `docs/experiment-results.md` section 4).
+These figures depend on the simulation assumptions; `docs/experiment-results.md` section 4 shows how the consultation time, demand and lateness change them.
 """
     REPORT.write_text(text, encoding="utf-8")
     print("Saved:", REPORT)

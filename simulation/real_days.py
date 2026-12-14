@@ -5,8 +5,8 @@
     python real_days.py --source lr        # ... or logistic regression
     python real_days.py --threshold 0.25   # threshold of the overbooking rule shown in the animation
 
-The data names no physician (the system is one department), so the records of a date are dealt randomly to clinic sessions of up to 20
-booking requests each (16 slots of 15 minutes). Inside a session patients are in real booking order. Risk and
+The data names no physician (the system is one department), so the records of a date are dealt randomly to clinic sessions of up to 25
+booking requests each (20 slots of 12 minutes). Inside a session patients are in real booking order. Risk and
 attendance are real; consultation length and lateness are simulated (they are not in the data).
 """
 

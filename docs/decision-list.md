@@ -9,8 +9,8 @@ This file is the **single record** of the project's decisions. The machine-reada
 |---|---|---|
 | 1. Model (#7) | Random forest (final); Decision tree for comparison under `ml/models/candidates/` | Team |
 | 2. Waiting-time criteria | Mean wait < 15 min; individual wait ≤ 60 min | Team + advisor |
-| 3. Rule setting (#8) | Threshold 30%, overbook limit 5 per 20-slot analytical session, at most 2 patients per slot | Team |
-| 4. Consultation time (#9) | Mean parameter 10 min (typical 7.5–12.5; simulation draws capped at 3–30 min); 12-min slots x 20 (project scenario) | Team + advisor |
+| 3. Rule setting (#8) | Threshold 30%, no daily overbook limit, at most 2 patients per slot | Team |
+| 4. Consultation time (#9) | Mean parameter 10 min (typical 7.5–12.5; simulation draws capped at 3–15 min); 12-min slots x 20 (project scenario) | Team + advisor |
 | 5. Single-doctor rule (#61) | Not applied; main README scope: one department, no physician named or assigned | Team |
 | 5b. Unit | The department: `Department` = General Practice (in every row of the cleaned data); no physician | Team |
 | 6. Reminder | Live A/B test + hypothetical scenario | Team |
@@ -18,7 +18,7 @@ This file is the **single record** of the project's decisions. The machine-reada
 | 8. Model delivery | Under `ml/models/` (selected model); reached `main` with PR #65 | IEN + CEN |
 | 9. Keeping the model current | CEN2 connects to the model through the API | CEN2 |
 | 10. Deadline | 2026-12-16 | Team |
-| 11. Simulation assumptions and the 15 min limit | Reviewed by the advisor on 2026-12-06; face validity of the scenario (section 6); advisor feedback confirmed the current consultation distribution and values; decisions on 14 Dec 2026: mean waiting time below 15 min, individual waiting time at or below 60 min, and an active noon consultation finishes before lunch; clinician returns at 13:00 | Team + advisor |
+| 11. Simulation assumptions and the 15 min limit | Reviewed by the advisor on 2026-12-06; face validity of the scenario (section 6); decisions on 14 Dec 2026: mean waiting time below 15 min, individual waiting time at or below 60 min, one consultation at most 15 min (simulation draws 3-15 min), no daily overbook limit, and the active noon consultation and the patients waiting at noon are seen before lunch; clinician returns at 13:00 | Team + advisor |
 | 12. End-to-end test and final demo | Not an IEN task; separate work together with CEN | CEN |
 <!-- DECISIONS:END -->
 
@@ -27,11 +27,12 @@ Notes and derived values:
 - **Issue #93, point 2 (7 December 2026):** preserve the pre-PR #87 result values in `docs/reproduction.md` as an explicitly historical snapshot. Current expected results remain in the generated summary and waiting-time distribution; reproducing the current project state should leave both byte-for-byte unchanged.
 - **Issue #93, point 3 (7 December 2026):** keep each interactive preset's defining behavior while fitting the full clinic day. Template 1 keeps 12-minute slots and no overbooking (40 slots, 50 requests); Template 2 keeps its half-slot offset on the 32 x 15-minute day; Template 3 keeps its midpoint buffer and late overbooking (buffer 16, overbook slots 17–31, leaving slot 32 free). Analytical four-hour templates remain unchanged.
 - **Issue #93, point 1 (14 December 2026):** the advisor's 6 December review is recorded as face-validity feedback. The advisor confirmed that mean wait should stay below 15 minutes and an individual may wait longer than 15, but no more than 60 minutes.
-- **Issue #93, point 4 (14 December 2026):** a consultation in progress at noon finishes without interruption; the doctor then takes the break and returns at 13:00. Patients still waiting at noon start after 13:00. Work after noon and before the break starts counts as busy work time.
+- **Issue #93, point 4 (14 December 2026):** a consultation in progress at noon finishes without interruption, and the patients already waiting at noon are seen before the break (option (c); the advisor's answer of 9 December 2026 in #101, "Hasta varsa kalır, hasta yoksa çıkar"; project manager's decision of 14 December 2026). The doctor then takes the break and returns at 13:00. Work after noon and before the break starts counts as busy work time.
 - **Issue #93, point 5:** make the simulation install self-contained by listing `scikit-learn>=1.5` and `scipy>=1.11` in `simulation/requirements.txt`, matching the ML dependency bounds.
 - The 15-minute waiting criterion applies to the mean. The maximum individual wait is 60 minutes; both limits are distinct from the 12-minute appointment slot and the 15-minute late-arrival grace period.
 - **Original analytical scenario (17 October 2026):** 15-minute slots × 16, with 20 requests. This was a project scenario, not a Turkey-wide standard. On 14 December the current analytical scenario changed to 12-minute slots × 20, with 25 requests; the current consultation-time settings are recorded below. The web booking application's slot length is maintained by CEN.
-- The current interactive default is a full 08:00–17:00 day with 40 slots × 12 minutes, 50 requests, and up to 10 extra bookings. Presets 2 and 3 retain their distinct 32-slot, 15-minute behavior. The four-hour analytical settings remain separate (20 slots, 25 requests, limit 5).
+- **Project manager's decisions (14 December 2026):** one consultation lasts at most 15 minutes, so the simulation draws are capped at 3–15 minutes; there is no daily overbook limit in the decided setting, the experiments or the interactive screen (#101, task 4); a slot is at most 15 minutes.
+- The current interactive default is a full 08:00–17:00 day with 40 slots × 12 minutes and 50 requests, without a daily overbook limit. Presets 2 and 3 retain their distinct 32-slot, 15-minute behavior. The four-hour analytical settings remain separate (20 slots, 25 requests).
 - The **reminder** choice is a proposal of the IEN side and needs the team's approval.
 - **Model: the random forest is final** (17 October 2026) and was handed over to CEN. The decision tree is kept for comparison only (section 2).
 - **Source search (17 October 2026):** news reports and Grand National Assembly documents support the 5–10 min consultation time indirectly; **no source was found for the 15 min slot** (the MHRS interval in state hospitals is reported to be 5 min), and none for the waiting limit. The advisor reviewed the scenario on 6 December; the feedback is face validity, not a local statistical fit or universal standard.
@@ -66,9 +67,9 @@ The command predicts the 27 days with the chosen model, passes the model through
 
 **2. How long may patients wait?** *Advisor decision (14 December 2026): mean wait must be below 15 minutes; an individual patient may wait longer than 15, but no longer than 60 minutes.* The mean target is checked in `docs/results-summary.md`; per-patient waits and violations of the 60-minute ceiling are checked in `docs/waiting-time-distribution.md` and the interactive simulation. This is separate from the appointment slot and late-arrival grace period.
 
-**3. Threshold and daily limit? (#8)** *IEN simulation decision: threshold 30%, daily limit 5 per 20-slot analytical session, at most 2 patients per slot; the 40-slot full-day default allows up to 10 extra bookings.* The booking API uses a 30% threshold and slot capacity only; it has no daily limit (`overbooking-service/config.yaml`).
+**3. Threshold and daily limit? (#8)** *Decision: threshold 30%, at most 2 patients per slot, no daily overbook limit (advisor, 9 December 2026; project manager, 14 December 2026).* The analytical sessions, the experiments and the interactive screen apply the threshold and the slot capacity only, like the booking API (`overbooking-service/config.yaml`).
 
-**4. Consultation time and demand? (#9)** *Advisor reviewed the current log-normal simulation values: 10 min parameter mean, CV 0.43, 7.5–12.5 min typical range, and 3–30 min draw bounds.* The booking service keeps its separate fixed `kpi.service_minutes` value of 7.5 min. Lateness deviation 4 min and demand (25 requests for 20 analytical slots; 50 requests for the full-day default) are scenario assumptions, not measured local values.
+**4. Consultation time and demand? (#9)** *Decision: log-normal consultation time with a 10 min parameter mean, CV 0.43 and a 7.5–12.5 min typical range; one consultation lasts at most 15 minutes, so the draws are capped at 3–15 min (project manager, 14 December 2026).* The booking service keeps its separate fixed `kpi.service_minutes` value of 7.5 min. Lateness deviation 4 min and demand (25 requests for 20 analytical slots; 50 requests for the full-day default) are scenario assumptions, not measured local values.
 
 **5. The "one department, one doctor" rule (#61)?** *Decision: not applied.* The simulation keeps dealing a day's appointments to the clinic-room sessions of the department; the results are per session. The report states that "the number of clinic rooms is an assumption". The maintainer's scope of 17 October (one department, no physician named) agrees with this, and the acceptance criterion of #61 was updated to it the same day.
 
@@ -97,10 +98,12 @@ The command predicts the 27 days with the chosen model, passes the model through
 6. A life-threatening emergency interrupts the active consultation.
 7. Keep the four-hour analytical results (16 slots/20 requests) separate from the full-day interactive scenario (32/40).
 
+The 8-booking limit of point 3 no longer applies: since 14 December 2026 the decided setting has no daily overbook limit (section 1).
+
 #### Advisor decisions on 14 December 2026
 
 - **Waiting:** the target is a mean wait below 15 minutes. An individual may wait more than 15 minutes, but the maximum is 60 minutes. The maximum is reported separately; it is not treated as a reason to interrupt a consultation.
-- **Lunch:** do not interrupt a consultation at 12:00. The doctor completes it, then starts lunch and returns at 13:00. If no consultation is active at noon, lunch starts at 12:00. Patients still waiting at noon begin after 13:00. Any consultation time after noon and before lunch starts counts as busy work time, not as lunch or idle time.
+- **Lunch:** do not interrupt a consultation at 12:00. The doctor completes it and sees the patients already waiting at noon, then starts lunch and returns at 13:00 (the advisor's answer of 9 December 2026 in #101; project manager's decision of 14 December 2026). If no patient is in consultation or waiting at noon, lunch starts at 12:00. Patients who become ready after noon begin after 13:00. Any consultation time after noon and before lunch starts counts as busy work time, not as lunch or idle time.
 
 The 7 December full-day run reported a maximum wait above 60 minutes; that historical result does not meet the newly confirmed individual ceiling. Current outputs must show the 60-minute check explicitly.
 
@@ -123,7 +126,7 @@ This is advisor face-validity feedback, not a statistical fit to measured local 
 ## 5. Handed over to CEN
 
 1. **Model:** the random forest is installed on `main` (PR #65 and `0d5df95`: `ml/models/` and `overbooking-service/models/`, scikit-learn 1.9.1, `random_forest-v1`); the service's `dummy-v0` was removed.
-2. **Service settings:** the booking API's `config.yaml` uses a 30% threshold and slot-capacity limit only; there is no daily overbook limit. Its `kpi.service_minutes` remains 7.5. These service values are separate from the IEN simulation's daily limits and 10-minute consultation distribution.
+2. **Service settings:** the booking API's `config.yaml` uses a 30% threshold and slot-capacity limit only; there is no daily overbook limit. Its `kpi.service_minutes` has been 10 since 14 December 2026, the mean of the IEN simulation's consultation distribution.
 3. **The 2 tests that expected `dummy-v0`** (`tests/test_predict_api.py`) were updated by the maintainer in `0d5df95`.
 4. **Rule code:** the service's `rules.decide` function and the simulation's rule make the same decision (no difference in 20,000 random slots); no code change is needed.
 5. **Connecting to the model through the API (CEN2):** the feature names are in `ml/models/feature_schema.json`.
@@ -135,4 +138,4 @@ The Turkish family-practice survey reports a mean consultation time of 10.7 minu
 
 ## 8. Slot length and consultation time (14 December 2026)
 
-The template changed from 15-minute slots with a 7.5-minute mean consultation to 12-minute slots with a 10-minute mean consultation (CV 0.43, draws capped at 3–30 minutes), following the Turkish family-practice survey in section 7. The advisor found the current consultation distribution and values suitable on 14 December. In the original 15-minute-slot scenario, the slot was twice the mean consultation; about 83% of the room's idle time came from the template and 17% from no-shows. A four-hour session now has 20 slots, 25 booking requests (25% excess demand) and a daily limit of 5; a full clinic day has 40 slots, 50 requests and up to 10 extra bookings. Threshold 30%, at most 2 patients per slot and the 15-minute late-arrival grace are unchanged. The new results are in `docs/results-summary.md`. The overbooking service's `kpi.service_minutes` (7.5) and web backend's slot length (`SLOT_MINUTES`, default 15) are CEN settings and are not changed here.
+The template changed from 15-minute slots with a 7.5-minute mean consultation to 12-minute slots with a 10-minute mean consultation (CV 0.43), following the Turkish family-practice survey in section 7. The draws are capped at 3–15 minutes: on 14 December the project manager decided that one consultation lasts at most 15 minutes and that there is no daily overbook limit. In the original 15-minute-slot scenario, the slot was twice the mean consultation; about 83% of the room's idle time came from the template and 17% from no-shows. A four-hour session now has 20 slots and 25 booking requests (25% excess demand); a full clinic day has 40 slots and 50 requests. Threshold 30%, at most 2 patients per slot and the 15-minute late-arrival grace are unchanged. The new results are in `docs/results-summary.md`. On 14 December 2026 the overbooking service's `kpi.service_minutes` also went from 7.5 to 10 and the web backend's default slot length (`SLOT_MINUTES`) from 15 to 12 minutes, so both follow this template.

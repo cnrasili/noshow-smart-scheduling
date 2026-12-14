@@ -57,7 +57,7 @@ def replication_config(rule: dict, n_slots: int = 40) -> dict:
     }
 
 
-THRESHOLD_RULE = {"type": "threshold", "threshold": 0.3, "max_per_slot": 2, "daily_limit": 10}
+THRESHOLD_RULE = {"type": "threshold", "threshold": 0.3, "max_per_slot": 2}
 
 
 def test_prediction_stats_summarise_every_source(app_module, data) -> None:
@@ -203,7 +203,7 @@ def test_replication_without_a_rule_repeats_the_baseline(app_module, data) -> No
 
 def test_rule_effect_pairs_each_rule_with_the_same_baseline(app_module, data, monkeypatch) -> None:
     monkeypatch.setattr(app_module, "_effect_cache", {})
-    rule = {"type": "threshold", "threshold": 0.3, "r": 0.5, "max_per_slot": 2, "daily_limit": 10}
+    rule = {"type": "threshold", "threshold": 0.3, "r": 0.5, "max_per_slot": 2}
     cfg = replication_config(rule)
     result = app_module.rule_effect(cfg, reps=20, grid_points=40)
 

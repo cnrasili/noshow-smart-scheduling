@@ -1,15 +1,22 @@
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import numpy as np
 from simulation.clinic_sim import (
     Draws,
     SessionConfig,
     book,
+    cost_rule,
     draw_session,
+    expected_value_rule,
     fixed_interval,
     simulate_session,
     threshold_rule,
 )
+
+DECISIONS = Path(__file__).resolve().parents[2] / "docs" / "decisions.json"
 
 
 def draws(
@@ -66,7 +73,7 @@ def test_grace_period_includes_deadline_and_rejects_after_it() -> None:
     assert after_deadline["late_rejected"] == 1
 
 
-def test_noon_consultation_finishes_before_fixed_1300_return() -> None:
+def test_patients_waiting_at_noon_are_seen_before_the_break() -> None:
     cfg = SessionConfig(
         n_slots=40,
         slot_min=12.0,
@@ -86,12 +93,35 @@ def test_noon_consultation_finishes_before_fixed_1300_return() -> None:
 
     rows = {row["patient"]: row for row in result["detail"]}
     assert rows[0]["end"] == 245.0  # 12:05; the active consultation is not interrupted
-    assert rows[1]["start"] == 300.0  # the clinician returns at 13:00
-    assert result["max_wait"] == 72.0  # this edge case must be reported as a 60-minute breach
-    assert result["lunch_break"] == (245.0, 300.0)
-    assert result["planned_min"] == 485.0
-    assert result["idle"] == 463.0
-    assert result["utilization"] == 22.0 / 485.0
+    assert rows[1]["start"] == 245.0  # the patient waiting at noon is seen before the break
+    assert rows[1]["end"] == 250.0
+    assert result["max_wait"] == 17.0
+    assert result["lunch_break"] == (250.0, 300.0)  # the clinician still returns at 13:00
+    assert result["planned_min"] == 490.0
+    assert result["idle"] == 468.0
+    assert result["utilization"] == 22.0 / 490.0
+
+
+def test_patient_ready_after_noon_waits_for_the_1300_return() -> None:
+    cfg = SessionConfig(
+        n_slots=40,
+        slot_min=12.0,
+        lunch_after_min=240.0,
+        lunch_duration_min=60.0,
+        requests=1,
+    )
+    booked = [[] for _ in range(cfg.n_slots)]
+    booked[19] = [0]  # 11:48 appointment, arrival at 12:02 within the grace period
+    result = simulate_session(
+        cfg,
+        fixed_interval(),
+        draws([0.0], [5.0], arrival=[14.0]),
+        booked_slots=booked,
+        detail=True,
+    )
+
+    assert result["detail"][0]["start"] == 300.0
+    assert result["lunch_break"] == (240.0, 300.0)
 
 
 def test_ordinary_priority_only_reorders_waiting_patients() -> None:
@@ -206,4 +236,15 @@ def test_generated_service_times_stay_in_configured_bounds() -> None:
     cfg = SessionConfig(requests=10_000)
     service = draw_session(cfg, np.random.default_rng(42), None).service
     assert service.min() >= cfg.service_min == 3.0
-    assert service.max() <= cfg.service_max == 30.0
+    assert service.max() <= cfg.service_max == 15.0
+
+
+def test_rules_have_no_daily_limit_by_default() -> None:
+    for policy in (threshold_rule(0.3), cost_rule(0.5), expected_value_rule()):
+        assert policy([0.9], 1_000)
+
+
+def test_decided_setting_has_no_daily_limit_and_15_minute_consultations() -> None:
+    decisions = json.loads(DECISIONS.read_text(encoding="utf-8"))
+    assert "daily_limit" not in decisions
+    assert decisions["service_simulation_bounds_min"] == [3, 15]

@@ -37,7 +37,6 @@ def paper_templates(has_paper_risk: bool) -> list[Template]:
             16,
             15,
             threshold=0.5,
-            daily_limit=99,
         )
     ]
     if has_paper_risk:
@@ -49,7 +48,6 @@ def paper_templates(has_paper_risk: bool) -> list[Template]:
                 16,
                 15,
                 threshold=0.5,
-                daily_limit=99,
                 risk_key="p_paper",
             )
         )

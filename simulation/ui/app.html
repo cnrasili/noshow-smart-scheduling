@@ -120,7 +120,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 <div id="pThreshold"><label>Risk eşiği <span class="val" id="vThreshold"></span></label><input type="range" id="threshold" min="0.05" max="0.6" step="0.01" value="0.30"></div>
 <div id="pCost"><label>Maliyet oranı r (bekleme / boşta kalma) <span class="val" id="vR"></span></label><input type="range" id="costR" min="0.1" max="3" step="0.1" value="0.5"></div>
 <div id="pLimits" class="grid2"><div><label>Slotta en çok hasta</label><select id="cap"><option>1</option><option selected>2</option><option>3</option></select></div>
-<div><label>Günde overbook slot</label><input type="number" id="limit" min="0" max="99" value="10"></div></div></div>
+</div></div>
 <div class="box"><details><summary>4. Randevu şablonu</summary>
 <div class="grid2"><div><label>Günlük slot sayısı</label><input type="number" id="nSlots" min="4" max="40" value="40"></div><div><label>Slot süresi (dk)</label><input type="number" id="slotMin" min="5" max="60" value="12"></div>
 <div><label>2. hasta ne kadar sonra</label><select id="offset"><option value="0">Aynı anda</option><option value="0.25">Slotun çeyreği</option><option value="0.5">Slotun yarısı</option></select></div>
@@ -134,7 +134,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 <div><label>Muayene değişkenliği (CV)</label><input type="number" id="svcCv" min="0.1" max="1.5" step="0.01" value="0.43"></div>
 <div><label>Geç kalma sapması (dk)</label><input type="number" id="late" min="0" max="20" value="4"></div>
 <div><label>Rastgelelik tohumu</label><input type="number" id="seed" min="0" max="999" value="0"></div></div>
-<div class="hint">50 günlük talep / 40 slot, 20 slot / 25 talep olan 4 saatlik varsayımla aynı %25 ek talep baskısını korur. Randevu etiketleri 12 dakikalık sabit slotlardır; hasta geliş gecikmesi ve muayene süresi tohum kontrollü rastgele üretilir. “Yeni rastgele örnek” başka bir geliş/süre örneği üretir. Muayene süreleri log-normal dağılımdan üretilir (ortalama 10 dk, CV 0,43; Türkiye aile hekimliği anketi: ortalama 10,7 dk, SS 4,64, 3–30 dk); 7,5–12,5 dk tipik aralık, çekilişler 3–30 dk ile sınırlıdır. Veride hekim bilgisi, muayene süresi ve geç kalma yoktur. Sistem tek departmandır (General Practice); kapasite muayene odalarıyla temsil edilir ve bir günün hastaları odalara rastgele dağıtılır. Son iki değer simüle edilir.</div></details></div>
+<div class="hint">50 günlük talep / 40 slot, 20 slot / 25 talep olan 4 saatlik varsayımla aynı %25 ek talep baskısını korur. Randevu etiketleri 12 dakikalık sabit slotlardır; hasta geliş gecikmesi ve muayene süresi tohum kontrollü rastgele üretilir. “Yeni rastgele örnek” başka bir geliş/süre örneği üretir. Muayene süreleri log-normal dağılımdan üretilir (ortalama 10 dk, CV 0,43; Türkiye aile hekimliği anketi: ortalama 10,7 dk, SS 4,64, 3–30 dk); 7,5–12,5 dk tipik aralık, çekilişler 3–15 dk ile sınırlıdır (bir muayene en fazla 15 dk). Veride hekim bilgisi, muayene süresi ve geç kalma yoktur. Sistem tek departmandır (General Practice); kapasite muayene odalarıyla temsil edilir ve bir günün hastaları odalara rastgele dağıtılır. Son iki değer simüle edilir.</div></details></div>
 <div class="box"><h3>6. Acil vaka verisi</h3>
 <div class="hint" id="emergencyHint">Acil vaka kaydı yükleniyor...</div></div>
 <div class="hint" style="margin-bottom:6px">Ayarlar değiştikçe simülasyon kendiliğinden yeniden hesaplanır.</div>
@@ -173,7 +173,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
  <div class="strip-row"><div class="strip-row-head"><b>Sabah</b><span id="amRange"></span></div><div class="stripwrap"><div class="strip" id="stripAM"></div><div class="nowline" id="nowlineAM"></div></div></div>
  <div class="lunch-gap" id="lunchLabel"></div>
  <div class="strip-row"><div class="strip-row-head"><b>Öğleden sonra</b><span id="pmRange"></span></div><div class="stripwrap"><div class="strip" id="stripPM"></div><div class="nowline" id="nowlinePM" style="display:none"></div></div></div>
- <div class="hint" id="noslot" style="margin-top:6px"></div><div class="hint">İki satır aynı odanın tam gününü gösterir. Öğle arasında yeni muayene başlamaz; öğleden sonraki hasta atamaları alt satırda yer alır.</div></div>
+ <div class="hint" id="noslot" style="margin-top:6px"></div><div class="hint">İki satır aynı odanın tam gününü gösterir. 12:00'de bekleyen hastalar öğle arasından önce görülür; sonra gelen hasta 13:00'ü bekler. Öğleden sonraki hasta atamaları alt satırda yer alır.</div></div>
  <div class="d-rooms">
   <div class="card room"><h2>Muayene odası</h2><div id="roomBox"></div></div>
   <div class="card room"><h2>Bekleme alanı</h2><div id="waitBox"></div></div>
@@ -296,9 +296,9 @@ const RULES={none:['Kural yok','Her slota en fazla bir hasta yazılır. Kimse fa
  cost:['Maliyet kuralı','Slotun zaten dolu olma ihtimali 1/(1+r)\'den küçükse bir hasta daha eklenir. r: bekleyen hastanın, boşta kalan odaya göre ne kadar daha kötü olduğu.'],
  ev:['Havayolu kuralı','Slota gelmesi beklenen hasta sayısı 1\'in altındaysa bir hasta daha eklenir (havayolu şirketlerinin mantığı).']};
 const PRESETS=[['Kural yok',{rule:'none'}],['Servis kuralı: eşik %30',{rule:'threshold',threshold:0.30,risk:'rf'}],['Maliyet kuralı r=0,5',{rule:'cost',costR:0.5,risk:'rf'}],
- ['Havayolu kuralı',{rule:'ev',risk:'rf'}],['Makale yöntemi',{rule:'threshold',threshold:0.5,cap:2,limit:99,risk:'paper'}],['Önceki şablon: 32 x 15 dk',{rule:'none',nSlots:32,slotMin:15,requests:40}],
+ ['Havayolu kuralı',{rule:'ev',risk:'rf'}],['Makale yöntemi',{rule:'threshold',threshold:0.5,cap:2,risk:'paper'}],['Önceki şablon: 32 x 15 dk',{rule:'none',nSlots:32,slotMin:15,requests:40}],
  ['Şablon 2: kaydırmalı',{rule:'threshold',threshold:0.40,risk:'rf',nSlots:40,slotMin:12,requests:50,offset:0.5}],['Şablon 3: tampon + geç',{rule:'threshold',threshold:0.30,risk:'rf',nSlots:40,slotMin:12,requests:50,buffer:20,zone:21,zoneEnd:39}]];
-const DEFAULTS={rule:'none',risk:'rf',threshold:0.30,costR:0.5,cap:2,limit:10,nSlots:40,slotMin:12,requests:50,offset:0,buffer:0,zone:0,zoneEnd:0};
+const DEFAULTS={rule:'none',risk:'rf',threshold:0.30,costR:0.5,cap:2,nSlots:40,slotMin:12,requests:50,offset:0,buffer:0,zone:0,zoneEnd:0};
 const RISKIDX={rf:4,lr:5,r1:6,r2:7,r3:8,r4:9,paper:10};
 const SRC_TR={rf:'Rastgele orman',lr:'Lojistik regresyon',r1:'Kural R1: hasta geçmişi',r2:'Kural R2: cinsiyet',r3:'Kural R3: yaş grubu',r4:'Kural R4: birleşik kurallar',paper:'Makale yöntemi (dengelenmiş sınıflandırıcı)'};
 let META,R=null,rule='none',sess=0,ver='r',t=0,playing=false,last=null,sd=null,lastMin=-1,page=0,rows=[],recSess=-1;
@@ -310,12 +310,12 @@ const dayName=iso=>new Date(iso+'T00:00').toLocaleDateString('tr-TR',{weekday:'l
 /* ---------- settings ---------- */
 function setRule(r){rule=r;document.querySelectorAll('#ruleSeg button').forEach(b=>b.classList.toggle('on',b.dataset.r===r));$('ruleHint').textContent=RULES[r][1];
   $('pThreshold').hidden=r!=='threshold';$('pCost').hidden=r!=='cost';$('pLimits').hidden=r==='none';}
-function apply(p){const v={...DEFAULTS,...p};setRule(v.rule);$('risk').value=v.risk;$('threshold').value=v.threshold;$('costR').value=v.costR;$('cap').value=v.cap;$('limit').value=v.limit;
+function apply(p){const v={...DEFAULTS,...p};setRule(v.rule);$('risk').value=v.risk;$('threshold').value=v.threshold;$('costR').value=v.costR;$('cap').value=v.cap;
   $('nSlots').value=v.nSlots;$('slotMin').value=v.slotMin;$('requests').value=v.requests;$('offset').value=String(v.offset);$('buffer').value=v.buffer;$('zone').value=v.zone;$('zoneEnd').value=v.zoneEnd;sync();}
 function sync(){$('vThreshold').textContent='%'+Math.round(Number($('threshold').value)*100);$('vR').textContent=Number($('costR').value).toLocaleString('tr-TR',{minimumFractionDigits:1});
   const s=META.sources[$('risk').value];$('riskHint').textContent=`AUC ${s.auc.toFixed(2).replace('.',',')} (0,5 şans, 1 mükemmel) · ortalama tahmin %${(s.mean*100).toFixed(0)}, gerçek oran %${(META.no_show_rate*100).toFixed(0)}`;}
 function config(){const n=Number;return {day:$('day').value,risk:$('risk').value,
-  rule:{type:rule,threshold:n($('threshold').value),r:n($('costR').value),max_per_slot:n($('cap').value),daily_limit:n($('limit').value)},
+  rule:{type:rule,threshold:n($('threshold').value),r:n($('costR').value),max_per_slot:n($('cap').value)},
   template:{n_slots:n($('nSlots').value),slot_min:n($('slotMin').value),offset:n($('offset').value),buffer:n($('buffer').value)||null,zone_start:n($('zone').value)||null,zone_end:n($('zoneEnd').value)||null},
   session:{requests:n($('requests').value),service_mean:n($('svcMean').value),service_cv:n($('svcCv').value),lateness_sd:n($('late').value),seed:n($('seed').value)}};}
 function syncSavePlanButton(){const all=$('day').value==='all';$('savePlan').disabled=all;
@@ -371,11 +371,11 @@ function kcDraw(D){const pc=v=>'%'+(v*100).toFixed(1).replace('.',','),c2=v=>v.t
 const EF={key:null,data:null,busy:false};
 const EF_COL={none:'#1f2a5a',threshold:'#2563eb',cost:'#d99a00',ev:'#0f9f86'},EF_NAME={none:'Kuralsız',threshold:'Eşik',cost:'Maliyet',ev:'Havayolu'};
 const EF_METRIC={seen:['Görülen hasta','hasta',1],mean_wait:['Ortalama bekleme','dk',1],idle:['Boş oda süresi','dk',0],overtime:['Mesai aşımı','dk',1],utilization:['Oda doluluğu','',1]};
-function efRuleText(sel,p){const lim=`Slot başına en fazla ${p.max_per_slot}, günde en fazla ${p.daily_limit} ek hasta.`;
+function efRuleText(sel,p){const lim=`Slot başına en fazla ${p.max_per_slot} hasta; günlük overbook sınırı yok.`;
   if(sel==='threshold')return `Gelmeme riski %${Math.round(p.threshold*100)} eşiğinin üstündeyse slota ikinci hasta yazılır. `+lim;
   if(sel==='cost')return `Slotun dolu olma olasılığı 1/(1+r) altındaysa hasta eklenir, r = ${String(p.r).replace('.',',')}. `+lim;
   if(sel==='ev')return `Slota gelmesi beklenen hasta sayısı 1'in altındaysa hasta eklenir. `+lim;
-  return 'Simülasyonda kural seçili değil; karşılaştırma için üç kural da ayarlardaki eşik, r ve limitlerle gösteriliyor.';}
+  return 'Simülasyonda kural seçili değil; karşılaştırma için üç kural da ayarlardaki eşik, r ve slot sınırıyla gösteriliyor.';}
 async function efLoad(){const cfg=config(),key=JSON.stringify(cfg);if(EF.key===key&&EF.data){efDraw();return;}if(EF.busy)return;
   EF.busy=true;EF.key=key;$('efKp').innerHTML='';$('efChart').innerHTML='';$('efNote').textContent=`Hesaplanıyor: 3 kural × ${500} eşleştirilmiş gün...`;
   try{const res=await fetch('/api/rule_effect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cfg)});const j=await res.json();if(j.error)throw new Error(j.error);EF.data=j;efDraw();}
@@ -573,7 +573,7 @@ function delta(k,good,v,b){const d=v-b,p=b?100*d/b:null,cls=(Math.abs(d)<1e-9||g
   return {txt:`${d>=0?'+':''}${dec?n1(d):n0(d)} (${p===null?'-':(p>=0?'+':'')+n1(p)+'%'})`,cls};}
 function renderOverview(){const c=R.cfg,rl=c.rule,tp=c.template;
   const dayTxt=c.day==='all'?`27 günün hepsi`:dayName(c.day);
-  const ruleTxt={none:'kural yok',threshold:`eşik %${Math.round(rl.threshold*100)}, slotta en çok ${rl.max_per_slot} hasta, günde ${rl.daily_limit} overbook slot`,cost:`maliyet kuralı r = ${rl.r}, slotta en çok ${rl.max_per_slot} hasta, günde ${rl.daily_limit} overbook slot`,ev:`havayolu kuralı, slotta en çok ${rl.max_per_slot} hasta, günde ${rl.daily_limit} overbook slot`}[rl.type];
+  const ruleTxt={none:'kural yok',threshold:`eşik %${Math.round(rl.threshold*100)}, slotta en çok ${rl.max_per_slot} hasta, günlük sınır yok`,cost:`maliyet kuralı r = ${rl.r}, slotta en çok ${rl.max_per_slot} hasta, günlük sınır yok`,ev:`havayolu kuralı, slotta en çok ${rl.max_per_slot} hasta, günlük sınır yok`}[rl.type];
   $('summary').innerHTML=`<b>${dayTxt}</b>: ${n0(R.baseline.appointments)} gerçek randevu, ${n0(R.baseline.sessions)} oda günlük planına dağıtıldı.<br>Talep varsayımı: oda başına günde ${R.requests} randevu isteği; şablon kapasitesi: ${tp.n_slots} slot x ${tp.slot_min} dk.<br>Risk tahmini: <b>${SRC_TR[c.risk]}</b>. Kural: <b>${ruleTxt}</b>${tp.offset?`, 2. hasta slotun %${tp.offset*100}'i kadar sonra`:''}${tp.buffer?`, ${tp.buffer}. slot boş`:''}${tp.zone_start||tp.zone_end?`, overbook ${tp.zone_start||1}–${tp.zone_end||tp.n_slots}. slotlar arasında`:''}. ${n1(R.seconds)} saniyede hesaplandı.`;
   const k=R.risk;$('riskCards').innerHTML=[['Randevu sayısı',n0(k.n),'gerçek kayıt'],['AUC',k.auc===null?'-':k.auc.toFixed(3).replace('.',','),'sıralama kalitesi'],['Ortalama tahmin','%'+n1(k.mean_risk*100),'gerçek oran %'+n1(k.no_show_rate*100)],['En yüksek risk','%'+Math.round(k.max_risk*100),'en riskli hasta']]
     .concat(k.flagged_share!==undefined?[['Eşiğin üstündekiler','%'+n1(k.flagged_share*100),'kural yalnız bunlara işler']]:[]).map(x=>`<div class="kc"><h4>${x[0]}</h4><div class="v">${x[1]}</div><div class="s">${x[2]}</div></div>`).join('');
@@ -665,7 +665,7 @@ async function init(){META=await (await fetch('/api/meta')).json();if(META.error
   $('risk').innerHTML=Object.entries(META.sources).map(([k,s])=>`<option value="${k}">${SRC_TR[k]} (AUC ${s.auc.toFixed(2).replace('.',',')})</option>`).join('');
   $('ruleSeg').innerHTML=Object.entries(RULES).map(([k,v])=>`<button data-r="${k}">${v[0]}</button>`).join('');document.querySelectorAll('#ruleSeg button').forEach(b=>b.onclick=()=>setRule(b.dataset.r));
   $('presets').innerHTML=PRESETS.map((p,i)=>`<button class="pre" data-i="${i}">${p[0]}</button>`).join('');document.querySelectorAll('#presets button').forEach(b=>b.onclick=()=>{apply(PRESETS[b.dataset.i][1]);run();});
-  ['threshold','costR','risk'].forEach(id=>$(id).oninput=sync);['day','risk','cap','limit','nSlots','slotMin','offset','buffer','zone','zoneEnd','requests','svcMean','svcCv','late','seed','threshold','costR'].forEach(id=>$(id).addEventListener('change',schedule));
+  ['threshold','costR','risk'].forEach(id=>$(id).oninput=sync);['day','risk','cap','nSlots','slotMin','offset','buffer','zone','zoneEnd','requests','svcMean','svcCv','late','seed','threshold','costR'].forEach(id=>$(id).addEventListener('change',schedule));
   document.querySelectorAll('#ruleSeg button').forEach(b=>b.addEventListener('click',schedule));
   $('tabD').onclick=()=>{if(R&&R.cfg.day!=='all'){showStats(false);$('viewD').hidden=false;$('viewO').hidden=true;$('tabD').classList.add('on');$('tabO').classList.remove('on');}else $('status').textContent='Oda görünümü için tek bir gün seçip "Uygula ve çalıştır"a basın.';};
   $('tabO').onclick=()=>{if(R){showStats(false);$('viewD').hidden=true;$('viewO').hidden=false;$('tabO').classList.add('on');$('tabD').classList.remove('on');}};

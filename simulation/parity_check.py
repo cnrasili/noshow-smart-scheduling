@@ -39,10 +39,8 @@ def main() -> int:
         if not risks:
             sim = True  # the simulation books an empty slot without asking the policy
         else:
-            # The service has no daily limit; one above the overbooks so far never binds
-            sim = cs.threshold_rule(threshold, max_per_slot=capacity, daily_limit=used + 1)(
-                risks, used
-            )
+            # Neither the service nor the simulation has a daily limit
+            sim = cs.threshold_rule(threshold, max_per_slot=capacity)(risks, used)
         if service != sim:
             mismatches.append((risks, capacity, used, threshold, service, sim))
     print(f"{total} random slots compared: {len(mismatches)} differences")
