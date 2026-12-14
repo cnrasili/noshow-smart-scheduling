@@ -39,7 +39,7 @@ const agenda = (_: unknown, url: URL): AgendaDay[] => {
     key <= url.searchParams.get('date_to')!;
     key = addDays(key, 1)
   ) {
-    days.push({ date: key, slot_count: 16, appointments: [] })
+    days.push({ date: key, slot_count: 20, appointments: [] })
   }
   return days
 }
@@ -78,8 +78,8 @@ describe('department panel', () => {
   it("shows today's program in waiting, attended and missed columns", async () => {
     backend([
       calendarSlot(1, TODAY, '08:00', [appointment(10, '1421986987763')]),
-      calendarSlot(2, TODAY, '08:15', [appointment(11, '93779.52927', true)]),
-      calendarSlot(3, TODAY, '08:30', []),
+      calendarSlot(2, TODAY, '08:12', [appointment(11, '93779.52927', true)]),
+      calendarSlot(3, TODAY, '08:24', []),
     ])
     renderApp('/departman')
 
@@ -129,8 +129,8 @@ describe('department panel', () => {
   it('offers "Gelmedi" only once the appointment time has come', async () => {
     clockAt('10:00')
     backend([
-      calendarSlot(1, TODAY, '09:45', [appointment(10, '1421986987763')]),
-      calendarSlot(2, TODAY, '11:45', [appointment(11, '93779.52927')]),
+      calendarSlot(1, TODAY, '09:48', [appointment(10, '1421986987763')]),
+      calendarSlot(2, TODAY, '11:48', [appointment(11, '93779.52927')]),
     ])
     renderApp('/departman')
 

@@ -19,7 +19,7 @@ function slot(id: number, day: string, clock: string, extra: Partial<Slot> = {})
   return {
     id,
     start_at: start,
-    end_at: new Date(new Date(start).getTime() + 15 * 60_000).toISOString(),
+    end_at: new Date(new Date(start).getTime() + 12 * 60_000).toISOString(),
     available: true,
     booked_by_me: false,
     ...extra,
@@ -27,7 +27,7 @@ function slot(id: number, day: string, clock: string, extra: Partial<Slot> = {})
 }
 
 const FREE = slot(11, MONDAY, '08:00')
-const FULL = slot(12, MONDAY, '08:15', { available: false })
+const FULL = slot(12, MONDAY, '08:12', { available: false })
 const MINE = slot(13, TUESDAY, '08:00', { available: false, booked_by_me: true })
 const SLOTS = [FREE, FULL, MINE]
 
@@ -71,10 +71,10 @@ describe('booking', () => {
 
     expect(cell(MONDAY, '08:00')).toHaveAccessibleName(`${formatLongDate(MONDAY)} 08:00: Müsait`)
     expect(cell(MONDAY, '08:00')).toBeEnabled()
-    expect(cell(MONDAY, '08:15')).toHaveAccessibleName(`${formatLongDate(MONDAY)} 08:15: Dolu`)
-    expect(cell(MONDAY, '08:15')).toBeDisabled()
+    expect(cell(MONDAY, '08:12')).toHaveAccessibleName(`${formatLongDate(MONDAY)} 08:12: Dolu`)
+    expect(cell(MONDAY, '08:12')).toBeDisabled()
     expect(cell(TUESDAY, '08:00')).toHaveTextContent('Randevum')
-    expect(cell(TUESDAY, '08:15')).toHaveAccessibleName(`${formatLongDate(TUESDAY)} 08:15: Kapalı`)
+    expect(cell(TUESDAY, '08:12')).toHaveAccessibleName(`${formatLongDate(TUESDAY)} 08:12: Kapalı`)
     // Nothing about extra appointments, risks or doctors reaches the patient
     expect(document.body.textContent).not.toMatch(/Ek randevu|risk|\bHekim\b|Branş/i)
     expect(calls.find((c) => c.path === '/slots')?.search).toBe(
@@ -170,7 +170,7 @@ describe('booking', () => {
   })
 
   it('marks the other times of a day with an own booking as not available', async () => {
-    const sameDay = slot(14, TUESDAY, '08:15')
+    const sameDay = slot(14, TUESDAY, '08:12')
     fakeBackend({
       ...signIn(PATIENT),
       'GET /slots': (_, url) =>
@@ -178,11 +178,11 @@ describe('booking', () => {
     })
     await openBooking()
 
-    expect(cell(TUESDAY, '08:15')).toHaveAccessibleName(
-      `${formatLongDate(TUESDAY)} 08:15: Müsait değil, bu gün randevunuz var`,
+    expect(cell(TUESDAY, '08:12')).toHaveAccessibleName(
+      `${formatLongDate(TUESDAY)} 08:12: Müsait değil, bu gün randevunuz var`,
     )
-    expect(cell(TUESDAY, '08:15')).toBeDisabled()
-    expect(cell(TUESDAY, '08:15')).toHaveTextContent('')
+    expect(cell(TUESDAY, '08:12')).toBeDisabled()
+    expect(cell(TUESDAY, '08:12')).toHaveTextContent('')
     expect(cell(MONDAY, '08:00')).toBeEnabled()
     expect(
       screen.getByText(
@@ -199,7 +199,7 @@ describe('booking', () => {
       'GET /slots': (_, url) => {
         const from = url.searchParams.get('date_from')
         // This week has only a full time and a day with an own booking
-        if (from === MONDAY) return [FULL, MINE, slot(14, TUESDAY, '08:15')]
+        if (from === MONDAY) return [FULL, MINE, slot(14, TUESDAY, '08:12')]
         return from === nextMonday ? [later] : []
       },
     })
@@ -256,9 +256,34 @@ describe('booking', () => {
     })
     await openBooking()
 
-    expect(cell(MONDAY, '08:15')).toBeDisabled()
+    expect(cell(MONDAY, '08:12')).toBeDisabled()
     expect(screen.getByRole('button', { name: '‹ Önceki hafta' })).toBeDisabled()
     expect(calls.filter((c) => c.path === '/slots')).toHaveLength(8)
+  })
+
+  it('lists a week with 12- and 15-minute days in time order', async () => {
+    // Days opened before the 12-minute default keep their 15-minute slots for a while
+    fakeBackend({
+      ...signIn(PATIENT),
+      'GET /slots': (_, url) =>
+        url.searchParams.get('date_from') === MONDAY
+          ? [
+              slot(31, MONDAY, '08:00'),
+              slot(32, MONDAY, '08:12'),
+              slot(33, MONDAY, '08:24'),
+              slot(41, TUESDAY, '08:00'),
+              slot(42, TUESDAY, '08:15'),
+            ]
+          : [],
+    })
+    await openBooking()
+
+    const rows = [...document.querySelectorAll('.wk .t')].map((time) => time.textContent)
+    expect(rows).toEqual(['08:00', '08:12', '08:15', '08:24'])
+    expect(cell(MONDAY, '08:12')).toBeEnabled()
+    expect(cell(MONDAY, '08:15')).toHaveAccessibleName(`${formatLongDate(MONDAY)} 08:15: Kapalı`)
+    expect(cell(TUESDAY, '08:15')).toBeEnabled()
+    expect(cell(TUESDAY, '08:12')).toHaveAccessibleName(`${formatLongDate(TUESDAY)} 08:12: Kapalı`)
   })
 
   it('browses the following weeks but not the past', async () => {
