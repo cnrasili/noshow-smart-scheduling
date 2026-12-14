@@ -66,6 +66,34 @@ def test_grace_period_includes_deadline_and_rejects_after_it() -> None:
     assert after_deadline["late_rejected"] == 1
 
 
+def test_noon_consultation_finishes_before_fixed_1300_return() -> None:
+    cfg = SessionConfig(
+        n_slots=40,
+        slot_min=12.0,
+        lunch_after_min=240.0,
+        lunch_duration_min=60.0,
+        requests=2,
+    )
+    booked = [[] for _ in range(cfg.n_slots)]
+    booked[19] = [0, 1]  # both have the 11:48 appointment
+    result = simulate_session(
+        cfg,
+        fixed_interval(),
+        draws([0.0, 0.0], [17.0, 5.0]),
+        booked_slots=booked,
+        detail=True,
+    )
+
+    rows = {row["patient"]: row for row in result["detail"]}
+    assert rows[0]["end"] == 245.0  # 12:05; the active consultation is not interrupted
+    assert rows[1]["start"] == 300.0  # the clinician returns at 13:00
+    assert result["max_wait"] == 72.0  # this edge case must be reported as a 60-minute breach
+    assert result["lunch_break"] == (245.0, 300.0)
+    assert result["planned_min"] == 485.0
+    assert result["idle"] == 463.0
+    assert result["utilization"] == 22.0 / 485.0
+
+
 def test_ordinary_priority_only_reorders_waiting_patients() -> None:
     cfg = SessionConfig(n_slots=1, requests=3)
     result = simulate_session(

@@ -92,6 +92,26 @@ def threshold_rule(threshold: float, max_per_slot: int = 2, daily_limit: int = 5
     return allow
 
 
+def lunch_break_after_noon_work(
+    busy: list[tuple[float, float]], lunch: tuple[float, float] | None
+) -> tuple[float, float] | None:
+    """Delay the lunch start until an active noon consultation and its interruptions finish."""
+    if lunch is None:
+        return None
+    start, end = lunch
+    intervals = sorted((begin, finish) for begin, finish in busy if finish > begin)
+    for index, (begin, finish) in enumerate(intervals):
+        if begin <= start < finish:
+            occupied_until = finish
+            for next_begin, next_finish in intervals[index + 1 :]:
+                if next_begin > occupied_until + 1e-9:
+                    break
+                occupied_until = max(occupied_until, next_finish)
+            delayed_start = min(occupied_until, end)
+            return (delayed_start, end) if delayed_start < end else None
+    return lunch
+
+
 def cost_rule(r: float, max_per_slot: int = 2, daily_limit: int = 5, capacity: int = 1) -> Policy:
     """Cost-based rule R5-A: add a patient if P(shows >= C) < 1/(1+r)."""
 
@@ -346,16 +366,19 @@ def simulate_session(
 
     session_end = cfg.session_wall_min
     last_end = max((e for _, e in busy), default=0.0)
-    work_intervals = [(0.0, lunch[0]), (lunch[1], session_end)] if lunch else [(0.0, session_end)]
+    actual_lunch = lunch_break_after_noon_work(busy, lunch)
+    if actual_lunch:
+        work_intervals = [(0.0, actual_lunch[0]), (actual_lunch[1], session_end)]
+    else:
+        work_intervals = [(0.0, session_end)]
+    planned_work_min = sum(end - start for start, end in work_intervals)
     busy_in_session = sum(
         max(0.0, min(end, interval_end) - max(start, interval_start))
         for start, end in busy
         for interval_start, interval_end in work_intervals
     )
-    busy_excluding_lunch = sum(
-        end - start - (max(0.0, min(end, lunch[1]) - max(start, lunch[0])) if lunch else 0.0)
-        for start, end in busy
-    )
+    # work after closing time counts as busy time, as on the service's KPI screen
+    busy_after_close = sum(max(0.0, end - max(start, session_end)) for start, end in busy)
     result = {
         "booked": sum(len(b) for b in slots),
         "seen": seen,
@@ -364,9 +387,13 @@ def simulate_session(
         "late_rejected": len(late_rejected),
         "mean_wait": float(np.mean(waits)) if waits else 0.0,
         "max_wait": float(np.max(waits)) if waits else 0.0,
-        "idle": cfg.session_min - busy_in_session,  # excludes the lunch break
+        "idle": planned_work_min - busy_in_session,
         "overtime": max(0.0, last_end - session_end),
-        "utilization": busy_excluding_lunch / cfg.session_min,
+        "utilization": (busy_in_session + busy_after_close) / planned_work_min
+        if planned_work_min
+        else 0.0,
+        "planned_min": planned_work_min,
+        "lunch_break": actual_lunch,
         "emergency": emergency_result,
     }
     if detail:

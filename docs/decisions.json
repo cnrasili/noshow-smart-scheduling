@@ -7,7 +7,8 @@
     "decision_tree": {"max_depth": 4, "min_samples_leaf": 200, "random_state": 42}
   },
   "model_version": "v1",
-  "wait_limit_min": 15,
+  "mean_wait_target_min": 15,
+  "individual_wait_limit_min": 60,
   "rule": "threshold",
   "threshold": 0.30,
   "daily_limit": 5,
@@ -30,7 +31,7 @@
     "status": "reviewed",
     "by": "advisor",
     "date": "2026-12-06",
-    "note": "face validity of the scenario (section 6); whether the 15 min limit applies to the mean or to every patient is an open question for the advisor; the switch from 15-min slots and a 7.5-min consultation to 12-min slots and a 10-min consultation (14 Dec 2026) awaits the advisor's confirmation"
+    "note": "face validity of the scenario (section 6); advisor feedback confirmed the current consultation distribution and values; decisions on 14 Dec 2026: mean waiting time below 15 min, individual waiting time at or below 60 min, and an active noon consultation finishes before lunch; clinician returns at 13:00"
   },
   "deadline": "2026-12-16"
 }

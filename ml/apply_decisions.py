@@ -77,7 +77,12 @@ def decision_rows(d: dict) -> list[tuple[str, str, str]]:
         approval += f"; {a['note']}"
     return [
         ("1. Model (#7)", model, "Team"),
-        ("2. Longest mean wait", f"{d['wait_limit_min']} min (outpatient clinic)", "Team"),
+        (
+            "2. Waiting-time criteria",
+            f"Mean wait < {d['mean_wait_target_min']} min; individual wait ≤ "
+            f"{d['individual_wait_limit_min']} min",
+            "Team + advisor",
+        ),
         (
             "3. Rule setting (#8)",
             f"Threshold {round(100 * d['threshold'])}%, overbook limit {d['daily_limit']} "
@@ -91,7 +96,7 @@ def decision_rows(d: dict) -> list[tuple[str, str, str]]:
             f"simulation draws capped at {d['service_simulation_bounds_min'][0]:g}–"
             f"{d['service_simulation_bounds_min'][1]:g} min); "
             f"{d['slot_min']:g}-min slots x {d['n_slots']} (project scenario)",
-            "Team",
+            "Team + advisor",
         ),
         (
             "5. Single-doctor rule (#61)",

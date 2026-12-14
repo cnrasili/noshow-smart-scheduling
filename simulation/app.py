@@ -273,6 +273,7 @@ def empty_acc():
         "late_rejected": 0,
         "noslot": 0,
         "wait_min": 0.0,
+        "max_wait": 0.0,
         "idle_min": 0.0,
         "ot_min": 0.0,
         "busy": 0.0,
@@ -289,12 +290,14 @@ def add(acc, r, n_requests, session_min):
     acc["late_rejected"] += r["late_rejected"]
     acc["noslot"] += r["deferred"]
     acc["wait_min"] += r["mean_wait"] * r["seen"]
+    acc["max_wait"] = max(acc["max_wait"], r["max_wait"])
     acc["idle_min"] += r["idle"]
     acc["ot_min"] += r["overtime"]
-    acc["busy"] += r["utilization"] * session_min
+    planned_min = r.get("planned_min", session_min)
+    acc["busy"] += r["utilization"] * planned_min
     acc["ob_slots"] += r["overbooked_slots"]
     acc["sessions"] += 1
-    acc["planned_min"] += session_min
+    acc["planned_min"] += planned_min
 
 
 def kpis(a):
@@ -305,6 +308,7 @@ def kpis(a):
         "late_rejected": a["late_rejected"],
         "noslot": a["noslot"],
         "wait": a["wait_min"] / max(a["seen"], 1),
+        "max_wait": a["max_wait"],
         "wait_h": a["wait_min"] / 60,
         "idle_h": a["idle_min"] / 60,
         "ot_h": a["ot_min"] / 60,
@@ -891,11 +895,16 @@ def meta() -> dict:
     dates = sorted(d["AppointmentDay"].unique())
     aucs = {k: float(roc_auc_score(d["y"], d[col])) for k, (col, _) in SOURCES.items()}
     means = {k: float(d[col].mean()) for k, (col, _) in SOURCES.items()}
+    decisions = json.loads((HERE.parent / "docs" / "decisions.json").read_text(encoding="utf-8"))
     return {
         "dates": [pd.Timestamp(x).strftime("%Y-%m-%d") for x in dates],
         "synthetic_emergency_events": synthetic_emergency_events(),
         "records": int(len(d)),
         "no_show_rate": float(d["y"].mean()),
+        "waiting_criteria": {
+            "mean_wait_target_min": decisions["mean_wait_target_min"],
+            "individual_wait_limit_min": decisions["individual_wait_limit_min"],
+        },
         "sources": {
             k: {"label": lab, "auc": aucs[k], "mean": means[k]} for k, (_, lab) in SOURCES.items()
         },
