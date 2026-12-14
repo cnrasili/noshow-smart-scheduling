@@ -25,9 +25,9 @@ The definitions follow `docs/kpi-definitions.md` and are the same on both sides.
 | Show-up / no-show | **Measured** (110,521 real appointments) | Kaggle data | — |
 | Log-normal consultation time, mean parameter 10 min (typical 7.5–12.5; simulated 3–15 min) | **Decision** (project manager, 14 Dec 2026: one consultation at most 15 min) | `docs/decisions.json` | Scenario values; not a local statistical fit |
 | Threshold 30%, no daily limit, max 2 patients per slot | **Decision** (team; no daily limit since 14 Dec 2026) | `docs/decisions.json` | Same rule in the analytical sessions and the full-day screen |
-| Mean wait below 15 min; individual wait no more than 60 min | **Decision** (advisor, 14 Dec 2026) | `decisions.json` | Mean and individual limits are checked separately |
+| Mean wait below 15 min; individual wait no more than 60 min | **Decision** (advisor, 9 Dec 2026, #101) | `decisions.json` | Mean and individual limits are checked separately |
 | Slots of 12 min, 20 slots (4 hours) | **Decision** (team; advisor reviewed the scenario) | `docs/decisions.json` | Full-day default is 40 slots × 12 min; not a Turkey-wide standard |
-| Consultation variability 0.43 | **Decision** (advisor feedback, 14 Dec 2026) | `docs/decisions.json` | Log-normal duration remains a scenario, not a local statistical fit |
+| Consultation variability 0.43 | **Decision** (project manager, 14 Dec 2026) | `docs/decisions.json` | Log-normal duration remains a scenario, not a local statistical fit |
 | Lateness deviation 4 min | Assumption | `SessionConfig` | The dataset has no arrival times; it cannot be measured |
 | Demand: number of slots + 5 requests (25 analytical; 50 full-day) | Assumption | `SessionConfig` | The data has no times, so the daily demand cannot be related to the slots |
 | Number of clinic rooms (sessions) | Decision: the single-doctor rule is **not applied**; the system is one department (General Practice) | #61 | A day's appointments are dealt to the department's clinic-room sessions; results are per session, and the number of rooms is an assumption |

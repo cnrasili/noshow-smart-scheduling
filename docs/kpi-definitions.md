@@ -1,6 +1,6 @@
 # KPI Definitions
 
-**Status:** KPI definitions were agreed on the IEN side on 17 October 2026 (PR #62). The advisor reviewed the scenario for face validity on 6 December 2026 and confirmed the waiting-time criteria and lunch handling on 14 December 2026. Session values below are simulation scenarios, not measured characteristics of a specific clinic.
+**Status:** KPI definitions were agreed on the IEN side on 17 October 2026 (PR #62). The advisor reviewed the scenario for face validity on 6 December 2026 and answered the waiting-time and lunch questions on 9 December 2026 (#101). Session values below are simulation scenarios, not measured characteristics of a specific clinic.
 
 The simulation and the KPI screen of the admin service use the same KPI definitions.
 
@@ -28,8 +28,8 @@ The system is one department (General Practice); no physician is named or assign
 | Late-arrival grace | 15 minutes after the scheduled slot; the exact boundary is included | Team decision: an 08:00 appointment arriving at 08:15 remains eligible; a later arrival is rejected. A patient who arrives within the grace period keeps their place in the waiting queue. |
 | Booking requests | 50 per 40-slot clinic day (10 additional requests; 25% above slot capacity) | Extends the 25 requests / 20 slots four-hour assumption across two blocks, preserving the same demand pressure as the earlier 20 / 16 and 40 / 32 settings. This is not an observed clinic demand estimate. |
 | Daily overbook limit | None | Decision of 14 December 2026 (#101, task 4): the analytical sessions, the experiments and the interactive screen apply only the threshold and the slot capacity, like the booking service. |
-| Mean waiting target | Below 15 minutes | Advisor decision (14 December 2026); the limit applies to the average, not to each patient. This is a project criterion, not a universal clinical standard. |
-| Maximum individual wait | 60 minutes | Advisor decision (14 December 2026). Individual patients may wait more than 15 minutes, but not more than 60 minutes. |
+| Mean waiting target | Below 15 minutes | Advisor decision (9 December 2026, #101); the limit applies to the average, not to each patient. This is a project criterion, not a universal clinical standard. |
+| Maximum individual wait | 60 minutes | Advisor decision (9 December 2026, #101). Individual patients may wait more than 15 minutes, but not more than 60 minutes. |
 | Priority patients | Ranks 1–11 order patients who are waiting. Only an explicitly flagged life-threatening emergency interrupts active service; the patient resumes remaining service ahead of ordinary waiting patients. Rank 1 alone does not preempt. | Team-supplied categories. The public dataset has no priority-group field; interruption and rank behavior use synthetic inputs and are not part of the prediction model or ordinary result estimates. Advisor feedback on 6 December 2026 accepted the scenario rule. |
 
 The generated consultation draw is capped at 3–15 minutes. The 7.5–12.5 minute band is typical, not a hard range. The interactive simulation maps synthetic appointments across 08:00–17:00. A consultation already in progress at 12:00 is not interrupted, and the patients already waiting at 12:00 are seen before the break (#101): the clinician then starts the lunch break and returns at 13:00. If no patient is in consultation or waiting at 12:00, lunch starts at 12:00. A patient who becomes ready after 12:00 starts after 13:00. Time spent on consultations after 12:00 counts as busy work time, not lunch or idle time. The actual break can therefore be shorter than one hour. Synthetic appointment times are separate from historical appointment dates. Earlier four-hour experiment and validation outputs have not been recomputed as full-day results.
@@ -40,5 +40,5 @@ The web booking application's slot length is maintained by the CEN issue; this d
 
 ## Remaining validation work
 
-- The advisor said on 6 December 2026 that the scenario reflects the target clinic and that the consultation-time distribution and values are suitable. The waiting criteria and lunch handling were confirmed on 14 December 2026. Actual local measurements and statistical fit remain unverified.
+- The advisor said on 6 December 2026 that the scenario reflects the target clinic and that the consultation-time distribution and the values of that date are suitable; the current values (mean 10 min, CV 0.43, draws 3–15 min) are the project manager's decision of 14 December 2026. The waiting criteria and lunch handling come from the advisor's answers of 9 December 2026 (#101). Actual local measurements and statistical fit remain unverified.
 - The advisor selected 12:00–13:00 as the lunch window. The app stores an 08:00-based synthetic slot time in a separate row for each explicitly saved run; these values do not alter historical appointment dates, model features, or non-simulation calculations.
