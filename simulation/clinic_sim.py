@@ -377,6 +377,8 @@ def simulate_session(
         for start, end in busy
         for interval_start, interval_end in work_intervals
     )
+    # work after closing time counts as busy time, as on the service's KPI screen
+    busy_after_close = sum(max(0.0, end - max(start, session_end)) for start, end in busy)
     result = {
         "booked": sum(len(b) for b in slots),
         "seen": seen,
@@ -387,7 +389,9 @@ def simulate_session(
         "max_wait": float(np.max(waits)) if waits else 0.0,
         "idle": planned_work_min - busy_in_session,
         "overtime": max(0.0, last_end - session_end),
-        "utilization": busy_in_session / planned_work_min if planned_work_min else 0.0,
+        "utilization": (busy_in_session + busy_after_close) / planned_work_min
+        if planned_work_min
+        else 0.0,
         "planned_min": planned_work_min,
         "lunch_break": actual_lunch,
         "emergency": emergency_result,
