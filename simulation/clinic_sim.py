@@ -26,17 +26,17 @@ import simpy
 # --------------------------------------------------------------------------- configuration
 @dataclass(frozen=True)
 class SessionConfig:
-    n_slots: int = 16  # slots in the session
-    slot_min: float = 15.0  # slot length (minutes)
+    n_slots: int = 20  # slots in the session (4 hours of 12-minute slots)
+    slot_min: float = 12.0  # slot length (minutes)
     lunch_after_min: float | None = None  # active minutes after session start
     lunch_duration_min: float = 60.0
-    service_mean: float = 7.5  # log-normal mean parameter before the configured bounds
-    service_cv: float = 0.5  # coefficient of variation of consultation time
+    service_mean: float = 10.0  # log-normal mean parameter before the configured bounds
+    service_cv: float = 0.43  # coefficient of variation (Turkish survey: SD 4.64 / mean 10.7)
     service_min: float = 3.0  # simulation lower bound (minutes)
-    service_max: float = 15.0  # simulation upper bound (minutes)
-    arrival_grace_min: float = 15.0  # a patient may arrive through the end of the slot
+    service_max: float = 30.0  # simulation upper bound (minutes; survey range 3-30)
+    arrival_grace_min: float = 15.0  # a patient may arrive up to 15 minutes after the slot start
     punctuality_sd: float = 4.0  # sd of arrival offset around the slot start (minutes)
-    extra_requests: int = 4  # booking requests beyond the number of slots (demand pressure)
+    extra_requests: int = 5  # booking requests beyond the number of slots (25 % demand pressure)
     risk_alpha: float = 2.0  # Beta(a, b) no-show risk of a patient; mean = a / (a + b)
     risk_beta: float = 8.0
     requests: int | None = None  # booking requests per session; default n_slots + extra_requests
@@ -80,7 +80,7 @@ def fixed_interval() -> Policy:
     return lambda booked, overbooks: False
 
 
-def threshold_rule(threshold: float, max_per_slot: int = 2, daily_limit: int = 4) -> Policy:
+def threshold_rule(threshold: float, max_per_slot: int = 2, daily_limit: int = 5) -> Policy:
     """Same logic as overbooking-service rules.decide.
 
     Overbook only if every booked patient is risky.
@@ -92,7 +92,7 @@ def threshold_rule(threshold: float, max_per_slot: int = 2, daily_limit: int = 4
     return allow
 
 
-def cost_rule(r: float, max_per_slot: int = 2, daily_limit: int = 4, capacity: int = 1) -> Policy:
+def cost_rule(r: float, max_per_slot: int = 2, daily_limit: int = 5, capacity: int = 1) -> Policy:
     """Cost-based rule R5-A: add a patient if P(shows >= C) < 1/(1+r)."""
 
     def q(booked: Sequence[float]) -> float:
@@ -107,7 +107,7 @@ def cost_rule(r: float, max_per_slot: int = 2, daily_limit: int = 4, capacity: i
     return allow
 
 
-def expected_value_rule(max_per_slot: int = 2, daily_limit: int = 4, capacity: int = 1) -> Policy:
+def expected_value_rule(max_per_slot: int = 2, daily_limit: int = 5, capacity: int = 1) -> Policy:
     """Airline-style baseline R5-B (docs/formulas/overbooking.md).
 
     Add a patient while the expected number of arrivals of the slot stays below its capacity

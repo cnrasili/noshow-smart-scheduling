@@ -9,8 +9,8 @@ This file is the **single record** of the project's decisions. The machine-reada
 |---|---|---|
 | 1. Model (#7) | Random forest (final); Decision tree for comparison under `ml/models/candidates/` | Team |
 | 2. Longest mean wait | 15 min (outpatient clinic) | Team |
-| 3. Rule setting (#8) | Threshold 30%, overbook limit 4 per 16-slot analytical session, at most 2 patients per slot | Team |
-| 4. Consultation time (#9) | Mean parameter 7.5 min (typical 5–10; simulation draws capped at 3–15 min); 15-min slots x 16 (project scenario) | Team |
+| 3. Rule setting (#8) | Threshold 30%, overbook limit 5 per 20-slot analytical session, at most 2 patients per slot | Team |
+| 4. Consultation time (#9) | Mean parameter 10 min (typical 7.5–12.5; simulation draws capped at 3–30 min); 12-min slots x 20 (project scenario) | Team |
 | 5. Single-doctor rule (#61) | Not applied; main README scope: one department, no physician named or assigned | Team |
 | 5b. Unit | The department: `Department` = General Practice (in every row of the cleaned data); no physician | Team |
 | 6. Reminder | Live A/B test + hypothetical scenario | Team |
@@ -18,7 +18,7 @@ This file is the **single record** of the project's decisions. The machine-reada
 | 8. Model delivery | Under `ml/models/` (selected model); reached `main` with PR #65 | IEN + CEN |
 | 9. Keeping the model current | CEN2 connects to the model through the API | CEN2 |
 | 10. Deadline | 2026-12-16 | Team |
-| 11. Simulation assumptions and the 15 min limit | Reviewed by the advisor on 2026-12-06; face validity of the scenario (section 6); whether the 15 min limit applies to the mean or to every patient is an open question for the advisor | Team + advisor |
+| 11. Simulation assumptions and the 15 min limit | Reviewed by the advisor on 2026-12-06; face validity of the scenario (section 6); whether the 15 min limit applies to the mean or to every patient is an open question for the advisor; the switch from 15-min slots and a 7.5-min consultation to 12-min slots and a 10-min consultation (14 Dec 2026) awaits the advisor's confirmation | Team + advisor |
 | 12. End-to-end test and final demo | Not an IEN task; separate work together with CEN | CEN |
 <!-- DECISIONS:END -->
 
@@ -140,3 +140,7 @@ This is advisor face-validity feedback, not a statistical fit to measured local 
 ## 7. Parameter source review (1 December 2026)
 
 The Turkish family-practice survey reports a mean consultation time of 10.7 minutes, SD 4.64, and range 3–30 minutes. SD/mean is approximately 0.43, close to the project's rounded CV 0.5; its survey setting and 14.9% response rate do not validate the project's lower 7.5-minute mean or 3–15-minute simulation cap. A US primary-care cohort studied 15-minute appointment lengths, but that does not establish a Turkish schedule standard. The 4-minute punctuality SD, 20 requests per session, and 15-minute mean-wait criterion remain explicit project assumptions. See docs/kpi-definitions.md for sources and scope.
+
+## 8. Slot length and consultation time (14 December 2026)
+
+The template changed from 15-minute slots with a 7.5-minute mean consultation to 12-minute slots with a 10-minute mean consultation (CV 0.43, draws capped at 3–30 minutes), following the Turkish family-practice survey in section 7. With the 15-minute slot twice the mean consultation, about 83% of the room's idle time came from the template and 17% from no-shows, so under fixed-interval booking the room stood idle about 60% of the session; overbooking can only recover the no-show part. A four-hour session now has 20 slots, 25 booking requests (the same 25% excess demand) and a daily limit of 5; a full clinic day has 40 slots, 50 requests and up to 10 overbooked slots. Threshold 30%, at most 2 patients per slot and the 15-minute late-arrival grace are unchanged. The new results are in docs/results-summary.md. The change awaits the advisor's confirmation. The overbooking service's `kpi.service_minutes` (7.5) and the web backend's slot length (`SLOT_MINUTES`, default 15) are CEN settings and are not changed here.

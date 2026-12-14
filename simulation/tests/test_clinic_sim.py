@@ -33,7 +33,7 @@ def draws(
 
 
 def test_analytical_kpis_for_one_punctual_patient() -> None:
-    cfg = SessionConfig(n_slots=1, requests=1)
+    cfg = SessionConfig(n_slots=1, slot_min=15.0, requests=1)
     result = simulate_session(cfg, fixed_interval(), draws([0.0], [5.0]))
     assert result["seen"] == 1
     assert result["mean_wait"] == 0.0
@@ -86,7 +86,7 @@ def test_ordinary_priority_only_reorders_waiting_patients() -> None:
 
 
 def test_life_threatening_emergency_pauses_and_resumes_consultation() -> None:
-    cfg = SessionConfig(n_slots=1, requests=3)
+    cfg = SessionConfig(n_slots=1, slot_min=15.0, requests=3)
     result = simulate_session(
         cfg,
         threshold_rule(0.0, max_per_slot=3, daily_limit=2),
@@ -177,5 +177,5 @@ def test_extra_bookings_only_marks_added_patients_including_no_shows() -> None:
 def test_generated_service_times_stay_in_configured_bounds() -> None:
     cfg = SessionConfig(requests=10_000)
     service = draw_session(cfg, np.random.default_rng(42), None).service
-    assert service.min() >= 3.0
-    assert service.max() <= 15.0
+    assert service.min() >= cfg.service_min == 3.0
+    assert service.max() <= cfg.service_max == 30.0

@@ -67,7 +67,7 @@ def main() -> None:
         },
     )
 
-    cfg = SessionConfig()
+    cfg = SessionConfig(n_slots=16, requests=20)  # 4 requests more than slots, daily limit 4
     no_risk = simulate_session(
         cfg,
         threshold_rule(0.30, daily_limit=4),
