@@ -166,7 +166,7 @@ The default consultation length is the simulation's mean service time.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `kpi.service_minutes` | 7.5 | Consultation length in minutes |
+| `kpi.service_minutes` | 10 | Consultation length in minutes |
 | `kpi.session` | `slots` | Session definition: `slots` or `schedule`; the final choice belongs to the session parameters decided with the simulation side |
 
 `tests/test_kpi_simulation.py` keeps the replay on the simulation's definitions: with patients on time and a fixed consultation time both give the same KPIs.

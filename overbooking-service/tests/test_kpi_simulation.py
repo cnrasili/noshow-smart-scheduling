@@ -9,7 +9,7 @@ import pytest
 from overbooking_service.kpi import SlotLoad, compute_kpis
 
 SIMULATION = Path(__file__).resolve().parents[2] / "simulation"
-SERVICE_MINUTES = 7.5
+SERVICE_MINUTES = 10.0
 DAY_START = datetime(2026, 1, 5, 8, 0)
 
 
