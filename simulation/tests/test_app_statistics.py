@@ -132,7 +132,9 @@ def test_calibration_level_widens_the_interval_and_rejects_other_levels(
     assert app_module.calibration_response("0.80")[0] == 400
 
 
-def test_calibration_check_groups_wilson_intervals_and_verdict(app_module, data, monkeypatch) -> None:
+def test_calibration_check_groups_wilson_intervals_and_verdict(
+    app_module, data, monkeypatch
+) -> None:
     result = app_module.calibration_check("p", groups=4)
 
     groups = result["groups"]
@@ -326,8 +328,11 @@ def wait_for(app_module, job: int) -> dict:
     raise AssertionError("replication test did not finish")
 
 
-def test_replication_test_runs_pilot_then_the_computed_passes(app_module, data, monkeypatch) -> None:
-    monkeypatch.setattr(app_module, "REP_WORKERS", 1)  # worker processes would not see the test data
+def test_replication_test_runs_pilot_then_the_computed_passes(
+    app_module, data, monkeypatch
+) -> None:
+    # worker processes would not see the test data
+    monkeypatch.setattr(app_module, "REP_WORKERS", 1)
     monkeypatch.setattr(app_module, "REP_PASS_MAX", 8)
     body = {"cfg": replication_config(THRESHOLD_RULE, 16), "gamma": 0.10, "bonferroni": True}
 

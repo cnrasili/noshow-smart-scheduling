@@ -716,7 +716,13 @@ def control_chart() -> dict:
         }
         for i, d in enumerate(g.index)
     ]
-    return {"p_bar": p_bar, "n": int(n.sum()), "no_show": int(x.sum()), "sigma_z": sigma_z, "days": days}
+    return {
+        "p_bar": p_bar,
+        "n": int(n.sum()),
+        "no_show": int(x.sum()),
+        "sigma_z": sigma_z,
+        "days": days,
+    }
 
 
 # Calibration check limits (project choice, tied to the 0.30 threshold; awaiting the advisor's
@@ -751,10 +757,21 @@ def calibration_check(risk_col: str = "p", groups: int = 10, level: float = 0.95
         k, x = int(mask.sum()), float(y[mask].sum())
         rate = x / k
         centre = (rate + z_crit**2 / (2 * k)) / (1 + z_crit**2 / k)
-        half = z_crit * np.sqrt(rate * (1 - rate) / k + z_crit**2 / (4 * k * k)) / (1 + z_crit**2 / k)
-        rows.append({"group": g + 1, "n": k, "p_min": float(p[mask].min()), "p_max": float(p[mask].max()),
-                     "predicted": float(p[mask].mean()), "observed": rate,
-                     "lo": float(centre - half), "hi": float(centre + half)})
+        half = (
+            z_crit * np.sqrt(rate * (1 - rate) / k + z_crit**2 / (4 * k * k)) / (1 + z_crit**2 / k)
+        )
+        rows.append(
+            {
+                "group": g + 1,
+                "n": k,
+                "p_min": float(p[mask].min()),
+                "p_max": float(p[mask].max()),
+                "predicted": float(p[mask].mean()),
+                "observed": rate,
+                "lo": float(centre - half),
+                "hi": float(centre + half),
+            }
+        )
     ece = sum(r["n"] * abs(r["observed"] - r["predicted"]) for r in rows) / n * 100
     logit = np.log(np.clip(p, 1e-3, 1 - 1e-3) / (1 - np.clip(p, 1e-3, 1 - 1e-3)))
     intercept = float(brentq(lambda a: np.mean(1 / (1 + np.exp(-(logit + a)))) - y.mean(), -5, 5))
@@ -766,11 +783,23 @@ def calibration_check(risk_col: str = "p", groups: int = 10, level: float = 0.95
         verdict = "recommended"
     else:
         verdict = "ok"
-    return {"source": dict(SOURCES.values())[risk_col], "n": n, "level": level, "groups": rows,
-            "ece": float(ece), "intercept": intercept, "slope": slope, "slope_ok": slope_ok,
-            "brier": float(np.mean((p - y) ** 2)), "verdict": verdict,
-            "limits": {"ece_ok": CALIBRATION_ECE_OK, "ece_urgent": CALIBRATION_ECE_URGENT,
-                       "slope": list(CALIBRATION_SLOPE_RANGE)}}
+    return {
+        "source": dict(SOURCES.values())[risk_col],
+        "n": n,
+        "level": level,
+        "groups": rows,
+        "ece": float(ece),
+        "intercept": intercept,
+        "slope": slope,
+        "slope_ok": slope_ok,
+        "brier": float(np.mean((p - y) ** 2)),
+        "verdict": verdict,
+        "limits": {
+            "ece_ok": CALIBRATION_ECE_OK,
+            "ece_urgent": CALIBRATION_ECE_URGENT,
+            "slope": list(CALIBRATION_SLOPE_RANGE),
+        },
+    }
 
 
 _calibration_check: dict[str, dict] = {}
@@ -1026,7 +1055,9 @@ EFFECT_REPS = 500
 _effect_cache: dict[str, dict] = {}
 
 
-def rule_effect(cfg: dict, reps: int = EFFECT_REPS, level: float = 0.95, grid_points: int = 120) -> dict:
+def rule_effect(
+    cfg: dict, reps: int = EFFECT_REPS, level: float = 0.95, grid_points: int = 120
+) -> dict:
     """Day-level KPI distributions without a rule and with each rule, on the screen's settings.
 
     Every rule runs on the same `reps` sessions as the no-rule baseline (common random numbers),
@@ -1074,17 +1105,30 @@ def rule_effect(cfg: dict, reps: int = EFFECT_REPS, level: float = 0.95, grid_po
             else:
                 dens = np.zeros_like(grid)
             m, a, b = interval(v)
-            row = {"density": [float(x) for x in dens], "mean": m, "lo": a, "hi": b,
-                   "skew": float(stats.skew(v)) if v.std() > 0 else 0.0}
+            row = {
+                "density": [float(x) for x in dens],
+                "mean": m,
+                "lo": a,
+                "hi": b,
+                "skew": float(stats.skew(v)) if v.std() > 0 else 0.0,
+            }
             if s in diffs:
                 dm, da, db = interval(diffs[s][k])
                 row["diff"] = {"mean": dm, "lo": da, "hi": db}
             out[s] = row
         metrics[k] = out
-    result = {"reps": reps, "level": level, "selected": rule.get("type", "none"),
-              "rule": {"threshold": rule.get("threshold"), "r": rule.get("r"),
-                       "max_per_slot": rule.get("max_per_slot"), "daily_limit": rule.get("daily_limit")},
-              "metrics": metrics}
+    result = {
+        "reps": reps,
+        "level": level,
+        "selected": rule.get("type", "none"),
+        "rule": {
+            "threshold": rule.get("threshold"),
+            "r": rule.get("r"),
+            "max_per_slot": rule.get("max_per_slot"),
+            "daily_limit": rule.get("daily_limit"),
+        },
+        "metrics": metrics,
+    }
     if len(_effect_cache) > 20:
         _effect_cache.clear()
     _effect_cache[key] = result
@@ -1173,11 +1217,28 @@ def replication_plan(pilot: list[np.ndarray], gamma: float, alpha_used: float) -
             r_need = max(1, int(np.ceil((t_pilot * s_sim / (gamma * h_data)) ** 2)))
         if k in REP_PRIMARY and r_need is not None:
             need = max(need, r_need)
-        rows.append({"key": k, "label": label, "primary": k in REP_PRIMARY, "pilot": means,
-                     "s_sim": s_sim, "h_data": h_data, "need_R": r_need})
-    return {"k0": k0, "t_pilot": t_pilot, "gamma": gamma, "alpha_used": alpha_used, "G": groups,
-            "R": min(need, REP_PASS_MAX),
-            "need_R": need, "capped": need > REP_PASS_MAX, "metrics": rows}
+        rows.append(
+            {
+                "key": k,
+                "label": label,
+                "primary": k in REP_PRIMARY,
+                "pilot": means,
+                "s_sim": s_sim,
+                "h_data": h_data,
+                "need_R": r_need,
+            }
+        )
+    return {
+        "k0": k0,
+        "t_pilot": t_pilot,
+        "gamma": gamma,
+        "alpha_used": alpha_used,
+        "G": groups,
+        "R": min(need, REP_PASS_MAX),
+        "need_R": need,
+        "capped": need > REP_PASS_MAX,
+        "metrics": rows,
+    }
 
 
 def replication_result(passes: list[np.ndarray], plan: dict, alpha_used: float) -> dict:
@@ -1198,11 +1259,30 @@ def replication_result(passes: list[np.ndarray], plan: dict, alpha_used: float) 
         h_mc = t_mc * float(np.std(means, ddof=1)) / np.sqrt(R)
         base = float(avg[:, 1 + width + i].mean())
         ok = bool(h_mc <= plan["gamma"] * h_data) if h_data > 0 else h_mc == 0
-        rows.append({**prow, "base_mean": base, "rule_mean": base + diff, "diff": diff,
-                     "lo": diff - h_data, "hi": diff + h_data, "half": h_data, "h_mc": h_mc,
-                     "ratio": h_mc / h_data if h_data > 0 else None, "passes": means, "ok": ok})
-    return {"R": R, "G": groups, "sessions": int(len(avg)), "t_data": t_data, "t_mc": t_mc,
-            "metrics": rows, "criterion_met": all(r["ok"] for r in rows if r["primary"])}
+        rows.append(
+            {
+                **prow,
+                "base_mean": base,
+                "rule_mean": base + diff,
+                "diff": diff,
+                "lo": diff - h_data,
+                "hi": diff + h_data,
+                "half": h_data,
+                "h_mc": h_mc,
+                "ratio": h_mc / h_data if h_data > 0 else None,
+                "passes": means,
+                "ok": ok,
+            }
+        )
+    return {
+        "R": R,
+        "G": groups,
+        "sessions": int(len(avg)),
+        "t_data": t_data,
+        "t_mc": t_mc,
+        "metrics": rows,
+        "criterion_met": all(r["ok"] for r in rows if r["primary"]),
+    }
 
 
 def start_replication(body: dict) -> dict:
@@ -1221,8 +1301,17 @@ def start_replication(body: dict) -> dict:
         for j in _rep_jobs.values():
             j["cancel"] = True  # one test at a time
         job_id = max(_rep_jobs, default=0) + 1
-        job = {"id": job_id, "state": "running", "stage": "pilot", "done": 0, "frac": 0.0,
-               "pilot": REP_PILOT, "R": None, "workers": workers, "started": time.time()}
+        job = {
+            "id": job_id,
+            "state": "running",
+            "stage": "pilot",
+            "done": 0,
+            "frac": 0.0,
+            "pilot": REP_PILOT,
+            "R": None,
+            "workers": workers,
+            "started": time.time(),
+        }
         _rep_jobs.clear()
         _rep_jobs[job_id] = job
     cancelled = lambda: bool(job.get("cancel"))  # noqa: E731
@@ -1233,12 +1322,15 @@ def start_replication(body: dict) -> dict:
             passes = []
             for j in range(REP_PILOT):
                 job["frac"] = 0.0
-                passes.append(full_data_pass(cfg, seed, j, lambda f: job.__setitem__("frac", f), cancelled))
+                passes.append(
+                    full_data_pass(cfg, seed, j, lambda f: job.__setitem__("frac", f), cancelled)
+                )
                 job["done"] = j + 1
             per_pass = (time.time() - job["started"]) / REP_PILOT
             plan = replication_plan(passes, gamma, alpha_used)
             rest = plan["R"] - REP_PILOT
-            if workers > 1 and rest > 0:  # parallel passes share the cores (measured ~0.3 x workers speed-up)
+            # parallel passes share the cores (measured ~0.3 x workers speed-up)
+            if workers > 1 and rest > 0:
                 eta = per_pass * rest / max(1.0, 0.3 * workers) + 4
             else:
                 eta = per_pass * rest
@@ -1247,7 +1339,10 @@ def start_replication(body: dict) -> dict:
                 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 
                 executor = ProcessPoolExecutor(max_workers=min(workers, rest))
-                pending = {executor.submit(full_data_pass, cfg, seed, j) for j in range(REP_PILOT, plan["R"])}
+                pending = {
+                    executor.submit(full_data_pass, cfg, seed, j)
+                    for j in range(REP_PILOT, plan["R"])
+                }
                 done_passes = {}
                 while pending:
                     finished, pending = wait(pending, timeout=0.5, return_when=FIRST_COMPLETED)
@@ -1262,9 +1357,16 @@ def start_replication(body: dict) -> dict:
                     passes.append(full_data_pass(cfg, seed, j, cancel=cancelled))
                     job["done"] = j + 1
             result = replication_result(passes, plan, alpha_used)
-            result.update(plan=plan, alpha=alpha, alpha_used=alpha_used, bonferroni=bonferroni,
-                          gamma=gamma, cfg=cfg, workers=workers,
-                          seconds=round(time.time() - job["started"], 1))
+            result.update(
+                plan=plan,
+                alpha=alpha,
+                alpha_used=alpha_used,
+                bonferroni=bonferroni,
+                gamma=gamma,
+                cfg=cfg,
+                workers=workers,
+                seconds=round(time.time() - job["started"], 1),
+            )
             job.update(result=result, done=plan["R"], stage="done", state="done")
         except Exception as exc:
             job["state"] = "error"
@@ -1337,7 +1439,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send(404, {"error": "not found"})
 
     def do_POST(self):
-        if self.path not in ("/api/run", "/api/replication", "/api/replication/cancel", "/api/rule_effect"):
+        if self.path not in (
+            "/api/run",
+            "/api/replication",
+            "/api/replication/cancel",
+            "/api/rule_effect",
+        ):
             return self.send(404, {"error": "not found"})
         try:
             cfg = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or "{}")

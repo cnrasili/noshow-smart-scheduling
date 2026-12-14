@@ -244,6 +244,7 @@ def test_saved_plan_reuses_emergency_event_read_back_from_database(app_module, m
         "duration": 5.0,
         "time": "08:04",
     }
+
     def plan(n_slots: int) -> SimpleNamespace:
         return SimpleNamespace(
             booked_slots=[[0]] + [[] for _ in range(n_slots - 1)], appointment_minutes={0: 0}
