@@ -100,7 +100,7 @@ The command predicts the 27 days with the chosen model, passes the model through
 
 The 8-booking limit of point 3 no longer applies: since 14 December 2026 the decided setting has no daily overbook limit (section 1).
 
-#### Advisor decisions on 14 December 2026
+#### Decisions of 14 December 2026 (advisor's answers of 9 December in #101)
 
 - **Waiting:** the target is a mean wait below 15 minutes. An individual may wait more than 15 minutes, but the maximum is 60 minutes. The maximum is reported separately; it is not treated as a reason to interrupt a consultation.
 - **Lunch:** do not interrupt a consultation at 12:00. The doctor completes it and sees the patients already waiting at noon, then starts lunch and returns at 13:00 (the advisor's answer of 9 December 2026 in #101; project manager's decision of 14 December 2026). If no patient is in consultation or waiting at noon, lunch starts at 12:00. Patients who become ready after noon begin after 13:00. Any consultation time after noon and before lunch starts counts as busy work time, not as lunch or idle time.
