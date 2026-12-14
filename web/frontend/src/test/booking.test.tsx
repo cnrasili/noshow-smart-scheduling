@@ -213,6 +213,42 @@ describe('booking', () => {
     ])
   })
 
+  it('keeps the week buttons off until the first week with a free time is found', async () => {
+    const nextMonday = addDays(MONDAY, 7)
+    let answerFirstWeek = () => {}
+    const firstWeek = new Promise<void>((resolve) => {
+      answerFirstWeek = resolve
+    })
+    const calls = fakeBackend({
+      ...signIn(PATIENT),
+      'GET /slots': async (_, url) => {
+        const from = url.searchParams.get('date_from')
+        if (from === MONDAY) {
+          // A slow answer: this week has no free time
+          await firstWeek
+          return [FULL]
+        }
+        return from === nextMonday ? [slot(21, nextMonday, '09:00')] : []
+      },
+    })
+    const user = userEvent.setup()
+    renderApp('/randevu-al')
+
+    const next = await screen.findByRole('button', { name: 'Sonraki hafta ›' })
+    expect(next).toBeDisabled()
+    expect(screen.getByRole('button', { name: '‹ Önceki hafta' })).toBeDisabled()
+
+    answerFirstWeek()
+    await screen.findByRole('group', { name: 'Haftalık takvim' })
+    expect(cell(nextMonday, '09:00')).toBeEnabled()
+    await user.click(next)
+
+    expect(await screen.findByText('Bu hafta için açık saat yok.')).toBeVisible()
+    expect(calls.at(-1)?.search).toBe(
+      `?date_from=${addDays(MONDAY, 14)}&date_to=${addDays(MONDAY, 18)}`,
+    )
+  })
+
   it('opens this week when no week has a free time', async () => {
     const calls = fakeBackend({
       ...signIn(PATIENT),

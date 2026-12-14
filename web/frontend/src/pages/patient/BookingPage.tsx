@@ -197,14 +197,19 @@ export function BookingPage() {
           description={`${DEPARTMENT_NAME}. Haftalık takvimden müsait bir saati seçin.`}
         />
         <div className="wnav">
-          <button type="button" onClick={() => changeWeek(-7)} disabled={week <= minWeek}>
+          {/* Until the first week is found, a chosen week would be replaced by it */}
+          <button
+            type="button"
+            onClick={() => changeWeek(-7)}
+            disabled={!opened || week <= minWeek}
+          >
             ‹ Önceki hafta
           </button>
           <b>{weekLabel(days[0], days[WORKDAYS - 1])}</b>
           <button
             type="button"
             onClick={() => changeWeek(7)}
-            disabled={week >= addDays(minWeek, 7 * (WEEKS_AHEAD - 1))}
+            disabled={!opened || week >= addDays(minWeek, 7 * (WEEKS_AHEAD - 1))}
           >
             Sonraki hafta ›
           </button>
