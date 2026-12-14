@@ -26,6 +26,7 @@ The project is developed as an interdisciplinary study combining industrial engi
 - [Shared Contracts](#shared-contracts)
 - [Workflow](#workflow)
 - [Project Status](#project-status)
+  - [Awaiting the Advisor's Approval](#awaiting-the-advisors-approval)
 - [Course](#course)
 - [License](#license)
 - [References](#references)
@@ -257,6 +258,17 @@ Components depend on each other through the files below. Changes to them are agr
 | Prediction model | Delivered: random forest (`random_forest-v1`), installed in the overbooking service |
 | Overbooking rule | Decided rule in place since PR #64: threshold 0.30, at most 2 patients per slot; the daily limit was removed on 12 December 2026 (#102) |
 | Simulation | One department without physicians (#61): four-hour analytical sessions (20 slots of 12 minutes, 25 requests) on real appointment days, kept separate from the full-day interactive plan (40 slots, 50 requests, no daily overbook limit); life-threatening emergencies interrupt the active consultation (PR #88), and the interactive screen applies the one synthetic emergency record of `simulation/data/synthetic_emergency_events.csv` when its day, 6 June 2016, is selected, never in all-days runs (PR #95); validated with deterministic checks (#79) and reviewed by the advisor on 6 December 2026 ([advisor review](docs/decision-list.md#advisor-review-on-6-december-2026), [face validity](docs/simulation-validation.md#face-validity)); a day's plan can be saved to the database |
+
+### Awaiting the Advisor's Approval
+
+Settings the project uses that the advisor has not approved yet. When the advisor answers, record the answer in [`docs/decision-list.md`](docs/decision-list.md) and remove the row.
+
+| Item | Current setting | Where | Status |
+|---|---|---|---|
+| Calibration check limits | Expected calibration error (ECE) up to 2 points: calibrated; 2–5 points or a calibration slope outside 0.8–1.2: recalibration recommended; above 5 points: urgent | `simulation/app.py` (`CALIBRATION_ECE_OK`, `CALIBRATION_ECE_URGENT`, `CALIBRATION_SLOPE_RANGE`), calibration tab of the simulation screen | Project choice tied to the 0.30 threshold; left to the advisor by the project manager on 15 December 2026 |
+| Simulation template | 12-minute slots (20 slots and 25 requests in a four-hour session, 40 slots and 50 requests in a full day); consultation log-normal with mean 10 min and CV 0.43, draws 3–15 min | [`docs/decisions.json`](docs/decisions.json), [`docs/decision-list.md`](docs/decision-list.md) | Project manager's decision of 14 December 2026; the advisor's review of 6 December covered the earlier values (15-minute slots, mean 7.5 min, CV 0.5) |
+| Number of replications | 5 pilot passes, then as many passes as keep the simulation noise within 10 % (γ) of the 27-day data uncertainty; 50 passes at the screen's defaults | `simulation/app.py` (`replication_plan`), replication test of the simulation screen | Project choice for the advisor's request of 9 December 2026 (#101, task 6) |
+| Last slots | No extra bookings in the last slots (advisor, 9 December 2026); how many slots, whether the rule also applies before lunch, and what the notes "Ortaya overbook alınacak mı" and "LLM ile yorumlama" ask for are not settled | #101 (tasks 1 and 5), #113 | Open |
 
 ## Course
 
