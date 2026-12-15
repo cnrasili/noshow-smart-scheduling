@@ -25,6 +25,7 @@ The definitions follow `docs/kpi-definitions.md` and are the same on both sides.
 | Show-up / no-show | **Measured** (110,521 real appointments) | Kaggle data | — |
 | Log-normal consultation time, mean parameter 10 min (typical 7.5–12.5; simulated 3–15 min) | **Decision** (project manager, 14 Dec 2026: one consultation at most 15 min) | `docs/decisions.json` | Scenario values; not a local statistical fit |
 | Threshold 30%, no daily limit, max 2 patients per slot | **Decision** (team; no daily limit since 14 Dec 2026) | `docs/decisions.json` | Same rule in the analytical sessions and the full-day screen |
+| No extra bookings in the last 3 slots of each four-hour block | **Decision** (project manager, 15 Dec 2026) | `docs/decisions.json` | Applied in the analytical sessions; the full-day screen follows with #101 |
 | Mean wait below 15 min; individual wait no more than 60 min | **Decision** (advisor, 9 Dec 2026, #101) | `decisions.json` | Mean and individual limits are checked separately |
 | Slots of 12 min, 20 slots (4 hours) | **Decision** (team; advisor reviewed the scenario) | `docs/decisions.json` | Full-day default is 40 slots × 12 min; not a Turkey-wide standard |
 | Consultation variability 0.43 | **Decision** (project manager, 14 Dec 2026) | `docs/decisions.json` | Log-normal duration remains a scenario, not a local statistical fit |
@@ -35,13 +36,13 @@ The definitions follow `docs/kpi-definitions.md` and are the same on both sides.
 
 ## 3. Service and simulation settings
 
-`simulation/parity_check.py` shows that the service's `rules.decide` function and the simulation's threshold rule make **the same decision** in 20,000 random slots (difference 0). After the decision list, the settings were compared as follows; the command prints the differences:
+`simulation/parity_check.py` shows that the service's `rules.decide` function and the simulation's rule (threshold, slot capacity and last slots) make **the same decision** in 20,000 random slots (difference 0). After the decision list, the settings were compared as follows; the command prints the differences:
 
 | Setting | Service (`config.yaml`) | Decision |
 |---|---|---|
 | Threshold | 0.30 | 0.30 |
 | Daily overbook limit | none (since 12 December 2026) | none (since 14 December 2026) |
-| Last slots of a block without extra bookings (`closed_last_slots`) | 3 (since 15 December 2026) | 3 (15 December 2026); the simulation applies it with #101 |
+| Last slots of a block without extra bookings (`closed_last_slots`) | 3 (since 15 December 2026) | 3 (since 15 December 2026); the full-day screen applies it with #101 |
 | Consultation time (`kpi.service_minutes`) | 10 min (since 14 December 2026) | 10 min simulation parameter |
 
 The service has used the decided values since PR #64 (17 October 2026); before that, the limit was 2 and the consultation time 12 min. On 14 December 2026 its consultation time went from 7.5 to 10 min, the simulation's new mean.

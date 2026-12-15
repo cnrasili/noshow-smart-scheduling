@@ -9,7 +9,7 @@ This file is the **single record** of the project's decisions. The machine-reada
 |---|---|---|
 | 1. Model (#7) | Random forest (final); Decision tree for comparison under `ml/models/candidates/` | Team |
 | 2. Waiting-time criteria | Mean wait < 15 min; individual wait ≤ 60 min | Team + advisor |
-| 3. Rule setting (#8) | Threshold 30%, no daily overbook limit, at most 2 patients per slot | Team |
+| 3. Rule setting (#8) | Threshold 30%, no daily overbook limit, at most 2 patients per slot, no extra booking in the last 3 slots of a block | Team |
 | 4. Consultation time (#9) | Mean parameter 10 min (typical 7.5–12.5; simulation draws capped at 3–15 min); 12-min slots x 20 (project scenario) | Team + advisor |
 | 5. Single-doctor rule (#61) | Not applied; main README scope: one department, no physician named or assigned | Team |
 | 5b. Unit | The department: `Department` = General Practice (in every row of the cleaned data); no physician | Team |
@@ -32,6 +32,7 @@ Notes and derived values:
 - The 15-minute waiting criterion applies to the mean. The maximum individual wait is 60 minutes; both limits are distinct from the 12-minute appointment slot and the 15-minute late-arrival grace period.
 - **Original analytical scenario (17 October 2026):** 15-minute slots × 16, with 20 requests. This was a project scenario, not a Turkey-wide standard. On 14 December the current analytical scenario changed to 12-minute slots × 20, with 25 requests; the current consultation-time settings are recorded below. The web booking application's slot length is maintained by CEN.
 - **Project manager's decisions (14 December 2026):** one consultation lasts at most 15 minutes, so the simulation draws are capped at 3–15 minutes; there is no daily overbook limit in the decided setting, the experiments or the interactive screen (#101, task 4); a slot is at most 15 minutes.
+- **Project manager's decision (15 December 2026):** no extra bookings in the last 3 slots of each four-hour block, before lunch and before closing; all other slots stay open to extra bookings (#101, task 5). The advisor asked for closed last slots on 9 December 2026 without a number. The booking service and the four-hour experiments apply the rule; the interactive screen follows with #101.
 - The current interactive default is a full 08:00–17:00 day with 40 slots × 12 minutes and 50 requests, without a daily overbook limit. Presets 2 and 3 retain their distinct 32-slot, 15-minute behavior. The four-hour analytical settings remain separate (20 slots, 25 requests).
 - The **reminder** choice is a proposal of the IEN side and needs the team's approval.
 - **Model: the random forest is final** (17 October 2026) and was handed over to CEN. The decision tree is kept for comparison only (section 2).
@@ -67,7 +68,7 @@ The command predicts the 27 days with the chosen model, passes the model through
 
 **2. How long may patients wait?** *Advisor decision (9 December 2026, #101): mean wait must be below 15 minutes; an individual patient may wait longer than 15, but no longer than 60 minutes.* The mean target is checked in `docs/results-summary.md`; per-patient waits and violations of the 60-minute ceiling are checked in `docs/waiting-time-distribution.md` and the interactive simulation. This is separate from the appointment slot and late-arrival grace period.
 
-**3. Threshold and daily limit? (#8)** *Decision: threshold 30%, at most 2 patients per slot, no daily overbook limit (advisor, 9 December 2026; project manager, 14 December 2026).* The analytical sessions, the experiments and the interactive screen apply the threshold and the slot capacity only, like the booking API (`overbooking-service/config.yaml`).
+**3. Threshold, daily limit and last slots? (#8)** *Decision: threshold 30%, at most 2 patients per slot, no daily overbook limit (advisor, 9 December 2026; project manager, 14 December 2026), no extra bookings in the last 3 slots of each four-hour block (project manager, 15 December 2026).* The analytical sessions and the experiments apply these rules like the booking API (`overbooking-service/config.yaml`); the interactive screen does not have the last-slot rule yet (#101, task 5).
 
 **4. Consultation time and demand? (#9)** *Decision: log-normal consultation time with a 10 min parameter mean, CV 0.43 and a 7.5–12.5 min typical range; one consultation lasts at most 15 minutes, so the draws are capped at 3–15 min (project manager, 14 December 2026).* The booking service keeps its separate fixed `kpi.service_minutes` value of 7.5 min. Lateness deviation 4 min and demand (25 requests for 20 analytical slots; 50 requests for the full-day default) are scenario assumptions, not measured local values.
 
