@@ -41,7 +41,7 @@ from overbooking_service.main import app
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "docs" / "ab-check.md"
 DEPARTMENT = "A/B check (test)"
-SLOTS_PER_DAY, SLOT_MINUTES, FIRST_DAY_OFFSET = 16, 15, 3
+SLOTS_PER_DAY, SLOT_MINUTES, FIRST_DAY_OFFSET = 20, 12, 3
 # Every fifth appointment is marked missed, whatever its group
 MISSED_EVERY = 5
 MARK = {True: "yes", False: "NO"}
