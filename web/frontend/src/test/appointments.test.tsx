@@ -9,7 +9,7 @@ const UPCOMING: Appointment = {
   id: 5,
   slot_id: 11,
   start_at: START,
-  end_at: plusMinutes(START, 15),
+  end_at: plusMinutes(START, 12),
   appointment_date: START.slice(0, 10),
   booking_date: new Date().toISOString().slice(0, 10),
   attended: null,
@@ -18,7 +18,7 @@ const PAST: Appointment = {
   ...UPCOMING,
   id: 4,
   start_at: clinicTime(-3, '10:00'),
-  end_at: clinicTime(-3, '10:15'),
+  end_at: clinicTime(-3, '10:12'),
 }
 
 const MESSAGES: SmsMessage[] = [

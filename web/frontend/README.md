@@ -29,7 +29,7 @@ The interface is in Turkish. After login every screen has a ribbon with the sign
 | `/giris/hasta`, `/giris/departman` | Patient login (patient number) and department login (username)                                                                                            | Signed out |
 | `/randevu-al`                      | Randevu al: weekly calendar (Monday–Friday, eight weeks ahead) with "Müsait", "Dolu", "Randevum" and "Kapalı"; summary and confirmation in the side panel | Patient    |
 | `/randevularim`                    | Randevularım: upcoming appointments with cancellation, SMS messages                                                                                       | Patient    |
-| `/departman`                       | Bugünkü program: the board of a day, the week strip, the dataset days, the next patient                                                                   | Department |
+| `/departman`                       | Günlük program: the board of a day, the week strip, the dataset days, the next patient                                                                    | Department |
 | `/calisma-takvimi`                 | Çalışma takvimi: working hours and opening slots                                                                                                          | Department |
 
 Addresses of the earlier site lead to their new screen (`/online-randevu`, `/hasta-listesi`, `/giris/hekim`); any other address leads to the entry page.

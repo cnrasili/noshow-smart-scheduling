@@ -11,7 +11,8 @@ export interface Reply {
   body?: unknown
 }
 
-type Handler = (body: unknown, url: URL) => Reply | unknown
+// A handler may answer later by returning a promise
+type Handler = (body: unknown, url: URL) => Reply | unknown | Promise<Reply | unknown>
 
 export interface Call {
   method: string
@@ -32,7 +33,7 @@ export function fakeBackend(routes: Record<string, Handler>) {
       calls.push({ method, path: url.pathname, search: url.search, body })
       const handler = routes[`${method} ${url.pathname}`]
       if (!handler) return json(404, { detail: 'Not Found' })
-      const result = handler(body, url)
+      const result = await handler(body, url)
       const reply: Reply =
         result !== null && typeof result === 'object' && ('status' in result || 'body' in result)
           ? (result as Reply)

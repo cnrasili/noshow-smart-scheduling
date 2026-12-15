@@ -21,7 +21,7 @@ function backend(created: number) {
 
 describe('working calendar', () => {
   it('offers the days after the weeks that open by themselves', async () => {
-    const calls = backend(160)
+    const calls = backend(200)
     renderApp('/calisma-takvimi')
     const user = userEvent.setup()
 
@@ -30,7 +30,7 @@ describe('working calendar', () => {
     ).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Slotları aç' }))
 
-    expect(await screen.findByText(`${RANGE} arasında 160 yeni slot oluşturuldu.`)).toBeVisible()
+    expect(await screen.findByText(`${RANGE} arasında 200 yeni slot oluşturuldu.`)).toBeVisible()
     expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
       date_from: FROM,
       date_to: TO,
