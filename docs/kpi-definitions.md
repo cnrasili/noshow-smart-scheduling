@@ -27,7 +27,7 @@ The system is one department (General Practice); no physician is named or assign
 | Patient punctuality | Normal arrival offset with mean 0 and SD 4 minutes; appointment-time patients never start early | Simplifying assumption; no local arrival-time data. A 410,808-visit Italian outpatient study found 84.4% checked in before the appointment and a non-normal punctuality distribution, so it does not support a zero-mean normal fit (https://pmc.ncbi.nlm.nih.gov/articles/PMC10714636/). |
 | Late-arrival grace | 15 minutes after the scheduled slot; the exact boundary is included | Team decision: an 08:00 appointment arriving at 08:15 remains eligible; a later arrival is rejected. A patient who arrives within the grace period keeps their place in the waiting queue. |
 | Booking requests | 50 per 40-slot clinic day (10 additional requests; 25% above slot capacity) | Extends the 25 requests / 20 slots four-hour assumption across two blocks, preserving the same demand pressure as the earlier 20 / 16 and 40 / 32 settings. This is not an observed clinic demand estimate. |
-| Daily overbook limit | None | Decision of 14 December 2026 (#101, task 4): the analytical sessions, the experiments and the interactive screen have no daily limit, like the booking service. |
+| Daily overbook limit | None | The advisor's answer of 9 December 2026 (#101). The analytical sessions, the experiments and the interactive screen have had no daily limit since 14 December 2026, like the booking service. |
 | Last slots | No extra bookings in the last 3 slots of each four-hour block, before lunch and before closing | Project manager's decision of 15 December 2026 (#101); the advisor asked for closed last slots on 9 December 2026 without a number. The four-hour experiments and the booking service apply it; the interactive screen follows with #101 (task 5). |
 | Mean waiting target | Below 15 minutes | Advisor decision (9 December 2026, #101); the limit applies to the average, not to each patient. This is a project criterion, not a universal clinical standard. |
 | Maximum individual wait | 60 minutes | Advisor decision (9 December 2026, #101). Individual patients may wait more than 15 minutes, but not more than 60 minutes. |
@@ -37,7 +37,7 @@ The generated consultation draw is capped at 3–15 minutes. The 7.5–12.5 minu
 
 For the synthetic interruption check, waiting time remains the time until a patient's first service start. It does not include a pause after service has begun. The interruption count is reported in the detailed event record; this scenario does not alter ordinary result estimates. The 15-minute mean target and 60-minute individual ceiling are checked separately; exceeding the 60-minute ceiling is reported as a criterion violation rather than silently changing the queue or interrupting a consultation.
 
-The web booking application's slot length is maintained by the CEN issue; this document covers the IEN simulation scenario.
+The web booking application has its own setting for the slot length, `SLOT_MINUTES` of the web backend, with the same default of 12 minutes; this document covers the simulation scenario.
 
 ## Remaining validation work
 

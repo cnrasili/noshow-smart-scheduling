@@ -30,7 +30,7 @@ The definitions follow `docs/kpi-definitions.md` and are the same on both sides.
 | Slots of 12 min, 20 slots (4 hours) | **Decision** (team; advisor reviewed the scenario) | `docs/decisions.json` | Full-day default is 40 slots × 12 min; not a Turkey-wide standard |
 | Consultation variability 0.43 | **Decision** (project manager, 14 Dec 2026) | `docs/decisions.json` | Log-normal duration remains a scenario, not a local statistical fit |
 | Lateness deviation 4 min | Assumption | `SessionConfig` | The dataset has no arrival times; it cannot be measured |
-| Demand: number of slots + 5 requests (25 analytical; 50 full-day) | Assumption | `SessionConfig` | The data has no times, so the daily demand cannot be related to the slots |
+| Demand: 25% more requests than slots (25 for 20 analytical slots; 50 for 40 full-day slots) | Assumption | `SessionConfig` | The data has no times, so the daily demand cannot be related to the slots |
 | Number of clinic rooms (sessions) | Decision: the single-doctor rule is **not applied**; the system is one department (General Practice) | #61 | A day's appointments are dealt to the department's clinic-room sessions; results are per session, and the number of rooms is an assumption |
 | Reminder effect | **Not measured**; scenario only | `experiments.py` | A real A/B test is needed; `SMS_received` is not a randomised experiment |
 
@@ -53,23 +53,23 @@ The current table is in section 4 of `docs/experiment-results.md` (difference of
 
 | Assumption | Seen | Wait (min) | Idle (min) | Overtime (min) |
 |---|---|---|---|---|
-| Base | +3.54 | +3.90 | −31.37 | +3.62 |
-| Consultation 7.5 min | +3.54 | +1.26 | −25.76 | +0.53 |
-| Consultation 12.5 min | +3.54 | +10.20 | −26.78 | +16.88 |
-| Variability 0.3 | +3.54 | +3.50 | −32.18 | +2.93 |
-| Variability 0.8 | +3.54 | +4.48 | −29.46 | +4.72 |
-| Demand 21 requests | +0.80 | +0.72 | −7.90 | +0.17 |
-| Demand 29 requests | +3.54 | +3.74 | −31.30 | +3.62 |
-| Lateness deviation 8 min | +3.44 | +3.43 | −30.75 | +3.32 |
-| 10 min slots, 24 slots | +3.79 | +7.71 | −27.31 | +11.24 |
-| No-show rate x0.7 | +0.15 | +0.16 | −1.24 | +0.25 |
-| No-show rate x1.3 | +3.66 | +3.68 | −35.25 | +1.29 |
+| Base | +3.24 | +2.82 | −29.93 | +0.94 |
+| Consultation 7.5 min | +3.24 | +1.11 | −23.89 | +0.06 |
+| Consultation 12.5 min | +3.24 | +6.14 | −30.65 | +5.78 |
+| Variability 0.3 | +3.24 | +3.04 | −30.72 | +1.09 |
+| Variability 0.8 | +3.24 | +2.10 | −27.33 | +0.45 |
+| Demand 21 requests | +0.79 | +0.55 | −7.66 | +0.03 |
+| Demand 29 requests | +3.68 | +3.25 | −33.86 | +1.28 |
+| Lateness deviation 8 min | +3.15 | +2.51 | −29.13 | +0.91 |
+| 10 min slots, 24 slots | +3.63 | +5.92 | −29.10 | +6.09 |
+| No-show rate x0.7 | +0.12 | +0.12 | −1.08 | +0.10 |
+| No-show rate x1.3 | +3.65 | +2.84 | −34.38 | +0.46 |
 
 **Reading.**
 
 - **What can be said with confidence:** the rule raises the number of patients seen and cuts the idle time; the cost is waiting and, in most cases, overtime. The direction does not change in any sensitivity scenario.
-- **What depends on the assumptions:** the size of the cost. With a 7.5 min consultation the increase in waiting is +1.26 min; with 12.5 min it is +10.20 min and overtime rises by +16.88 min.
-- **The value of the rule depends on the no-show rate:** if the no-show rate drops by 30%, the rule hardly ever triggers (+0.11 patients); if it rises by 30%, the gain grows (+2.9). The no-show rate in the data is about 20%.
+- **What depends on the assumptions:** the size of the cost. With a 7.5 min consultation the increase in waiting is +1.11 min; with 12.5 min it is +6.14 min and overtime rises by +5.78 min.
+- **The value of the rule depends on the no-show rate:** if the no-show rate drops by 30%, the rule hardly ever triggers (+0.12 patients); if it rises by 30%, the gain grows (+3.65). The no-show rate in the data is about 20%.
 - **If demand does not exceed capacity** (20 requests, 20 slots), the rule is of no use: there has to be enough demand first.
 
 ## 5. Assumption register: measured, decision, assumption and how to measure it
@@ -81,8 +81,8 @@ The current table is in section 4 of `docs/experiment-results.md` (difference of
 | Slot | **Decision** | 12 min × 20 analytically; 40 × 12 min in the full-day default | The department's real calendar setting | Project scenario; not a Turkey-wide standard |
 | Patient lateness | **Assumption** | Deviation 4 min | Recording the patient's check-in time | No source; the dataset has no arrival times |
 | Demand (number of requests) | **Assumption** | 25 for 20 analytical slots; 50 for 40 full-day slots | Records of daily booking requests (accepted and refused) | No source; the dataset holds only the accepted ones |
-| Number of rooms (sessions) | **Assumption** | Derived from the day's appointments (about 220) | The department's real capacity | Decision: no physician is named |
+| Number of rooms (sessions) | **Assumption** | Derived from the day's appointments (about 173 on the median day: 4,308 appointments, 25 requests per room) | The department's real capacity | Decision: no physician is named |
 | Waiting criterion | **Decision** | Mean wait <15 min; individual wait ≤60 min | `docs/decisions.json` | The individual ceiling is checked separately; scenario violations are reported in `docs/waiting-time-distribution.md` |
 | Reminder effect | **Not measured** | Scenario 0–30% | Live A/B test | `SMS_received` is not an experiment |
 
-Sensitivity: the slot length and the consultation time affect the size of the results most (section 4 and `docs/experiment-results.md`).
+Sensitivity: the slot length and the consultation time change the cost (waiting and overtime) most; the no-show rate and the demand change the gain in patients most (section 4 and `docs/experiment-results.md`).
