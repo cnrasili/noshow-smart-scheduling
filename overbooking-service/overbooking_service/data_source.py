@@ -1,5 +1,6 @@
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time, timedelta
+from itertools import pairwise
 from typing import Protocol
 from zoneinfo import ZoneInfo
 
@@ -36,6 +37,8 @@ class SlotState:
     slot_date: date
     max_patients: int
     bookings: tuple[SlotBooking, ...]
+    # Later slots of the same block; a block ends at a break or at the end of the day
+    slots_after: int
 
 
 class SlotDataSource(Protocol):
@@ -99,6 +102,23 @@ class DbSlotSource:
             moment = moment.replace(tzinfo=UTC)
         return moment.astimezone(self.timezone).date()
 
+    def _slots_after(self, slot: Slot, slot_date: date) -> int:
+        """Slots between this one and the next gap of at least one slot or the end of the day."""
+        day_end = datetime.combine(slot_date + timedelta(days=1), time(), self.timezone)
+        rows = self.session.execute(
+            select(Slot.start_at, Slot.end_at)
+            .where(
+                Slot.doctor_id == slot.doctor_id,
+                Slot.start_at >= slot.start_at,
+                Slot.start_at < day_end.astimezone(UTC),
+            )
+            .order_by(Slot.start_at)
+        ).all()
+        for count, (current, following) in enumerate(pairwise(rows)):
+            if following.start_at - current.end_at >= current.end_at - current.start_at:
+                return count
+        return len(rows) - 1
+
     def get_slot(self, slot_id: int) -> SlotState | None:
         try:
             slot = self.session.get(Slot, slot_id)
@@ -109,11 +129,14 @@ class DbSlotSource:
                 .where(Appointment.slot_id == slot_id)
                 .order_by(Appointment.id)
             ).all()
+            slot_date = self._local_date(slot.start_at)
+            slots_after = self._slots_after(slot, slot_date)
         except SQLAlchemyError as exc:
             raise DataSourceUnavailable("Slot data cannot be read") from exc
         return SlotState(
             slot_id=slot.id,
-            slot_date=self._local_date(slot.start_at),
+            slot_date=slot_date,
             max_patients=slot.max_patients,
             bookings=tuple(SlotBooking(row.patient_id, row.booking_date) for row in bookings),
+            slots_after=slots_after,
         )

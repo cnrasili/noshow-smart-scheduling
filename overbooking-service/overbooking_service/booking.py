@@ -54,7 +54,8 @@ def evaluate(
         if booked is None:
             raise DataSourceUnavailable(f"Booked patient {booking.patient_id} not found")
         booked_risks.append(booked[1])
-    return decide(booked_risks, slot.max_patients, rule), p_noshow, booked_risks
+    decision = decide(booked_risks, slot.max_patients, rule, slot.slots_after)
+    return decision, p_noshow, booked_risks
 
 
 def decision_record(
