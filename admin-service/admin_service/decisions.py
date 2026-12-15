@@ -85,6 +85,8 @@ def decision_kind(decision: BookingDecision) -> str:
     # Older records of the daily limit, removed after the advisor's decision of 9 December 2026
     if "daily overbook limit" in decision.reason:
         return "limit"
+    if "no extra booking in the last" in decision.reason:
+        return "last_slots"
     if decision.reason.startswith("Patient is already booked"):
         return "duplicate"
     return "low_risk"

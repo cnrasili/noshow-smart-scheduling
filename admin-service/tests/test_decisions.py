@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from admin_service.decisions import decision_kind
+from admin_service.turkish import REFUSALS
 from noshow_db.models.core import Appointment, Patient, Slot
 from noshow_db.models.service import BookingDecision, Message
 
@@ -249,6 +250,7 @@ def test_empty_log(client: TestClient, log_in):
             "Slot is booked; booked patient risk 0.40 >= 0.30; daily overbook limit reached (2/2)",
             "limit",
         ),
+        ("Slot is booked; no extra booking in the last 3 slots of a block", "last_slots"),
         ("Patient is already booked in this slot", "duplicate"),
         ("Slot is booked; booked patient risk 0.12 < 0.30", "low_risk"),
     ],
@@ -256,3 +258,4 @@ def test_empty_log(client: TestClient, log_in):
 def test_refusal_kinds(reason: str, kind: str):
     refusal = BookingDecision(allow=False, overbook=False, reason=reason)
     assert decision_kind(refusal) == kind
+    assert kind in REFUSALS
