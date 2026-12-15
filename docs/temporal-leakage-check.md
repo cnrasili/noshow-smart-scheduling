@@ -38,4 +38,4 @@ The AUC difference is very small: the round-robin folds do not noticeably inflat
 
 ## Conclusion
 
-The AUC difference is very small: the round-robin folds do not noticeably inflate the results. The decided setting gains +3.27 and +3.38 patients with the two methods; the difference in waiting is +2.99 and +3.22 min. Two further points: (1) there are only 27 days, so the first days are predicted with little training data; (2) both methods compute the patient history features from records before the appointment date (`ml/data/clean_data.py`), so the features themselves do not leak.
+The AUC difference is very small: the round-robin folds do not noticeably inflate the results. The decided setting gains +3.27 and +3.38 patients with the two methods; the difference in waiting is +2.99 and +3.22 min. Two further points: (1) there are only 27 days, so the first days are predicted with little training data; (2) both methods compute the patient history features from the appointments before the booking day (`ml/data/clean_data.py`), so the features themselves do not leak.

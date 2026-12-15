@@ -198,7 +198,7 @@ The first {FIRST_TRAIN_DAYS} days are used for training only; the following days
 
 ## Conclusion
 
-{verdict} The decided setting gains {seen_a:+.2f} and {seen_b:+.2f} patients with the two methods; the difference in waiting is {wait_a:+.2f} and {wait_b:+.2f} min. Two further points: (1) there are only 27 days, so the first days are predicted with little training data; (2) both methods compute the patient history features from records before the appointment date (`ml/data/clean_data.py`), so the features themselves do not leak.
+{verdict} The decided setting gains {seen_a:+.2f} and {seen_b:+.2f} patients with the two methods; the difference in waiting is {wait_a:+.2f} and {wait_b:+.2f} min. Two further points: (1) there are only 27 days, so the first days are predicted with little training data; (2) both methods compute the patient history features from the appointments before the booking day (`ml/data/clean_data.py`), so the features themselves do not leak.
 """
     REPORT.write_text(text, encoding="utf-8")
     print("Saved:", REPORT)

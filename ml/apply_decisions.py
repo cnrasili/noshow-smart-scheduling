@@ -6,8 +6,10 @@ Change a decision -> edit docs/decisions.json and docs/decision-list.md -> run t
 2. The chosen model is fitted on all days, checked with the overbooking service's acceptance
    checks and written to ml/models/ (model.joblib, feature_schema.json); the other model goes to
    ml/models/candidates/<model>/ so that a change of decision needs no rework.
-3. simulation/experiments.py runs with the decided settings and the new risks
-   (docs/experiment-results.md, docs/results-summary.md).
+3. simulation/experiments.py and simulation/wait_distribution.py run with the decided settings and
+   the new risks (docs/experiment-results.md, docs/results-summary.md,
+   docs/waiting-time-distribution.md); simulation/parity_check.py compares the rule with the
+   overbooking service.
 4. The decision table in docs/decision-list.md is refreshed from decisions.json.
 
     python ml/apply_decisions.py                 # everything
