@@ -129,6 +129,13 @@ def test_assets_are_served(client: TestClient):
         assert client.get(f"/static/{name}").status_code == 200
 
 
+def test_pages_link_the_icon(client: TestClient):
+    html = client.get("/login").text
+    icon = client.get(re.search(r'<link rel="icon" type="image/svg\+xml" href="([^"]+)"', html)[1])
+    assert icon.status_code == 200
+    assert icon.headers["content-type"] == "image/svg+xml"
+
+
 def test_audit_page_lists_events(client: TestClient, log_in):
     log_in(password="wrong password")
     log_in()
