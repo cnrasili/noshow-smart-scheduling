@@ -388,7 +388,7 @@ Bekleme **azalmadı**; 1,04 dakikadan 3,91 dakikaya çıktı. Bunun yanında gö
 - 60 dakikadan uzun bekleyen hasta: yok (%0,00); en uzun gözlenen bekleme 45,70 dakika.
 - Hiçbir oturumda 60 dakika sınırı aşılmadı.
 
-Ortalama bekleme 4,14 dakika ile 15 dakikanın altındadır ve hiçbir hasta 60 dakikayı aşmadı. Bu sonuç dört saatlik analitik senaryoya aittir; tam gün ekranı en uzun bireysel beklemeyi ayrıca gösterir. 15 dakikayı aşan beklemeler overbook edilmiş slotlardaki hastalarda daha sıktır (%9,98; diğer hastalarda %5,49).
+Ortalama bekleme 4,14 dakika ile 15 dakikanın altındadır ve bu 3000 oturumda hiçbir hasta 60 dakikayı aşmadı. 2000 oturumluk ana deneyde ise 38.497 hastadan biri 60,4 dakika bekledi. Bu sonuçlar dört saatlik analitik senaryoya aittir; tam gün ekranı en uzun bireysel beklemeyi ayrıca gösterir. 15 dakikayı aşan beklemeler overbook edilmiş slotlardaki hastalarda daha sıktır (%9,98; diğer hastalarda %5,49).
 
 ### Ek bir hasta başına bekleme maliyeti
 
@@ -469,7 +469,7 @@ Ortam hazırlanmış ve çalışıyor ise:
 5. **Simülasyon ekranını aç:** “Kural yok” ve eşik kuralını aynı koşulda karşılaştır. Varsayılan tam gün ile şablon 2 ve 3, 40/50 ve 12 dakikalık slotlar kullanır. Öğle aralığı 12.00–13.00’tür; aktif muayene ve 12.00’de bekleyen hastalar tamamlanınca hekim molaya çıkar ve 13.00’te döner. “Yeni rastgele örnek” ile farklı bir hasta akışı göster. Beklemeyi hızlıca görmek için “Sonraki beklemeyi göster” düğmesini kullan; muayene alanı ve bekleme kuyruğundaki hastaya ya da çizelgedeki hasta numarasına tıklayarak gözlenen sonucu ve bütün gelmeme olasılığı tahminlerini aç. Acil olay düğme veya simülasyon ayarı değildir: 6 Haziran 2016'yı seç; ekrandaki sentetik veri kaydı 08.16'da 5 dakikalık vakayı başlatır. Bir dakikalık adımlarla veya yavaş oynatmayla muayene kesintisini ve devamını göster. Bu tekil kayıt tüm günler KPI koşusuna girmez. Gün planını kaydedersen olay `simulation_runs.parameters.emergency_event` alanına veri kaydıyla aynı şekilde alınır; tarihsel Kaggle randevusu değiştirilmez.
 6. **Bir slotu incele:** Overbook işaretini ve bekleme akışını göster. 08.15’in dahil olduğunu belirt.
 7. **Sonuç tablosuna dön:** +3,25 hasta; +2,87 dk ortalama bekleme; −30,21 dk boş zaman; +0,74 dk mesai aşımı.
-8. **Sınırlamayla bitir:** “Bunlar 20/25 dört saatlik senaryo sonuçları. Ortalama bekleme hedefi sağlandı; bu senaryoda 60 dakikayı aşan bekleme olmadı. Danışman senaryoya yüz geçerliği verdi; yerel ölçümle istatistiksel doğrulama yapılmadı.”
+8. **Sınırlamayla bitir:** “Bunlar 20/25 dört saatlik senaryo sonuçları. Ortalama bekleme hedefi sağlandı; 38.497 hastadan yalnız biri 60 dakikadan uzun bekledi (60,4 dakika). Danışman senaryoya yüz geçerliği verdi; yerel ölçümle istatistiksel doğrulama yapılmadı.”
 
 Canlı demo takılırsa sonuç uydurmayın; önceden ekran görüntüsü ve sonuç tablosu yedeği tutun. Bu rehber hazırlanırken canlı arayüz başlatılmadı; çalışma durumu yeniden doğrulanmadı.
 
