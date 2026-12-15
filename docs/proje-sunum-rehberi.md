@@ -67,7 +67,6 @@ Tek bir KPI’ı en iyi yapmak yeterli değildir. Daha fazla hasta görmek, azal
 - Gerçek telefon numarası/SMS sağlayıcısına mesaj gönderimi.
 - Ölçülmüş muayene başlama-bitiş saatlerine dayalı canlı KPI.
 - Teşhis, aciliyet veya klinik triyaj.
-- Danışman yüz geçerliği onayı.
 
 Sunumda sistemi “üretim hastane sistemi” veya “Türkiye’de etkinliği kanıtlandı” diye tanımlamayın. Bu, prototip ve varsayımları açık araştırma çalışmasıdır.
 
@@ -84,6 +83,7 @@ flowchart LR
     OS --> DB
     ADM[Yönetim ekranı<br/>iç ağ] --> OS
     ADM --> DB
+    ADM -->|giriş hesapları| WB
     M[ML eğitim ve dışa aktarma] -->|model dosyası| OS
     M -->|risk ve sonuç verisi| SIM[SimPy simülasyonu]
     DB --> SIM
@@ -309,7 +309,7 @@ Bu sayılar yerel klinikte ölçülmüş değildir. Log-normal seçim pozitif s�
 
 ### Parametre kaynaklarının sınırı
 
-- Önceki 15 dakikalık slot senaryosu için KPI belgesi beş ABD birimindeki bir birinci basamak çalışmasını örnek verir. Güncel analitik senaryo 20 slot × 12 dakika, tam gün ekranı 40 slot × 12 dakikadır. Bunlar Türkiye geneli standardı değildir.
+- Güncel analitik senaryo 20 slot × 12 dakika, tam gün ekranı 40 slot × 12 dakikadır. KPI belgesi bu slot süresi için İngiltere’deki aile hekimliğini örnek verir: 10 dakikalık randevu, ortalama 9,2 dakika yüz yüze muayene. Önceki 15 dakikalık slotun örneği beş ABD birimindeki bir birinci basamak çalışmasıydı; kaynağı karar listesinin 7. bölümündedir. Bunlar Türkiye geneli standardı değildir.
 - Güncel muayene süresi parametresi 10 dakikadır. KPI belgesindeki 2008 Türkiye aile hekimliği araştırması 10,7 dakika ortalama, 4,64 dakika standart sapma ve 3–30 dakika aralık bildirir; düşük yanıt oranı ve farklı dönem/ortam nedeniyle yerel kliniğe istatistiksel uyumu kanıtlamaz.
 - 0 ortalama ve 4 dakika standart sapmalı normal geliş sapması basitleştirmedir; yerel geliş saati verisi yoktur. KPI belgesindeki İtalya çalışması gelişlerin normal dağılmadığını bildirir; bu çalışma seçilen normal dağılımı kanıtlamaz.
 - Güncel analitik koşul 25 istek/20 slot; tam gün varsayılanı 50 istek/40 slot. Ortalama bekleme hedefi <15 dakika, tekil bekleme üst sınırı ≤60 dakikadır. Bunlar yerel talep ölçümü veya evrensel bekleme standardı değildir.
@@ -403,6 +403,7 @@ Ortalama bekleme 4,14 dakika ile 15 dakikanın altındadır ve bu 3000 oturumda 
 - Sonuçlar risk havuzu, 12 dakika slot, 10 dakika muayene parametresi, 3–15 sınırı, gecikme dağılımı ve talep varsayımına bağlıdır.
 - 7,5 dakika muayene süresi varsayımında bekleme farkı +1,11 dakika; 12,5 dakikada +6,14 dakika olmuştur.
 - Bu sayılar belirli bir klinik veya Türkiye geneli için tahmin değildir.
+
 Kaynaklar: [results-summary.md](results-summary.md), [experiment-results.md](experiment-results.md), [waiting-time-distribution.md](waiting-time-distribution.md).
 
 ---
@@ -563,9 +564,7 @@ Prototip ve deney altyapısı var. Yerel doğrulama, kurum/danışman onayı, en
 | “Yönetim KPI’ı gerçek bekleme sensörü.” | “Kayıtlı katılım ve varsayılan süreyle günü yeniden oynatıyor.” |
 | “Ortalama 15’in altındaysa herkes 15’in altında.” | “Ortalama, tekil uzun beklemeleri göstermez.” |
 
-### README’deki eski ifadeler
-
-Kök [README](../README.md) bekleme ve boş zamanın ikisinin de iyileştiğini söyleyen eski bir paragraf içeriyor; güncel sonuçta bekleme **artıyor**. README durum tablosunda simülasyonun tek birime geçişini hâlâ devam ediyor gibi gösteren eski satır da var. Sunumda bu ifadeleri kopyalamayın.
+### Eski sonuç sayıları
 
 [reproduction.md](reproduction.md), 22 Ekim 2026 tekrar üretim kaydına ait önceki sonuç sayılarını da tutuyor. Güncel sunum için [results-summary.md](results-summary.md), dağılım için [waiting-time-distribution.md](waiting-time-distribution.md) ve [experiment-results.md](experiment-results.md) esas alınmalı. Farklı tekrarların sayılarını tek tabloda karıştırmayın.
 
@@ -585,7 +584,7 @@ Kök [README](../README.md) bekleme ve boş zamanın ikisinin de iyileştiğini 
 
 Bu görüşme senaryoya yüz geçerliği sağlar; yerel ölçümle istatistiksel doğrulama sağlamaz. Yerel randevu/geliş/muayene verisi, öncelik kategorilerinin kurumca onayı ve ölçülmüş klinik sonuçlar hâlâ yoktur. Bu nedenle netleşmeyen varsayımları “literatürle kesin kanıtlandı” diye sunmayın.
 
-14 Aralık 2026 güncellemesi (proje yöneticisinin kararları): bekleme hedefi tüm hastaların ortalaması için 15 dakikanın altıdır; tek bir hasta 15 dakikadan uzun bekleyebilir, ancak 60 dakikayı aşmamalıdır. Bir muayene en fazla 15 dakika sürer; simülasyon 3–15 dakika çeker. Günlük overbook sınırı yoktur; slot başına en fazla 2 hasta alınır. Öğle arasında aktif muayene tamamlanır ve 12.00’de bekleyen hastalar da görülür (#101, danışmanın 9 Aralık cevabı); hekim ardından molaya çıkar ve 13.00’te döner. Simülasyon bu iki bekleme ölçütünü ayrı gösterir; 60 dakika aşılırsa sonuç ölçüt ihlali olarak raporlanır.
+14 Aralık 2026 güncellemesi (danışmanın 9 Aralık cevapları, #101): bekleme hedefi tüm hastaların ortalaması için 15 dakikanın altıdır; tek bir hasta 15 dakikadan uzun bekleyebilir, ancak 60 dakikayı aşmamalıdır. Günlük overbook sınırı yoktur; slot başına en fazla 2 hasta alınır. Öğle arasında aktif muayene tamamlanır ve 12.00’de bekleyen hastalar da görülür; hekim ardından molaya çıkar ve 13.00’te döner. Proje yöneticisinin aynı günkü kararıyla bir muayene en fazla 15 dakika sürer; simülasyon 3–15 dakika çeker. Simülasyon bu iki bekleme ölçütünü ayrı gösterir; 60 dakika aşılırsa sonuç ölçüt ihlali olarak raporlanır.
 
 15 Aralık 2026 güncellemesi (proje yöneticisinin kararı): her dört saatlik bloğun son 3 slotuna, yani öğle arasından ve kapanıştan önceki son 3 slota ek randevu verilmez; diğer slotlar ek randevuya açıktır. Danışman 9 Aralık’ta son slotlara ek randevu konmamasını istedi, sayı vermedi. Dört saatlik deneyde kuralın bedeli oturum başına 0,30 hasta (19,55 yerine 19,25), kazancı daha az mesai aşımıdır (3,64 yerine 2,26 dakika).
 
@@ -611,7 +610,7 @@ Takım duyurusundaki #79, #80 ve #81 işleri 2 Aralık 2026'da PR #87 ile kapat�
 - [ ] Gerçek SMS gönderilmediğini belirttim.
 - [ ] Sentetik saatlerin tarihsel veriyi değiştirmediğini anlattım.
 - [ ] Öncelik listesini mevzuat onayı gibi sunmadım.
-- [ ] Yerel doğrulama ve yüz geçerliği açığını anlattım.
+- [ ] Yerel doğrulama açığını anlattım.
 - [ ] Docker servisleri ve DB seed’i önceden hazır.
 - [ ] 12.00’deki aktif muayene ve bekleyen hastalar bitmeden hekim molaya çıkmıyor; 13.00’te dönüyor ve öğleden sonra slotları 13.00’te başlıyor.
 - [ ] Acil vaka demosu için 6 Haziran 2016'yı seçtim; 08.16 sentetik olayını, kesintiyi ve devam akışını gösterdim.
