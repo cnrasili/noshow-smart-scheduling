@@ -2,7 +2,7 @@
 
 **Source:** Statistics course notes: descriptive statistics, hypothesis testing (one and two samples, variances), correlation, simple and multiple linear regression. Textbooks in the notes folder are references only.
 
-**Status:** Draft. Section 4 lists tests run on the cleaned appointment data. Items marked *(standard)* are not in the course notes but are the usual form of the same method.
+**Status:** Section 4 lists tests run on the cleaned appointment data. Sections 5 and 6 describe the intervals and the calibration check of the simulation screen (`simulation/app.py`). Items marked *(standard)* are not in the course notes but are the usual form of the same method.
 
 Notation: $\alpha$ = significance level, $H_0$ = null hypothesis, $\bar{x}$, $s$ = sample mean and standard deviation.
 
@@ -31,7 +31,7 @@ $$z=\frac{\hat{p}_1-\hat{p}_2}{\sqrt{\hat{p}(1-\hat{p})\left(\frac1{n_1}+\frac1{
 - Is a booking policy or template better than another? The simulation produces paired per-session differences; a one-sample $t$ or $z$ test on the differences (or the equivalent confidence interval) is what the dashboard shows.
 - Reminder A/B comparison: two-proportion test on the no-show rates of the two arms.
 - Does a patient attribute (gender, age group, new vs returning) change the no-show rate? Two-proportion test, see section 4.
-- Is the service-time variability the assumed one? One-variance $\chi^2$ test on measured consultation times.
+- Is the service-time variability the assumed one (CV 0.43)? One-variance $\chi^2$ test; it needs measured consultation times, which the project does not have.
 
 ## 2. Correlation and simple linear regression
 
@@ -51,7 +51,7 @@ $$y=X\beta+\varepsilon,\qquad \hat\beta=(X^\top X)^{-1}X^\top y,\qquad \hat\sigm
 
 with $k$ predictors. Adjusted $R^2=1-\dfrac{SSE/(n-k-1)}{SST/(n-1)}$ *(standard)*.
 
-*Use in the project:* linear regression is the base of `forecast.md` section 6 (trend) and of the linear probability view of the no-show model. The no-show model itself is logistic regression, which is fitted by maximum likelihood and not by these least-squares formulas; $R^2$ does not apply to it (AUC, Brier score and calibration are used instead, see `overbooking.md`).
+*Use in the project:* linear regression is the base of `forecast.md` section 6 (trend) and of the linear probability view of the no-show model. The delivered no-show model is a random forest, and logistic regression, fitted by maximum likelihood, is one of its comparison models. Neither uses these least-squares formulas, and $R^2$ does not apply to them (AUC, Brier score and calibration are used instead, see `overbooking.md`).
 
 ## 4. Tests run on the cleaned appointment data
 
@@ -66,6 +66,52 @@ Training period (appointments up to 2016-06-01), two-proportion tests on the no-
 | SMS received vs not | 28.0 % vs 17.5 % | +10.5 pp | 35.1 | < 0.001 |
 
 Reading:
-- **Gender** is borderline significant at 5 % and the difference is 0.6 percentage points. With about 88,000 appointments almost any difference becomes "significant", so effect size matters more than $p$. Gender is practically irrelevant for prediction here, which supports leaving it out of rule R2 (`rules.md`).
+- **Gender** is borderline significant at 5 % and the difference is 0.6 percentage points. With about 88,000 appointments almost any difference becomes "significant", so effect size matters more than $p$. Gender is practically irrelevant for prediction here. Rule R2 uses it as its group only because the dataset has no department, and on its own it hardly ranks the patients (`rules.md`).
 - Age, lead time and patient history show large and clear differences, in line with the model importances.
 - The **SMS** difference is large but in the wrong direction for a causal reading: SMS was sent to patients who were already at higher risk (long lead times). It must not be used as an estimate of the reminder effect.
+
+## 5. Interval of the mean prediction error *(standard)*
+
+The simulation screen compares the predicted risks with the outcomes through the error of every appointment, $e_j=y_j-p_j$ ($y_j=1$ for a no-show), in percentage points. The risks are out-of-fold predictions: the model did not see the day it predicts. An interval that covers 0 means that the risks are right on average.
+
+**One day.** The $n$ appointments of the day count as independent observations (`calibration_stats`):
+
+$$\bar{e}\pm t_{\alpha/2,\,n-1}\frac{s_e}{\sqrt{n}}$$
+
+The statistics card of the main tab uses $z_{\alpha/2}$ instead of $t$ (`prediction_stats`); for thousands of appointments the two are equal.
+
+**Several days: days as clusters.** Appointments of the same day share the conditions of that day, so they are not independent. With $G$ days, $n$ appointments in total and the sum of the deviations of each day $g$, the cluster-robust standard error (CR1) gives (`calibration_stats`, `_cluster_half`)
+
+$$u_g=\sum_{j\in g}(e_j-\bar{e}),\qquad SE=\frac{1}{n}\sqrt{\frac{G}{G-1}\sum_{g=1}^{G}u_g^2},\qquad \bar{e}\pm t_{\alpha/2,\,G-1}\,SE$$
+
+With one appointment per day this is the usual $s_e/\sqrt{n}$. The replication test uses the same formula for the KPI differences between rule and no rule, with sessions in place of appointments (`replication_result`; the number of passes is in `probability.md`, section 2).
+
+**Result** for the random forest on the screen, $G=27$ days and $n=110{,}521$ appointments: mean error +0.03 points, $SE=0.433$, 95 % interval [−0.87; +0.91], which covers 0. Treating the appointments as independent would give ±0.22 instead of ±0.89 points, about four times too narrow. The statistics card still does this when several days are selected (#115).
+
+## 6. Calibration check of the risks *(standard)*
+
+`calibration_check` sorts the appointments by predicted risk and cuts them into ten groups of equal size. Group $k$ has $n_k$ appointments, the mean predicted risk $\bar{p}_k$ and the observed no-show rate $\hat{r}_k$.
+
+**Wilson interval** of an observed rate $\hat{r}$ from $n$ appointments, with $z=z_{\alpha/2}$. Unlike $\hat{r}\pm z\sqrt{\hat{r}(1-\hat{r})/n}$ it stays inside $[0,1]$ and also holds for small groups:
+
+$$\frac{\hat{r}+\dfrac{z^2}{2n}\pm z\sqrt{\dfrac{\hat{r}(1-\hat{r})}{n}+\dfrac{z^2}{4n^2}}}{1+\dfrac{z^2}{n}}$$
+
+**Expected calibration error** in percentage points:
+
+$$ECE=100\sum_{k=1}^{10}\frac{n_k}{n}\,\lvert\hat{r}_k-\bar{p}_k\rvert$$
+
+**Intercept and slope** of the logistic recalibration on $\operatorname{logit}(p_j)$, with $p_j$ clipped to $[0.001,\,0.999]$. The intercept $a$ is found with the slope fixed at 1, the slope $b$ in a second fit together with its own constant $c$:
+
+$$\frac1n\sum_j\frac{1}{1+e^{-(\operatorname{logit}(p_j)+a)}}=\bar{y},\qquad \operatorname{logit}P(y_j=1)=c+b\,\operatorname{logit}(p_j)$$
+
+The ideal values are $a=0$ and $b=1$; $b<1$ means that the predictions are too extreme.
+
+| Verdict on the screen | Condition |
+|---|---|
+| Suitable | $ECE\le 2$ points and $0.8\le b\le 1.2$ |
+| Calibration recommended | $2<ECE\le 5$ points, or $b$ outside 0.8–1.2 |
+| Calibration urgent | $ECE>5$ points |
+
+These limits are the project's choice, tied to the 0.30 threshold: a mean error of 2 points moves the effective threshold to about 0.28–0.32, one of 5 points to 0.25–0.35. They await the advisor's approval.
+
+**Result** for the random forest on the screen, all 27 days: $ECE=0.58$ points, $a=0.002$, $b=1.08$, Brier score 0.144, verdict "suitable". The screen shows the random forest of `ml/build_reports.py`; the figures of the delivered model are in [`calibration-check.md`](../calibration-check.md) (#115).

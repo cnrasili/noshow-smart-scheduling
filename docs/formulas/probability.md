@@ -1,8 +1,8 @@
 # Probability Formulas
 
-**Source:** Probability course notes (weeks 1–11: probability rules, distributions, expectation, sampling distributions and confidence intervals). Real statistics course notes (hypothesis testing, regression) will go to `statistics.md`. The three textbooks in the notes folder (Miller & Freund, two Schaum's outlines) are used only as references.
+**Source:** Probability course notes (weeks 1–11: probability rules, distributions, expectation, sampling distributions and confidence intervals). The formulas of the statistics course (hypothesis testing, regression) are in `statistics.md`. The three textbooks in the notes folder (Miller & Freund, two Schaum's outlines) are used only as references.
 
-**Status:** Draft. Section 6 lists the checks made against the calculations already used in the project.
+**Status:** Section 6 lists the checks against the calculations used in the project. Its values belong to the decided setting (`docs/decisions.json`).
 
 Notation: $\theta$ = probability of success in a Bernoulli trial, $\bar{X}$ = sample mean, $S^2$ = sample variance.
 
@@ -34,7 +34,17 @@ Common values: $z_{0.05}=1.645$, $z_{0.025}=1.96$, $z_{0.005}=2.576$.
 
 Sample size for a margin of error $E$ (mean): $\;n \ge \left(\dfrac{z_{\alpha/2}\,\sigma}{E}\right)^2$.
 
-*Use:* every "mean ± CI" in the simulation reports (`clinic_sim.py`, dashboard, templates) is $\bar{x} \pm 1.96\,s/\sqrt{n}$ with $n = 1000$ replications; for such $n$, $t \approx z$. For paired differences between policies, the same formula is applied to the per-session differences.
+*Use:* every "mean ± CI" of the generated results (`simulation/experiments.py`) and of the simulation reports (`clinic_sim.py`, dashboard, templates) is $\bar{x} \pm 1.96\,s/\sqrt{n}$. The main experiment has $n = 2000$ sessions, the other experiments 500 to 1000 and the reports 1000; for such $n$, $t \approx z$. For paired differences between policies, the same formula is applied to the per-session differences. The rule effect on the simulation screen (`rule_effect`) uses the $t$ formula with $n = 500$ paired days.
+
+**Number of passes in the replication test** (`replication_plan` in `simulation/app.py`). One pass runs all appointments of the 27 days once, without and with the rule. Passes differ only in their random numbers, so the mean difference of a KPI varies from pass to pass by the simulation noise, with standard deviation $s_{sim}$. The number of passes $R$ follows from the sample-size formula above. Its margin $E$ is a share $\gamma$ of the data uncertainty $h_{data}$, the half width of the interval over the 27 days (`statistics.md`, section 5):
+
+$$R=\left\lceil\left(\frac{t_{\alpha/2,\,k_0-1}\;s_{sim}}{\gamma\,h_{data}}\right)^2\right\rceil$$
+
+The plan has two stages. First $k_0 = 5$ pilot passes estimate $s_{sim}$ and $h_{data}$, which is why $t$ with $k_0-1$ degrees of freedom takes the place of $z$. Then the test runs the largest $R$ of the three primary KPIs (patients seen, mean wait, idle time), at least $k_0$ and at most 200 passes; the pilot passes count. $\gamma$ is 5, 10 or 20 %, and the Bonferroni option divides $\alpha$ by 3. After the $R$ passes, with $s_{sim}$ taken from all of them, the remaining noise must meet the criterion (`replication_result`)
+
+$$h_{MC}=t_{\alpha/2,\,R-1}\frac{s_{sim}}{\sqrt{R}}\;\le\;\gamma\,h_{data}$$
+
+With the screen's defaults ($\gamma = 10\,\%$, $\alpha = 0.05$, Bonferroni) the pilot asks for 50 passes; the idle time decides.
 
 ## 3. Probability rules
 
@@ -58,6 +68,7 @@ $$P(B)=\sum_j P(B\mid A_j)P(A_j),\qquad P(A_i\mid B)=\frac{P(B\mid A_i)P(A_i)}{\
 | Geometric($\theta$) | $\theta(1-\theta)^{x-1}$ | $1/\theta$ / $(1-\theta)/\theta^2$ | Number of bookings until the first no-show |
 | Exponential($\lambda$) | $\lambda e^{-\lambda x}$, $x>0$ | $1/\lambda$ / $1/\lambda^2$ | Service times with high variability (CV = 1) |
 | Normal($\mu,\sigma^2$) | $\dfrac{1}{\sigma\sqrt{2\pi}}e^{-(x-\mu)^2/2\sigma^2}$ | $\mu$ / $\sigma^2$ | Attendance count at session level; arrival offset |
+| Log-normal($\mu,\sigma^2$), not in the course notes | $\dfrac{1}{x\sigma\sqrt{2\pi}}e^{-(\ln x-\mu)^2/2\sigma^2}$, $x>0$ | $m=e^{\mu+\sigma^2/2}$ / $m^2\,CV^2$ with $CV^2=e^{\sigma^2}-1$ | Service times in the simulation (`draw_session`): $\sigma^2=\ln(1+CV^2)$, $\mu=\ln m-\sigma^2/2$ with $m=10$ min and $CV=0.43$, cut to 3–15 min |
 
 Normal approximation to the binomial, with continuity correction:
 
@@ -81,10 +92,10 @@ $$Cov(X,Y)=E[XY]-E[X]E[Y],\qquad \rho=\frac{Cov(X,Y)}{\sigma_X\sigma_Y},\qquad V
 |---|---|---|
 | Poisson-binomial dynamic programme (`overbooking.md` §2, `clinic_sim.cost_rule`) | Equal risks must give the binomial distribution | Matches (difference $<10^{-15}$) |
 | Smoothing $\hat{s}=\dfrac{s+k\bar{s}}{n+k}$ (`rules.md`) | Posterior mean of a Beta–Binomial model with prior $\text{Beta}(k\bar{s},\,k(1-\bar{s}))$: $\dfrac{s+a}{n+a+b}$ with $a+b=k$ | Identical; $k$ is the prior's pseudo-count and can be read as "equivalent number of prior appointments" |
-| CIs in simulation outputs | $\bar{x}\pm1.96\,s/\sqrt{n}$, $n=1000$ | Valid by the CLT; $t_{0.025,999}=1.962$ |
-| Number of replications | $n\ge(z\sigma/E)^2$. For the paired waiting-time difference of the threshold-0.30 policy $s=4.65$ min | $E=0.25$ min needs about 1,330 sessions; $E=0.1$ min about 8,300. The current 1,000 gives about ±0.29 min |
-| Service-time distribution | Course distribution is the exponential (CV = 1); the simulation uses a lognormal with CV = 0.5 | **Sensitive:** with exponential service times the fixed-interval waiting rises from 2.3 to 7.8 min and overtime from 2.9 to 10.4 min; the extra patients seen by overbooking stay +2.8, but the extra waiting rises from +4.5 to +6.3 min. The real CV must be measured |
+| CIs in simulation outputs | $\bar{x}\pm1.96\,s/\sqrt{n}$, $n=500$ to $2000$ | Valid by the CLT; $t_{0.025,499}=1.965$ and $t_{0.025,1999}=1.961$ |
+| Number of replications | $n\ge(z\sigma/E)^2$. For the paired waiting-time difference of the decided rule $s=2.82$ min (main experiment) | $E=0.25$ min needs 490 sessions, $E=0.1$ min 3,062. The 2,000 sessions of the main experiment give ±0.12 min. The replication test of section 2 also covers the differences between the days |
+| Service-time distribution | Course distribution is the exponential (CV = 1); the simulation uses a log-normal with mean 10 min and CV 0.43, cut to 3–15 min (the drawn times then have a mean of 9.6 min and a CV of 0.34) | **Sensitive:** with exponential service times of mean 10 min without the cut, the fixed-interval waiting rises from 1.0 to 6.9 min and overtime from 1.5 to 9.7 min; the extra patients seen by overbooking stay +3.25, but the extra waiting rises from +2.9 to +6.0 min. The CV comes from a survey ([`decision-list.md`](../decision-list.md), section 7); it was not measured in a local clinic |
 
 ## 7. Not covered by the course notes
 
-Confidence interval for a proportion (Wald or Wilson interval for show rates of small groups), the Beta–Binomial model itself, the Poisson-binomial distribution, and bootstrap intervals (used for the AUC) are not in the course notes. They are standard, but a reference should be cited in the report; the Miller & Freund textbook in the notes folder covers inference on proportions.
+Confidence interval for a proportion (Wald or Wilson interval for show rates of small groups), the Beta–Binomial model itself, the Poisson-binomial and the log-normal distribution, the cluster-robust standard error (`statistics.md`, section 5) and bootstrap intervals (used for the AUC) are not in the course notes. They are standard, but a reference should be cited in the report; the Miller & Freund textbook in the notes folder covers inference on proportions.

@@ -2,7 +2,7 @@
 
 **Source:** Statistical Quality Control course notes: introduction (DMAIC), modelling process quality, inferences about process quality, methods of statistical process control, control charts for variables and for attributes, process capability analysis, with the factor tables.
 
-**Status:** Draft. Items marked *(standard)* are not shown in the lecture text that was extracted but are the usual form of the same method; check them against the slides before the report.
+**Status:** Section 5 applies the charts to the no-show data. Items marked *(standard)* are not shown in the lecture text that was extracted but are the usual form of the same method; check them against the slides before the report.
 
 ## 1. Principles
 
@@ -42,7 +42,15 @@ If $LCL<0$ it is set to 0. For samples of different sizes $n_i$, the limits are 
 
 Other attribute charts *(standard)*: $np$ chart ($n\bar{p}\pm3\sqrt{n\bar{p}(1-\bar{p})}$), $c$ chart (count of defects, $\bar{c}\pm3\sqrt{\bar{c}}$), $u$ chart ($\bar{u}\pm3\sqrt{\bar{u}/n}$).
 
-*Use:* the **daily no-show rate** is a fraction nonconforming: a "nonconforming" unit is an appointment that was missed.
+*Use:* the **daily no-show rate** is a fraction nonconforming: a "nonconforming" unit is an appointment that was missed. `control_chart` in `simulation/app.py` draws the $p$ chart with the limits of each day, $\bar{p}\pm3\sigma_i$ with $\sigma_i=\sqrt{\bar{p}(1-\bar{p})/n_i}$, cut to $[0,1]$.
+
+**Laney $p'$ chart** *(standard; Laney 2002)*: the correction for day-to-day variation. With thousands of appointments per day the binomial limits become very narrow, so normal differences between days fall outside them. The chart widens the limits by the variation seen from one day to the next:
+
+$$z_i=\frac{\hat{p}_i-\bar{p}}{\sigma_i},\qquad \sigma_z=\frac{1}{1.128}\cdot\frac{1}{m-1}\sum_{i=2}^{m}\lvert z_i-z_{i-1}\rvert,\qquad UCL_i,\,LCL_i=\bar{p}\pm3\,\sigma_i\,\sigma_z$$
+
+The factor 1.128 is $d_2$ for ranges of two values. $\sigma_z=1$ gives the classic $p$ chart; $\sigma_z>1$ means more variation between the days than the binomial model explains.
+
+**Run rule** *(standard)*: eight consecutive points on the same side of the centre line are a signal, even inside the limits. It is the same in both charts.
 
 ## 4. Process capability
 
@@ -58,11 +66,15 @@ Example in the notes: $USL-LSL=1.00$, $\hat\sigma=0.1398$, $C_p=1.192$, so the p
 
 Capability analysis assumes a normal, stable process. Check normality with a probability plot (informal) and with the Anderson–Darling, Ryan–Joiner (similar to Shapiro–Wilk) or Kolmogorov–Smirnov tests. A histogram needs at least 100 observations.
 
-*Use:* waiting time and overtime have an upper specification only (the limits used for the template comparison: mean wait ≤ 5 min, mean overtime ≤ 5 min), so $C_{pu}$ applies. Waiting times are skewed and not normal, so a capability index must not be reported without a normality check.
+*Use:* waiting time has an upper specification only: the mean wait must stay below 15 minutes and no patient may wait more than 60 minutes (the advisor's answer of 9 December 2026; there is no limit for overtime). $C_{pu}$ with $USL=60$ would apply, but waiting times are skewed and not normal, so a capability index must not be reported without a normality check. The project reports the share of patients above 60 minutes instead ([`waiting-time-distribution.md`](../waiting-time-distribution.md)).
 
-## 5. Monitoring the no-show model: a p chart on the data
+## 5. Monitoring the no-show model: control charts on the data
 
-Phase I on the training period (22 appointment days up to 2016-06-01, about 4,100 appointments per day): $\bar{p}=0.2061$, limits $\bar{p}\pm3\sqrt{\bar{p}(1-\bar{p})/n_i}\approx0.187$–$0.225$.
+The classic $p$ chart comes first, because it is the method of the course. The Laney chart follows as the correction for day-to-day variation (decided on 15 December 2026, #115).
+
+### 5.1 Classic p chart in two phases
+
+Phase I on the training period (22 appointment days up to 2016-06-01, about 4,020 appointments per day): $\bar{p}=0.2061$, limits $\bar{p}\pm3\sqrt{\bar{p}(1-\bar{p})/n_i}\approx0.187$–$0.225$.
 
 | Finding | Value |
 |---|---|
@@ -70,8 +82,20 @@ Phase I on the training period (22 appointment days up to 2016-06-01, about 4,10
 | Phase II (2 to 8 June, 5 days) | 4 of 5 days below the lower limit; rate 17.3–19.7 % |
 
 Interpretation:
-- The process is **not in statistical control in Phase I**: day-to-day variation exceeds what the binomial model predicts (overdispersion, because the daily mix of lead times and patients changes). Limits from the plain $p$ chart are too narrow; a chart with adjusted limits (for example the Laney $p'$ chart *(standard)*) or limits from the observed day-to-day spread should be used before using it as an alarm.
-- The drop of the rate from the end of May, from about 22 % to 18 %, is visible on the chart. It explains why all models over-predict on the test week (calibration-in-the-large, `overbooking.md`) and why a train/test split by time is more demanding than a random split.
+- The process is **not in statistical control in Phase I**: day-to-day variation exceeds what the binomial model predicts (overdispersion, because the daily mix of lead times and patients changes). Limits from the plain $p$ chart are too narrow for an alarm; section 5.2 uses adjusted limits.
+- The drop of the rate at the end of May, from 21.0 % (up to 24 May) to 18.6 % (from 25 May), is visible on the chart. It explains why all models over-predict on the test week (calibration-in-the-large, `overbooking.md`) and why a train/test split by time is more demanding than a random split.
 - For small persistent shifts, a CUSUM or EWMA chart is more sensitive than a Shewhart chart *(standard; not in the extracted lecture text)*.
+
+### 5.2 Classic and Laney chart on all 27 days
+
+The simulation screen draws both charts for the 27 days together (110,521 appointments, $\bar{p}=0.2019$):
+
+| Chart | Result |
+|---|---|
+| Classic $p$ chart | 9 days outside the limits: six above (4, 9, 10, 13, 16 and 20 May) and three below (31 May, 1 and 8 June) |
+| Laney $p'$ chart | $\sigma_z=2.23$, so the limits are 2.23 times as wide; no day outside |
+| Run rule, the same in both charts | 17 days in two runs: above the centre line from 13 to 24 May (8 days) and below it from 25 May to 8 June (9 days) |
+
+The days differ more than the binomial model allows, but no single day stands out once this variation is in the limits. The two runs show that the level itself fell at the end of May.
 
 **Proposed monitoring** for the live service: a daily $p$ chart (adjusted limits) for the no-show rate, a weekly calibration check (mean predicted risk against observed rate, `overbooking.md` section 1), and an $\bar{x}$/$R$ chart for the session KPIs. A sustained signal triggers recalibration of the model.
