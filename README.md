@@ -49,7 +49,7 @@ The project is developed as an interdisciplinary study combining industrial engi
 | **Reminder A/B test** | Patients are split into reminder and control groups; the no-show rates of the groups are compared with a two-proportion z-test. |
 | **Admin service** | Separate administration screen reachable only from the internal network, with its own administrator accounts, login protection and audit log. Opens login accounts for dataset patients. Shows the department's utilization, idle time, overtime, mean waiting time and overbooked slots per day with the number of appointments not marked yet, the model's decisions including upcoming appointments, the reminder A/B test and the demo SMS sent to patients. |
 | **Simulation** | SimPy model of a clinic session that compares fixed-interval booking, overbooking rules and appointment templates on real appointment days, and an interactive full clinic day (40 slots of 12 minutes, 50 booking requests, no daily overbook limit) with a 12:00–13:00 lunch break, late arrivals and priority patients; a flagged life-threatening emergency interrupts the active consultation; the interactive screen shows it on 6 June 2016 with the one synthetic emergency record in [`simulation/data/synthetic_emergency_events.csv`](simulation/data/synthetic_emergency_events.csv). Validated with deterministic checks and reviewed by the advisor on 6 December 2026. |
-| **Model reports** | Data cleaning, logistic regression and random forest, AUC and calibration reports. |
+| **Model reports** | Data cleaning, the comparison of logistic regression, random forest and decision tree, AUC and calibration reports. |
 | **Analyses** | Scripts that compare the KPI screen with the simulation, check the model's calibration and the service's risks, and test the reminder A/B flow end to end; their results are in `docs/`. |
 
 ## Architecture
@@ -63,12 +63,14 @@ flowchart LR
     BE --> DB[(PostgreSQL)]
     OS --> DB
     ADM[Admin service<br/>internal network only] -->|KPIs, A/B summary| OS
+    ADM -->|login accounts| BE
     ADM --> DB
     ML[ML pipeline] -->|trained model| OS
     ML -->|no-show risks| SIM[SimPy simulation]
+    SIM -->|saved day plans| DB
 ```
 
-The web backend asks the overbooking service before every booking. The service computes the features, scores the patient with the model, applies the overbooking rule and schedules the confirmation and reminder SMS; these are demo messages stored in the database and shown in the admin service's SMS inbox. The admin service is a separate application for the hospital administration; it reads the KPIs from the overbooking service and is not reachable from the public website. All services share one PostgreSQL database with a single Alembic migration history.
+The web backend asks the overbooking service before every booking. The service computes the features, scores the patient with the model, applies the overbooking rule and schedules the confirmation and reminder SMS; these are demo messages stored in the database and shown in the admin service's SMS inbox. The admin service is a separate application for the hospital administration; it reads the KPIs from the overbooking service, opens login accounts through the web backend and is not reachable from the public website. All services share one PostgreSQL database with a single Alembic migration history; the simulation writes to it only when a day's plan is saved.
 
 ## Tech Stack
 
@@ -79,10 +81,10 @@ The web backend asks the overbooking service before every booking. The service c
 | Overbooking service | FastAPI, Pydantic, APScheduler, scikit-learn, joblib |
 | Admin service | FastAPI, Jinja2, Chart.js |
 | Database | PostgreSQL 16, SQLAlchemy 2, Alembic |
-| Prediction model | Python, pandas, scikit-learn, Jupyter |
+| Prediction model | Python, pandas, scikit-learn, joblib |
 | Simulation | Python, SimPy |
 | Infrastructure | Docker Compose, GitHub Actions |
-| Code quality | ruff, pytest, oxlint, Prettier |
+| Code quality | ruff, pytest, Vitest, oxlint, Prettier |
 
 ## Getting Started
 
@@ -177,11 +179,11 @@ Default settings work without configuration. To change them, copy `.env.example`
 | [`overbooking-service/`](overbooking-service/) | Model-serving REST API, overbooking rule engine, reminder jobs, A/B logging, KPI calculation, analysis scripts |
 | [`admin-service/`](admin-service/) | Administration screen: administrator login, KPI screen, decisions page, SMS inbox, audit log |
 | [`db/`](db/) | Shared SQLAlchemy models and Alembic migrations |
-| [`ml/`](ml/) | Data preparation, no-show prediction model (logistic regression / random forest), AUC and calibration |
+| [`ml/`](ml/) | Data preparation, no-show prediction models (logistic regression, random forest, decision tree), AUC and calibration |
 | [`simulation/`](simulation/) | Appointment templates, overbooking policies, SimPy discrete-event simulation and its validation |
 | [`docs/`](docs/) | Shared contracts between components (API, model features, KPI definitions, decisions) and the generated results and checks |
 
-Each folder has its own README with setup and usage details.
+Each folder has its own README with setup and usage details; [`docs/README.md`](docs/README.md) lists the documents.
 
 ## Development
 
@@ -215,7 +217,7 @@ When a pull request adds or upgrades a Python package, it also adds the exact ve
 
 The prediction model is trained on the public [Medical Appointment No Shows](https://www.kaggle.com/datasets/joniarroba/noshowappointments) dataset (Hoppen, 2016), which contains about 110,000 appointments from public clinics in Vitória, Brazil.
 
-The dataset is the project's single data source; the rules for using it are in the [model features](docs/features.md#dataset-rules). It is stored once at [`ml/data/raw/KaggleV2-May-2016.csv`](ml/data/raw/KaggleV2-May-2016.csv). The `migrate` service of Docker Compose loads it into the database on every start and adds only the records that are missing. Without Docker, load it from the repository root:
+The dataset is the project's single data source; the rules for using it are in the [model features](docs/features.md#dataset-rules). It is stored at [`ml/data/raw/KaggleV2-May-2016.csv`](ml/data/raw/KaggleV2-May-2016.csv); `noshow-smart-scheduling-veriseti.csv` in the same folder is an identical copy that no code reads. The `migrate` service of Docker Compose loads it into the database on every start and adds only the records that are missing. Without Docker, load it from the repository root:
 
 ```bash
 python -m noshow_db.load_dataset
@@ -242,11 +244,11 @@ Components depend on each other through the files below. Changes to them are agr
 - `main` always contains working code and only the maintainer updates it: teammates' changes come through reviewed pull requests; the maintainer's own changes are pushed directly after the checks pass locally.
 - Each contributor works on one branch and keeps it up to date with `main` (`git merge origin/main`); the branches of the maintainer and of `hazarikizler` are not limited (`EXEMPT` in [`.github/scripts/cleanup_branches.py`](.github/scripts/cleanup_branches.py)). Older branches of other contributors are removed automatically by the `Branch cleanup` workflow; unmerged work is kept as an `archive/...` tag.
 - Pull requests reference the issue they solve (`Closes #<number>`); open work is tracked in [GitHub Issues](https://github.com/cnrasili/noshow-smart-scheduling/issues).
-- Each issue has one assignee and covers one component; its Scope section lists the files it may change. Work needed in another component is requested in a comment, not made in the same pull request.
+- Each issue covers one component and has one assignee, or both IEN members when they share the work; its Scope section lists the files it may change. Work needed in another component is requested in a comment, not made in the same pull request.
 - Commit messages are one line in the form `type: Imperative short message`, for example `feat: Add prediction endpoint` or `fix: Correct lead time calculation`.
 - Database changes go through Alembic migrations in [`db/`](db/).
 - New Python packages are added to [`constraints.txt`](constraints.txt) with their exact version (see [Pinned Versions](#pinned-versions)).
-- Never commit secrets. Copy `.env.example` to `.env` and fill in local values. The public no-show dataset may be committed, once, under `ml/data/raw/`.
+- Never commit secrets. Copy `.env.example` to `.env` and fill in local values. The public no-show dataset may be committed under `ml/data/raw/`.
 
 ## Project Status
 
