@@ -1,6 +1,6 @@
 # Formulas
 
-The calculation formulas used in the project. Open one section per formula:
+The formulas of the courses and of the project. Open one section per formula:
 
 ```
 ## Formula name
@@ -10,4 +10,11 @@ The calculation formulas used in the project. Open one section per formula:
 - Code: `path/to/file.py`
 ```
 
-Files: `forecast.md` (forecast formulas), `overbooking.md` (overbooking calculations), `rules.md` (show-up probability rules by patient, department and age group), `probability.md` (formulas of the probability course and checks of the project's calculations), `statistics.md` (hypothesis tests, correlation and regression; tests on the data), `quality-control.md` (control charts, process capability and monitoring of the no-show rate).
+| File | Content |
+|---|---|
+| [`overbooking.md`](overbooking.md) | The delivered overbooking rule and the two comparison rules; evaluation of the no-show model |
+| [`rules.md`](rules.md) | Show-up probability rules by patient history, gender and age group, the reference baselines of the model |
+| [`probability.md`](probability.md) | Probability course; number of passes in the replication test; checks of the project's calculations |
+| [`statistics.md`](statistics.md) | Hypothesis tests, correlation and regression; tests on the data; interval of the prediction error and calibration check |
+| [`quality-control.md`](quality-control.md) | Control charts, process capability, control charts of the daily no-show rate |
+| [`forecast.md`](forecast.md) | Forecasting course; reference only |

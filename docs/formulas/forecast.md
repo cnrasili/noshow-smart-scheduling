@@ -2,7 +2,7 @@
 
 **Source:** LIEN315 Forecasting Theory (FT02–FT06 lecture slides). Notation follows the course: $D_t$ = observed value, $F_t$ = forecast for period $t$ made in $t-1$, $e_t = D_t - F_t$.
 
-**Status:** Draft. Each entry lists where it is likely to be used in the project; confirm before implementing.
+**Status:** Course reference. The project predicts the no-show risk of single appointments and does not forecast a daily series, so no code uses the time-series methods of sections 2 to 8. The *Use* lines name where a formula would fit.
 
 ## 1. Descriptive statistics (FT02)
 

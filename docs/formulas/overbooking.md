@@ -1,14 +1,18 @@
 # Overbooking Rule and Model-Evaluation Formulas
 
-**Status:** Draft v0.2. Sections 1, 2 and 5 are standard formulas, **not** taken from the forecasting course. Section 3 adapts the airline overbooking approach to a clinic slot. Costs and caps are parameters to be agreed and tuned in the simulation.
+**Status:** The delivered rule is the threshold rule at the start of section 3. The cost rule R5-A and the airline rule R5-B are comparisons in the simulation. Sections 1 and 2 are standard formulas, **not** taken from the forecasting course. Section 3 adapts the airline overbooking approach to a clinic slot.
 
 The key words MUST, MUST NOT, SHOULD and MAY are used as defined in RFC 2119.
 
-Notation: $p_i$ = no-show probability of patient $i$ and $s_i = 1-p_i$ = show-up probability. $p_i$ comes from the trained model, or from rule R4 in [`rules.md`](rules.md) when no model is available.
+Notation: $p_i$ = no-show probability of patient $i$ and $s_i = 1-p_i$ = show-up probability. $p_i$ comes from the trained model. The simulation screen can also take it from the rules of [`rules.md`](rules.md), for comparison.
 
 ## 1. No-show model (ml/)
 
-Logistic regression:
+The delivered model is a random forest. Its prediction is the mean, over its $T = 150$ trees, of the no-show share $\bar{y}_t(x_i)$ among the training appointments in the leaf that $x_i$ falls into:
+
+$$p_i = \frac{1}{T}\sum_{t=1}^{T} \bar{y}_t(x_i)$$
+
+Logistic regression, one of the comparison models:
 
 $$p_i = \frac{1}{1+e^{-(\beta_0 + \beta^\top x_i)}}$$
 
@@ -30,13 +34,21 @@ The full distribution is computed exactly by dynamic programming, adding one pat
 
 $$P_{j}(m) = P_{j-1}(m)\,p_j + P_{j-1}(m-1)\,s_j, \qquad P_0(0) = 1$$
 
-and the quantity used by the rule is
+and the quantity used by rule R5-A is
 
 $$q_k = P(S_k \ge C) = \sum_{m \ge C} P_k(m).$$
 
-Independence is an assumption. It MUST be checked in the simulation (for example when patients of one family or one referral book together).
+Independence is an assumption. It may not hold, for example, when patients of one family or one referral book together; see section 5.
 
 ## 3. Overbooking rule
+
+**Delivered rule (threshold rule).** The booking service, the decided setting of the simulation and its experiments use one condition. A slot that already has $k \ge 1$ patients takes one more if and only if
+
+$$\boxed{\;\min_{i \le k} p_i \;\ge\; \tau = 0.30 \quad\text{and}\quad k < k_{\max} = 2\;}$$
+
+and the slot is not one of the last 3 slots of its four-hour block. An empty slot always takes its first patient, and there is no daily limit. The code is `decide` in `overbooking-service/overbooking_service/rules.py` and `threshold_rule` in `simulation/clinic_sim.py`; `simulation/parity_check.py` compares the two. The interactive screen does not have the last-slot condition yet (#101).
+
+For one booked patient and $C=1$ this is the special case of the cost rule in section 3.3 with $\tau = r/(1+r)$: the threshold 0.30 corresponds to $r = 3/7 \approx 0.43$, so a patient above capacity weighs 0.43 times as much as an unused slot. For the predicted risks of all 110,521 appointments the two rules decide the same. Sections 3.1 to 3.8 give the background and the two comparison rules.
 
 ### 3.1 Background: airline practice
 
@@ -46,7 +58,7 @@ An airline sells $N$ tickets for $C$ seats and accepts that some passengers do n
 2. **Cost balance.** Sell one more ticket as long as the expected cost of denied boarding is smaller than the expected cost of an empty seat. This is the critical-fractile (newsvendor / Littlewood-type) logic.
 3. **Simulation and learning.** Monte Carlo simulation and models with passenger-level probabilities set the limit per flight, typically about 5–10 % above capacity.
 
-The clinic rule below is approach 2 applied to a slot, using approach 1 as a simple baseline and approach 3 (our discrete-event simulation) to tune the costs.
+Rule R5-A below is approach 2 applied to a slot, and rule R5-B is approach 1. Approach 3, our discrete-event simulation, compares both with the delivered rule.
 
 ### 3.2 Cost model
 
@@ -62,7 +74,7 @@ $$\text{Cost}(k) = c_I\, E\big[(C - S_k)^+\big] + c_W\, E\big[(S_k - C)^+\big]$$
 
 Both costs SHOULD be expressed in the minute-based KPIs of `docs/kpi-definitions.md` so that the rule and the simulation use the same units.
 
-### 3.3 Decision rule R5-A (cost-based, primary)
+### 3.3 Rule R5-A (cost-based, comparison)
 
 Adding a patient $k+1$ with show-up probability $s_{k+1}$ changes the expected cost by
 
@@ -82,11 +94,11 @@ $$\text{overbook the slot} \iff p > \tau, \qquad \tau = \frac{c_W}{c_I + c_W} = 
 
 Derivation check: with one patient the expected cost is $c_I p$; with a second patient (no-show probability $p_2$) it is $c_I p p_2 + c_W (1-p)(1-p_2)$; the second is smaller exactly when $p > \tau$.
 
-### 3.4 Procedure
+### 3.4 Procedure of R5-A
 
 For each slot, in order of booking:
 
-1. Compute the show-up probabilities $s_i$ of the patients already booked (R4 or model).
+1. Compute the show-up probabilities $s_i$ of the patients already booked.
 2. Compute $q_k = P(S_k \ge C)$ with the dynamic programme of section 2.
 3. If $q_k < 1/(1+r)$ **and** the caps of section 3.5 allow it, the slot MAY accept one more booking; otherwise it MUST NOT.
 4. After a booking is added, repeat from step 1 for the same slot.
@@ -95,14 +107,16 @@ A slot with no booking is always open for its first patient.
 
 ### 3.5 Caps and safeguards (MUST)
 
-| Cap | Default | Rationale |
-|---|---|---|
-| Maximum bookings per slot, $k_{\max}$ | 2 | Prevents queues from compounding; the airline rule of thumb is 5–10 % over capacity |
-| Maximum overbooked slots per session, $\rho$ | 10 % of session slots | Session-level analogue of the airline cap |
-| Minimum quality of $p$ | $p$ comes from a calibrated model or R4 | An uncalibrated $p$ makes $q_k$ meaningless |
-| No overbooking when the slot's patients all have $n_P = 0$ and source `global` | — | No information about the patients; fall back to a single booking |
+The caps hold for every rule. They are decisions of the team ([`decision-list.md`](../decision-list.md)).
 
-If any input is missing, the rule MUST fall back to a single booking per slot.
+| Cap | Value | Rationale |
+|---|---|---|
+| Maximum bookings per slot, $k_{\max}$ | 2 | Prevents queues from compounding |
+| Last slots of a four-hour block | No extra booking in the last 3 slots | Advisor's answer of 9 December 2026; the number is the project manager's decision of 15 December 2026 |
+| Overbooked slots per day | No limit | Advisor's answer of 9 December 2026 |
+| Minimum quality of $p$ | $p$ comes from a calibrated model ([`calibration-check.md`](../calibration-check.md)) | An uncalibrated $p$ makes the threshold and $q_k$ meaningless |
+
+If the booking service cannot be reached, the web backend falls back to a single booking per slot.
 
 ### 3.6 Baseline rule R5-B (expected-value cap)
 
@@ -110,7 +124,7 @@ The airline baseline for comparison in the simulation: keep adding patients whil
 
 $$\text{add patient } k+1 \iff \sum_{i=1}^{k} s_i < C.$$
 
-It needs no costs but ignores the variability of $S_k$, so it is expected to overbook too much when the $s_i$ are close to 0.5 and too little when they are close to 1.
+It needs no costs but ignores the variability of $S_k$. With $C=1$ the sum of one booked patient is always below 1, so the rule accepts a second patient in every slot, whatever the risk of the first. It sees as many patients as the threshold 0.20 and has the longest mean wait of the compared rules ([`experiment-results.md`](../experiment-results.md), section 1).
 
 ### 3.7 Worked examples ($C=1$)
 
@@ -123,9 +137,9 @@ It needs no costs but ignores the variability of $S_k$, so it is expected to ove
 | R5-B, $s_1 = 0.4$ | $\sum s = 0.4 < 1$ | Add a second patient |
 | R5-B, $s_1 = 0.4$, $s_2 = 0.4$ | $\sum s = 0.8 < 1$ | Add a third (blocked by $k_{\max}$) |
 
-### 3.8 Parameter tuning
+### 3.8 Choice of the parameters
 
-$r$, $k_{\max}$ and $\rho$ are tuned in the discrete-event simulation: for a grid of values, run $R$ replications per setting and choose the setting that improves waiting time and idle time against fixed-interval booking without exceeding the agreed overtime limit. The rule is judged only against these simulated KPIs, not against the formula's own expected cost.
+The discrete-event simulation compares thresholds from 0.15 to 0.50 and R5-A with $r = 0.5$ and $r = 1$ against fixed-interval booking ([`experiment-results.md`](../experiment-results.md), sections 1 and 2). The team decided on the threshold 0.30. Every rule is judged by the simulated KPIs and the waiting limits (mean wait below 15 minutes, no patient above 60 minutes), not by the formula's own expected cost.
 
 ## 4. KPIs (see `docs/kpi-definitions.md`)
 
@@ -137,14 +151,16 @@ For the simulation comparison (fixed-interval vs. overbooked) report the mean an
 
 $$\bar{x} \pm t_{\alpha/2,R-1}\frac{s}{\sqrt{R}}$$
 
+The replication test of the simulation screen also takes the differences between the days into account; see `statistics.md`, section 5, and `probability.md`, section 2.
+
 Course link: forecast-accuracy measures (MAD, MAPE) from `forecast.md` section 2 apply when comparing predicted and observed daily no-show counts.
 
-## 5. Open Decisions
+## 5. Settled Questions
 
-| # | Decision | Options |
+| # | Question | Answer |
 |---|---|---|
-| 1 | Capacity of a slot $C$ and slot length | 1 patient per slot (default); depends on the simulation design |
-| 2 | Cost ratio $r = c_W/c_I$ | Start at 1; tune in the simulation; may differ per department |
-| 3 | $k_{\max}$ and $\rho$ | 2 and 10 % as starting points |
-| 4 | Independence of patients' attendance | Assume; test in the simulation |
-| 5 | Linearity of the waiting cost | The rule treats every extra patient as costing $c_W$; if queues grow convexly, replace $c_W$ by a delay function fitted from the simulation |
+| 1 | Capacity of a slot $C$ and slot length | One patient per slot of 12 minutes |
+| 2 | Cost ratio $r = c_W/c_I$ | Not a parameter of the delivered rule; $r = 0.5$ and $r = 1$ are compared with it |
+| 3 | $k_{\max}$ and a limit per session or day | 2 patients per slot, no limit on the number of extra bookings |
+| 4 | Independence of patients' attendance | Assumed, not tested. The experiments draw single appointments at random, so they cannot show a dependence between patients; this is a limitation |
+| 5 | Linearity of the waiting cost | Matters only for R5-A, which counts every extra patient as $c_W$. The delivered rule is judged by the simulated waiting times |
