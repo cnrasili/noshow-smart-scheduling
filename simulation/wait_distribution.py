@@ -24,12 +24,12 @@ REPORT = HERE.parent / "docs" / "waiting-time-distribution.md"
 CUTS = (5, 10, 15, 60)
 
 
-def collect(cfg, policy, reps, seed, pool):
+def collect(cfg, policy, reps, seed, pool, layout=cs.DEFAULT_LAYOUT):
     """Every seen patient's wait and the per-session totals."""
     rows, sessions = [], []
     for rep in range(reps):
         d = cs.draw_session(cfg, np.random.default_rng([seed, rep]), pool)
-        res = cs.simulate_session(cfg, policy, d, detail=True)
+        res = cs.simulate_session(cfg, policy, d, detail=True, layout=layout)
         waits = [x["start"] - max(x["appointment"], x["arrival"]) for x in res["detail"]]
         for x, w in zip(res["detail"], waits, strict=True):
             rows.append({"rep": rep, "wait": w, "overbooked": x["overbooked"]})
@@ -72,7 +72,7 @@ def main() -> None:
     reps = 100 if args.quick else 3000
 
     fw, fs = collect(cfg, cs.fixed_interval(), reps, ex.SEED + 7, pool)
-    rw, rs = collect(cfg, ex.rule_of(d), reps, ex.SEED + 7, pool)
+    rw, rs = collect(cfg, ex.rule_of(d), reps, ex.SEED + 7, pool, ex.layout_of(d, cfg))
 
     tab = pd.DataFrame(
         {

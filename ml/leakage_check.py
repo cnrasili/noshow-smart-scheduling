@@ -64,7 +64,7 @@ def policy_effect(pool: pd.DataFrame, d: dict, reps: int = 600) -> pd.DataFrame:
     cfg = ex.session_config(d)
     cases = {
         "fixed": (cfg, cs.fixed_interval(), cs.DEFAULT_LAYOUT),
-        "decided": (cfg, ex.rule_of(d), cs.DEFAULT_LAYOUT),
+        "decided": (cfg, ex.rule_of(d), ex.layout_of(d, cfg)),
     }
     res = ex.run_cases(cases, cfg, reps, ex.SEED + 9, pool)
     return ex.paired(res, "fixed")

@@ -1,8 +1,9 @@
 """Check that the simulation's threshold rule and the overbooking service decide the same way.
 
 The service (overbooking-service/overbooking_service/rules.py) is imported, not changed. Random
-slots (risks of the booked patients, capacity, overbooks so far) are fed to both and the answers
-compared. Also prints the setting differences between config.yaml and the simulation defaults.
+slots (place in the session, risks of the booked patients, capacity, overbooks so far) are fed to
+both and the answers compared. Also prints the setting differences between config.yaml and
+docs/decisions.json.
 
     python simulation/parity_check.py
 """
@@ -22,11 +23,16 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(SERVICE))
 
 import clinic_sim as cs  # noqa: E402
+import experiments as ex  # noqa: E402
 
 from overbooking_service.rules import OverbookingRule, decide  # noqa: E402
 
 
 def main() -> int:
+    path = HERE.parent / "docs" / "decisions.json"
+    decisions = json.loads(path.read_text(encoding="utf-8"))
+    n_slots, closed = decisions["n_slots"], decisions["closed_last_slots"]
+    open_slots = ex.layout_of(decisions, ex.session_config(decisions)).overbook_slots
     rng = np.random.default_rng(7)
     mismatches, total = [], 20000
     for _ in range(total):
@@ -35,27 +41,29 @@ def main() -> int:
         n = int(rng.integers(0, capacity + 1))
         risks = [float(x) for x in rng.beta(2, 4, n)]
         used = int(rng.integers(0, 9))
-        service = decide(risks, capacity, OverbookingRule(threshold=threshold)).allow
+        slot = int(rng.integers(0, n_slots))
+        rule = OverbookingRule(threshold=threshold, closed_last_slots=closed)
+        service = decide(risks, capacity, rule, slots_after=n_slots - 1 - slot).allow
         if not risks:
             sim = True  # the simulation books an empty slot without asking the policy
         else:
             # Neither the service nor the simulation has a daily limit
-            sim = cs.threshold_rule(threshold, max_per_slot=capacity)(risks, used)
+            policy = cs.threshold_rule(threshold, max_per_slot=capacity)
+            sim = slot in open_slots and policy(risks, used)
         if service != sim:
-            mismatches.append((risks, capacity, used, threshold, service, sim))
+            mismatches.append((slot, risks, capacity, used, threshold, service, sim))
     print(f"{total} random slots compared: {len(mismatches)} differences")
     for m in mismatches[:5]:
-        print("  risks, capacity, used, threshold, service, sim =", m)
+        print("  slot, risks, capacity, used, threshold, service, sim =", m)
 
     text = (SERVICE / "config.yaml").read_text(encoding="utf-8")
 
     def setting(key: str) -> str:
         return re.search(rf"^\s*{key}:\s*(\S+)", text, re.M).group(1)
 
-    path = HERE.parent / "docs" / "decisions.json"
-    decisions = json.loads(path.read_text(encoding="utf-8"))
     wanted = {
         "threshold": decisions["threshold"],
+        "closed_last_slots": closed,
         "service_minutes": decisions["service_mean_min"],
     }
     print("\nSettings: service config.yaml vs docs/decisions.json")

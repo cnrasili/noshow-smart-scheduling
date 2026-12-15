@@ -86,7 +86,8 @@ def decision_rows(d: dict) -> list[tuple[str, str, str]]:
         (
             "3. Rule setting (#8)",
             f"Threshold {round(100 * d['threshold'])}%, no daily overbook limit, "
-            f"at most {d['max_per_slot']} patients per slot",
+            f"at most {d['max_per_slot']} patients per slot, "
+            f"no extra booking in the last {d['closed_last_slots']} slots of a block",
             "Team",
         ),
         (

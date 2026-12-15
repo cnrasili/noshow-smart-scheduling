@@ -83,13 +83,14 @@ def on_time(draws):
     )
 
 
-def run(cfg: cs.SessionConfig, policies: dict, reps: int, pool: pd.DataFrame) -> pd.DataFrame:
+def run(cfg: cs.SessionConfig, cases: dict, reps: int, pool: pd.DataFrame) -> pd.DataFrame:
+    """KPIs of every session and method; `cases` maps name -> (policy, layout)."""
     rows = []
     for rep in range(reps):
         # The draws of the main experiment (`experiments.run_cases`)
         draws = cs.draw_session(cfg, np.random.default_rng([ex.SEED, rep]), pool)
-        for case, policy in policies.items():
-            plan, _ = cs.book(cfg, policy, draws)
+        for case, (policy, layout) in cases.items():
+            plan, _ = cs.book(cfg, policy, draws, layout)
             for method, kpis in (
                 (SCREEN, screen_kpis(cfg, plan, draws.shows)),
                 (SIM_ON_TIME, simulation_kpis(cfg, policy, plan, on_time(draws))),
@@ -171,7 +172,8 @@ hand. {reps} sessions of the simulation's main experiment (seed {ex.SEED}, out-o
 the decided model, the same sessions as `docs/results-summary.md`): {cfg.n_slots} slots \
 of {cfg.slot_min:g} min and {cfg.n_requests} booking requests per session; decided rule: \
 threshold {round(100 * d["threshold"])}%, no daily overbook limit, \
-at most {d["max_per_slot"]} patients per slot. {versions}.
+at most {d["max_per_slot"]} patients per slot, no extra booking in the last \
+{d["closed_last_slots"]} slots. {versions}.
 
 Each session is booked with fixed intervals and with the decided rule. The KPIs of each booking \
 plan come from three methods:
@@ -231,7 +233,11 @@ def main() -> None:
     cfg = ex.session_config(d)
     base, rule = ex.BASE_NAME, ex.rule_name(d)
     pool = pd.read_csv(args.risks)
-    res = run(cfg, {base: cs.fixed_interval(), rule: ex.rule_of(d)}, args.reps, pool)
+    cases = {
+        base: (cs.fixed_interval(), cs.DEFAULT_LAYOUT),
+        rule: (ex.rule_of(d), ex.layout_of(d, cfg)),
+    }
+    res = run(cfg, cases, args.reps, pool)
     args.out.write_text(report(res, cfg, d, args.reps, base, rule), encoding="utf-8")
     print(f"Wrote {args.out}")
 

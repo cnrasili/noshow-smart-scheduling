@@ -12,6 +12,7 @@
   "rule": "threshold",
   "threshold": 0.30,
   "max_per_slot": 2,
+  "closed_last_slots": 3,
   "service_mean_min": 10,
   "service_range_min": [7.5, 12.5],
   "service_simulation_bounds_min": [3, 15],
