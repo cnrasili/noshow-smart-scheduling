@@ -70,7 +70,7 @@ def test_message_text_uses_local_appointment_time(
 def test_email_in_the_booked_event_is_ignored(
     client: TestClient, session_factory: sessionmaker[Session]
 ):
-    # The web backend still sends the patient's email; messages are SMS without an address
+    # Extra fields such as an email are ignored; messages are SMS without an address
     assert len(book(client, email="patient@example.com")) == 2
     assert len(stored(session_factory)) == 2
 

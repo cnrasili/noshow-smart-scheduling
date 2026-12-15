@@ -12,8 +12,8 @@ SQLAlchemy models and Alembic migrations shared by the web backend, the overbook
 
 | Path | Content |
 |---|---|
-| `noshow_db/models/core.py` | Patients, doctors, slots, appointments |
-| `noshow_db/models/service.py` | Predictions, overbooking decisions, reminders, A/B assignments |
+| `noshow_db/models/core.py` | Patients, the department (`doctors`) and its working hours, slots, appointments, login accounts, sessions, failed logins |
+| `noshow_db/models/service.py` | Predictions, booking decisions, messages, A/B assignments |
 | `noshow_db/models/admin.py` | Administrator accounts, sessions and audit log of the admin service |
 | `noshow_db/models/dataset.py` | Appointment history of the public dataset |
 | `noshow_db/models/simulation.py` | Per-run synthetic appointment plans used only by the simulation |

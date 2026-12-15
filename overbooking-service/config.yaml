@@ -1,7 +1,7 @@
 # Time zone of slot dates; matches the booking database triggers
 clinic_timezone: Europe/Istanbul
 
-# Overbooking rule defaults; final values come from the simulation study
+# Decided overbooking rule; the same values are in docs/decisions.json
 # Slot capacity is each slot's max_patients in the booking database; there is no daily limit
 # The last slots before a break (lunch) and before closing take no extra booking
 overbooking:

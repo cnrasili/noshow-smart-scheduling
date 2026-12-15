@@ -9,7 +9,7 @@ Interfaces between the components:
 - the admin service and the web backend (internal account API),
 - the web frontend and the web backend (the department's agenda).
 
-The web frontend calls only the web backend; it never calls the overbooking service or the internal account API.
+The web frontend calls only the web backend; it never calls the overbooking service or the internal account API. The web backend's other endpoints serve only the website and are listed in its API documentation (`/docs`). The web backend, the overbooking service and the admin service also answer `GET /health`.
 
 ## Shared Database
 
@@ -142,11 +142,11 @@ Request:
 {
   "appointment_id": 501,
   "patient_id": 123,
-  "appointment_start": "2026-11-10T09:30:00+03:00"
+  "appointment_start": "2026-11-10T09:36:00+03:00"
 }
 ```
 
-`appointment_start` must include a time zone offset. Message texts show the time as sent. Other fields are ignored, such as the `email` the web backend sends today; it can be dropped from the event.
+`appointment_start` must include a time zone offset. Message texts show the time as sent. Other fields are ignored.
 
 Response:
 
@@ -154,7 +154,7 @@ Response:
 {
   "messages": [
     { "kind": "confirmation", "send_at": "2026-11-02T06:00:00Z", "status": "pending" },
-    { "kind": "reminder", "send_at": "2026-11-09T06:30:00Z", "status": "pending" }
+    { "kind": "reminder", "send_at": "2026-11-09T06:36:00Z", "status": "pending" }
   ],
   "ab_group": "reminder"
 }
@@ -237,12 +237,12 @@ Response:
 
 ```json
 {
-  "utilization": 0.87,
-  "idle_minutes": 40.0,
-  "overtime_minutes": 15.0,
-  "mean_wait_minutes": 6.5,
-  "overbooked_slots": 2,
-  "patients_seen": 14
+  "utilization": 0.792,
+  "idle_minutes": 50.0,
+  "overtime_minutes": 0.0,
+  "mean_wait_minutes": 2.7,
+  "overbooked_slots": 4,
+  "patients_seen": 19
 }
 ```
 
@@ -342,13 +342,13 @@ Response (`200`), one entry per day of the range in order, days without slots in
 [
   {
     "date": "2026-10-20",
-    "slot_count": 16,
+    "slot_count": 20,
     "appointments": [
       {
         "id": 373,
         "slot_id": 1204,
         "start_at": "2026-10-20T06:00:00Z",
-        "end_at": "2026-10-20T06:15:00Z",
+        "end_at": "2026-10-20T06:12:00Z",
         "patient_name": "Hasta 29872499824296"
       }
     ]

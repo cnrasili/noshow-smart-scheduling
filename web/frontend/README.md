@@ -11,7 +11,7 @@ Patient and department interfaces of the appointment booking application.
 
 ## Scope
 
-The screens follow the approved final design, [`docs/design/appointment-system.html`](../../docs/design/appointment-system.html) (#66): a white base, blue for the patient and department screens and red for alerts.
+The screens follow the approved final design, [`docs/design/appointment-system.html`](../../docs/design/appointment-system.html) (#66): a white base, blue for the patient and department screens and red for alerts. The sample data of the design still has the 15-minute slots and the daily limit of October 2026.
 
 - Entry page with "Hasta Girişi" and "Departman Girişi"; the management panel is not part of the website, it stays in the admin service
 - Patient portal: a weekly calendar of the department's slots, the booking summary and confirmation, "Randevularım" with cancellation and the patient's sent SMS messages
@@ -36,7 +36,7 @@ Addresses of the earlier site lead to their new screen (`/online-randevu`, `/has
 
 On the department board, today's appointments move between the columns with "Geldi", "Gelmedi" and "Geri al"; attendance is marked only for today. Other days are read-only: future days list their bookings, past days show the recorded outcome, and the days of the dataset (29 April – 8 June 2016, chosen in "Veri seti günleri") show all their real appointments with the outcome of the dataset and the no-show rate; long days are shown in parts.
 
-The hospital is fictional. Its name is defined only in `src/config.ts` (`INSTITUTION_NAME`), next to the department's name (`DEPARTMENT_NAME`). The theme is in `src/index.css`.
+The hospital is fictional. The website defines its name only in `src/config.ts` (`INSTITUTION_NAME`), next to the department's name (`DEPARTMENT_NAME`); the admin service (`admin_service/turkish.py`) and the SMS texts of the overbooking service (`overbooking_service/messages.py`) have their own copy. The theme is in `src/index.css`.
 
 ## Development
 

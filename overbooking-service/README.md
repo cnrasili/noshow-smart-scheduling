@@ -92,7 +92,7 @@ Slot state is read from the `slots` and `appointments` tables through the `SlotD
 - There is no daily overbook limit (the advisor's decision of 9 December 2026): a booked slot accepts an extra patient whenever the threshold, the slot capacity and the last-slot rule allow it.
 - The last 3 slots of each block take no extra patient (decision of 15 December 2026, #101); an empty one is booked as usual. A block is a run of slots without a break: it ends at a gap of at least one slot, such as the lunch break, or at the end of the day.
 
-Rule parameters are read from `config.yaml`. The current values are defaults until the simulation study sets the final ones.
+Rule parameters are read from `config.yaml`. They are the decided values of [`docs/decisions.json`](../docs/decisions.json) ([decision list](../docs/decision-list.md)); `simulation/parity_check.py` compares the two files.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -135,7 +135,7 @@ Settings in `config.yaml`:
 | `dispatch_interval_seconds` | 60 | How often due messages are sent |
 | `max_attempts` | 3 | Send attempts before a message is marked `failed` |
 
-The web backend does not retry a failed event. If a booked event is lost, for example while the service is stopped, a second job of the background sender schedules the messages and the A/B group by the same rules: at startup and then every `interval_seconds`, each future appointment booked within the last `lookback_hours` that has no message is handled as if its event had arrived. The patient and the appointment time are read from the booking database. A booked event and the job never create a second message or A/B group for the same appointment. After the database is reset, the job also schedules messages for the upcoming appointments of the demo data, which are stored without events.
+The web backend does not retry a failed event. If a booked event is lost, for example while the service is stopped, a second job of the background sender schedules the messages and the A/B group by the same rules: at startup and then every `interval_seconds`, each future appointment booked within the last `lookback_hours` that has no message is handled as if its event had arrived. The patient and the appointment time are read from the booking database. A booked event and the job never create a second message or A/B group for the same appointment.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -169,7 +169,7 @@ The default consultation length is the simulation's mean service time.
 | Setting | Default | Meaning |
 |---|---|---|
 | `kpi.service_minutes` | 10 | Consultation length in minutes |
-| `kpi.session` | `slots` | Session definition: `slots` or `schedule`; the final choice belongs to the session parameters decided with the simulation side |
+| `kpi.session` | `slots` | Session definition: `slots`, the same as in the simulation, or `schedule` |
 
 `tests/test_kpi_simulation.py` keeps the replay on the simulation's definitions: with patients on time and a fixed consultation time both give the same KPIs.
 
