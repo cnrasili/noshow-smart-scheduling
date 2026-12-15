@@ -62,7 +62,7 @@ Last lines: `All-days out-of-sample risks: 110521 appointments, 27 days, AUC RF 
 ### 1.3 Model comparison (leak-free protocol)
 
 ```bash
-python evaluate_models.py          # in ml/; about 5 minutes
+python evaluate_models.py          # in ml/; one to five minutes
 ```
 
 `docs/model-comparison.md` is refreshed. Expected: selected hyperparameters logistic `C=0.01`, forest `n_estimators=150, min_samples_leaf=20, max_depth=14`, tree `max_depth=4, min_samples_leaf=200`; test ROC-AUC forest 0.729 (confidence interval 0.721–0.736), tree 0.720, logistic 0.658.
@@ -113,7 +113,7 @@ Expected (`docs/temporal-leakage-check.md`): AUC 0.731 with round-robin folds, 0
 
 ```bash
 cd ../simulation
-python main.py --no-open           # about 90 seconds; writes pages under simulation/output/
+python main.py --no-open           # about 5 minutes; writes pages under simulation/output/
 python parity_check.py             # the service rule against the simulation rule
 ```
 
@@ -144,4 +144,5 @@ Earlier reproduction: 17 October 2026, `IEN` branch, Windows, Python 3.11.2, pan
 | 2026-12-02 | Project manager | Windows 11 | 3.11.9 / 3.0.6 / 1.9.1 | `b33f050` | Matches: the data cleaning, the reports, the model comparison, the model files, the results summary and the waiting distribution are exactly the same; the temporal leakage check and one experiment-results row label had not been regenerated after PR #87 and were regenerated | Checked after PR #87; `simulation/requirements.txt` no longer installs `db`, so this guide's install step works again with Python 3.11 |
 | 2026-12-09 | Project manager | Windows 11 | 3.11.9 / 3.0.6 / 1.9.1 | `66a34ba` | Differs as expected after PR #95: the data cleaning, the reports, the model files, the parity check and the AUC values of the temporal leakage check are exactly the same; the results summary, the waiting distribution, the experiment results and the simulation rows of the temporal leakage check changed, because `book()` in `simulation/clinic_sim.py` places the extra bookings differently since `0c08a0a` | These documents and `docs/kpi-comparison.md` were regenerated in the same pull request, so the current state reproduces them again; the model comparison was not rerun because it does not use the simulation |
 | 2026-12-15 | Project manager | Windows 11 | 3.11.9 / 3.0.6 / 1.9.1 | `0894398` | Differs as expected after the last-slot rule: the results summary, the waiting distribution and the experiment results changed; with `closed_last_slots` set to 0 all their numbers stay the same. The AUC values of the temporal leakage check are the same; its simulation rows were still those of 9 December and now follow the 14 December template and the last-slot rule | Step 1.4 without fitting the models again, and step 1.5; these documents and `docs/kpi-comparison.md` were regenerated |
+| 2026-12-15 | Project manager | Windows 11 | 3.11.9 / 3.0.6 / 1.9.1 | `e0f1ed9` | Matches: the data cleaning, the reports, the model comparison, the model files, the results summary, the waiting distribution, the experiment results and the temporal leakage check are exactly the same; the parity check finds no difference | Fresh clone with an existing virtual environment; every step except the service tests, about 13 minutes in total |
 | | | | | | | |

@@ -30,7 +30,7 @@ Agreed on 15 October 2026. The public Medical Appointment No Shows dataset is th
 - Rows that cannot be stored as they are, as in the prediction model's cleaning step, are left out: 5 rows whose appointment day is before the booking day and 1 row with age −1. The project uses the remaining 110,521 appointments of 62,298 patients.
 - A patient's gender, scholarship, health attributes and neighbourhood are the same in all of their rows; the age differs by at most one year. The patient record takes the age of the patient's latest appointment.
 
-- The source contains appointment dates but no time-of-day. Simulation clock times are synthetic and stored only in `simulation_runs` and `simulation_appointment_assignments`, with a separate plan for each explicitly saved run. The interactive daily plan spans 08:00–17:00, uses a fixed 12:00–13:00 lunch, and has 32 x 15-minute slots. Afternoon slot times start at 13:00. These times are excluded from model features and non-simulation calculations; the historical appointment date remains unchanged.
+- The source contains appointment dates but no time of day. Simulation clock times are synthetic and stored only in `simulation_runs` and `simulation_appointment_assignments`, with a separate plan for each explicitly saved run. The interactive daily plan spans 08:00–17:00, uses a fixed 12:00–13:00 lunch, and has 40 x 12-minute slots. Afternoon slot times start at 13:00. These times are excluded from model features and non-simulation calculations; the historical appointment date remains unchanged.
 
 Decided on 7 December 2026 (#85): the dataset stays as it is, and no data is added to it.
 
@@ -50,23 +50,15 @@ To compute the features, the booking application stores the following data. The 
 
 ## Model Delivery
 
-1. Train with exactly the features above, computed the same way.
-2. Export into `ml/models/` with [`ml/export_model.py`](../ml/export_model.py), run from the `ml/` folder:
+1. Train the decided model and export it into `ml/models/`:
 
-   ```python
-   from export_model import export_model
-
-   export_model(
-       model,  # fitted classifier or Pipeline with predict_proba
-       feature_names,  # list of feature names above
-       version="lr-v1",
-       positive_class="Yes",  # label that means no-show in the training data
-       output_dir=Path("models"),
-   )
+   ```bash
+   python ml/apply_decisions.py --model-only
    ```
 
-3. Open a pull request with `ml/models/model.joblib` and `ml/models/feature_schema.json`.
-4. The overbooking service owner installs the model with `python -m overbooking_service.install_model` (see the [overbooking service README](../overbooking-service/README.md#installing-a-delivered-model)). The command checks that the model loads, matches the computed features, returns valid probabilities and scores high-risk patients higher than low-risk ones, and replaces the installed model only when every check passes. `tests/test_model_acceptance.py` runs the same checks on the installed model.
+   The command fits the model of [`docs/decisions.json`](decisions.json) on all days with exactly the features above, runs the service's acceptance checks on it, and writes `model.joblib` and `feature_schema.json` with [`ml/export_model.py`](../ml/export_model.py). In the cleaned data a no-show is `1`, so the schema's `positive_class` is `1`.
+2. Open a pull request with `ml/models/model.joblib` and `ml/models/feature_schema.json`.
+3. The overbooking service owner installs the model with `python -m overbooking_service.install_model` (see the [overbooking service README](../overbooking-service/README.md#installing-a-delivered-model)). The command checks that the model loads, matches the computed features, returns valid probabilities and scores high-risk patients higher than low-risk ones, and replaces the installed model only when every check passes. `tests/test_model_acceptance.py` runs the same checks on the installed model.
 
 Train with the same scikit-learn minor version as the service (see `overbooking-service/pyproject.toml`); the service logs a warning otherwise.
 
