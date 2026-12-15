@@ -245,9 +245,10 @@ Canlı eşik kuralı:
 
 1. Slot boşsa normal randevu verilebilir.
 2. Slot üst kapasitesine ulaşmışsa yeni randevu reddedilir.
-3. Slot doluysa, hâlihazırda rezerve edilmiş kişilerin no-show riskleri değerlendirilir. Hepsi eşiğe eşit veya üzerindeyse ek randevu mümkün olabilir.
-4. Günlük ek randevu sınırı yoktur; sınırı slot kapasitesi belirler (14 Aralık 2026 kararı).
-5. Karar, gerekçe, eşik ve model sürümü kaydedilir.
+3. Öğle arasından ve kapanıştan önceki son 3 slota ek randevu verilmez; boşlarsa normal randevuya açıktırlar (15 Aralık 2026 kararı; simülasyona #101 ile eklenecek).
+4. Diğer slotlar doluysa, hâlihazırda rezerve edilmiş kişilerin no-show riskleri değerlendirilir. Hepsi eşiğe eşit veya üzerindeyse ek randevu mümkün olabilir.
+5. Günlük ek randevu sınırı yoktur; sınırı slot kapasitesi belirler (14 Aralık 2026 kararı).
+6. Karar, gerekçe, eşik ve model sürümü kaydedilir.
 
 Örnek: Eşik %30. Dolu slotta bulunan hastalardan birinin riski %18 ise slot ek hastayı alamaz. Mevcut hastaların hepsi %30 veya üzerindeyse, slot kapasitesi de uygunsa ek randevu kabul edilebilir.
 

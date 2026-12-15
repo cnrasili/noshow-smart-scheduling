@@ -69,3 +69,5 @@ The end-to-end check (prediction → decision → booking → KPI) was therefore
 **Update (12 December 2026).** The advisor decided on 9 December 2026 that there is no daily overbook limit (#101). The service no longer has `daily_overbook_limit` in `config.yaml`, the rule or the booking decision (#102); the threshold (0.30), the slot capacity and `service_minutes` (7.5) stay as decided.
 
 **Update (14 December 2026).** `service_minutes` is now 10, the mean consultation time of the simulation's 12-minute slot template.
+
+**Update (15 December 2026).** The rule has a second setting in `config.yaml`, `closed_last_slots: 3`: the last 3 slots before the lunch break and before closing take no extra booking (#101, #102). The threshold (0.30) and the slot capacity are unchanged.

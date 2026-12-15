@@ -41,6 +41,7 @@ The definitions follow `docs/kpi-definitions.md` and are the same on both sides.
 |---|---|---|
 | Threshold | 0.30 | 0.30 |
 | Daily overbook limit | none (since 12 December 2026) | none (since 14 December 2026) |
+| Last slots of a block without extra bookings (`closed_last_slots`) | 3 (since 15 December 2026) | 3 (15 December 2026); the simulation applies it with #101 |
 | Consultation time (`kpi.service_minutes`) | 10 min (since 14 December 2026) | 10 min simulation parameter |
 
 The service has used the decided values since PR #64 (17 October 2026); before that, the limit was 2 and the consultation time 12 min. On 14 December 2026 its consultation time went from 7.5 to 10 min, the simulation's new mean.

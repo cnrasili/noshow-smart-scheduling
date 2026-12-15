@@ -126,7 +126,7 @@ This is advisor face-validity feedback, not a statistical fit to measured local 
 ## 5. Handed over to CEN
 
 1. **Model:** the random forest is installed on `main` (PR #65 and `0d5df95`: `ml/models/` and `overbooking-service/models/`, scikit-learn 1.9.1, `random_forest-v1`); the service's `dummy-v0` was removed.
-2. **Service settings:** the booking API's `config.yaml` uses a 30% threshold and slot-capacity limit only; there is no daily overbook limit. Its `kpi.service_minutes` has been 10 since 14 December 2026, the mean of the IEN simulation's consultation distribution.
+2. **Service settings:** the booking API's `config.yaml` uses a 30% threshold, the slot capacity and, since 15 December 2026, no extra bookings in the last 3 slots of each block (#102); there is no daily overbook limit. Its `kpi.service_minutes` has been 10 since 14 December 2026, the mean of the IEN simulation's consultation distribution.
 3. **The 2 tests that expected `dummy-v0`** (`tests/test_predict_api.py`) were updated by the maintainer in `0d5df95`.
 4. **Rule code:** the service's `rules.decide` function and the simulation's rule make the same decision (no difference in 20,000 random slots); no code change is needed.
 5. **Connecting to the model through the API (CEN2):** the feature names are in `ml/models/feature_schema.json`.
