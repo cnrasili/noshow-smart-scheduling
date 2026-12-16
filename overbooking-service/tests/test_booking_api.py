@@ -15,7 +15,7 @@ from overbooking_service.dependencies import (
 )
 from overbooking_service.features import PatientRecord
 from overbooking_service.main import app
-from overbooking_service.rules import OverbookingRule
+from overbooking_service.rules import OverbookingRule, SlotContext
 
 SLOT_DATE = date(2026, 11, 10)
 BOOKED = date(2026, 11, 1)
@@ -47,14 +47,30 @@ class FakeSlots:
 
     def __init__(self) -> None:
         self.slots = {
-            10: SlotState(10, SLOT_DATE, 2, (), 9),
-            11: SlotState(11, SLOT_DATE, 2, (SlotBooking(2, BOOKED),), 8),
-            12: SlotState(12, SLOT_DATE, 2, (SlotBooking(3, BOOKED),), 7),
-            13: SlotState(13, SLOT_DATE, 2, (SlotBooking(2, BOOKED), SlotBooking(4, BOOKED)), 6),
-            14: SlotState(14, SLOT_DATE, 2, (SlotBooking(99, BOOKED),), 5),
-            15: SlotState(15, SLOT_DATE, 1, (SlotBooking(2, BOOKED),), 4),
+            10: SlotState(10, SLOT_DATE, 2, (), SlotContext(0, 20, False, frozenset())),
+            11: SlotState(
+                11, SLOT_DATE, 2, (SlotBooking(2, BOOKED),), SlotContext(0, 20, False, frozenset())
+            ),
+            12: SlotState(
+                12, SLOT_DATE, 2, (SlotBooking(3, BOOKED),), SlotContext(0, 20, False, frozenset())
+            ),
+            13: SlotState(
+                13,
+                SLOT_DATE,
+                2,
+                (SlotBooking(2, BOOKED), SlotBooking(4, BOOKED)),
+                SlotContext(0, 20, False, frozenset()),
+            ),
+            14: SlotState(
+                14, SLOT_DATE, 2, (SlotBooking(99, BOOKED),), SlotContext(0, 20, False, frozenset())
+            ),
+            15: SlotState(
+                15, SLOT_DATE, 1, (SlotBooking(2, BOOKED),), SlotContext(0, 20, False, frozenset())
+            ),
             # The third slot from the end of the block, with a high-risk patient
-            16: SlotState(16, SLOT_DATE, 2, (SlotBooking(2, BOOKED),), 2),
+            16: SlotState(
+                16, SLOT_DATE, 2, (SlotBooking(2, BOOKED),), SlotContext(19, 40, True, frozenset())
+            ),
         }
 
     def get_slot(self, slot_id: int) -> SlotState | None:
@@ -67,9 +83,7 @@ def slots(client: TestClient) -> FakeSlots:
     app.dependency_overrides[get_slot_source] = lambda: fake
     app.dependency_overrides[get_data_source] = FakePatients
     app.dependency_overrides[get_predictor] = FakePredictor
-    app.dependency_overrides[get_rule] = lambda: OverbookingRule(
-        threshold=0.30, closed_last_slots=3
-    )
+    app.dependency_overrides[get_rule] = lambda: OverbookingRule(threshold=0.30)
     return fake
 
 
@@ -99,7 +113,7 @@ def test_low_risk_booked_slot_is_rejected(client: TestClient, slots: FakeSlots):
 def test_last_slot_takes_no_extra_booking(client: TestClient, slots: FakeSlots):
     data = post(client, slot_id=16)
     assert not data["allow"]
-    assert data["reason"] == "Slot is booked; no extra booking in the last 3 slots of a block"
+    assert data["reason"] == "Slot is immediately before lunch"
 
 
 def test_full_slot_is_rejected(client: TestClient, slots: FakeSlots):
@@ -155,4 +169,4 @@ def test_unknown_slot_in_database_returns_404(client: TestClient):
 
 
 def test_default_rule_comes_from_config():
-    assert get_rule().model_dump() == {"threshold": 0.30, "closed_last_slots": 3}
+    assert get_rule().model_dump() == {"threshold": 0.30}

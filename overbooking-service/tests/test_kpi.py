@@ -177,12 +177,12 @@ def test_day_is_loaded_in_clinic_timezone(session_factory: sessionmaker[Session]
 def test_kpi_endpoint(client: TestClient, clinic):
     response = client.get("/kpi", params={"date": "2026-11-10"})
     assert response.status_code == 200
-    # Patients 1 and 2 in the first slot, patient 3 in the second; waits 0, 10 and 5 minutes
+    # Patients 1 and 2 in the first slot, patient 3 in the second; waits 0, 10.7 and 6.4 minutes
     assert response.json() == {
-        "utilization": 0.5,
-        "idle_minutes": 30.0,
+        "utilization": 0.535,
+        "idle_minutes": 27.9,
         "overtime_minutes": 0.0,
-        "mean_wait_minutes": 5.0,
+        "mean_wait_minutes": 5.7,
         "overbooked_slots": 1,
         "patients_seen": 3,
     }
@@ -203,7 +203,7 @@ def test_dashboard_moved_to_admin_service(client: TestClient):
 
 def test_default_settings_come_from_config():
     settings = get_kpi_settings()
-    assert settings.service_minutes == 10
+    assert settings.service_minutes == 10.7
     assert settings.session is SessionDefinition.SLOTS
 
 
@@ -217,7 +217,7 @@ def schedule(session_factory: sessionmaker[Session], weekday: int) -> None:
 
 def use_session_definition(definition: SessionDefinition) -> None:
     app.dependency_overrides[get_kpi_settings] = lambda: KpiSettings(
-        service_minutes=10, session=definition
+        service_minutes=10.7, session=definition
     )
 
 
@@ -238,10 +238,10 @@ def test_kpi_endpoint_with_working_hours(client: TestClient, session_factory, cl
     response = client.get("/kpi", params={"date": "2026-11-10"})
     # Same patients as with slots, in a 120-minute session instead of 60 minutes
     assert response.json() == {
-        "utilization": 0.25,
-        "idle_minutes": 90.0,
+        "utilization": 0.267,
+        "idle_minutes": 87.9,
         "overtime_minutes": 0.0,
-        "mean_wait_minutes": 5.0,
+        "mean_wait_minutes": 5.7,
         "overbooked_slots": 1,
         "patients_seen": 3,
     }

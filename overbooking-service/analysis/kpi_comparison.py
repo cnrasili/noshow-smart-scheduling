@@ -172,8 +172,8 @@ hand. {reps} sessions of the simulation's main experiment (seed {ex.SEED}, out-o
 the decided model, the same sessions as `docs/results-summary.md`): {cfg.n_slots} slots \
 of {cfg.slot_min:g} min and {cfg.n_requests} booking requests per session; decided rule: \
 threshold {round(100 * d["threshold"])}%, no daily overbook limit, \
-at most {d["max_per_slot"]} patients per slot, no extra booking in the last \
-{d["closed_last_slots"]} slots. {versions}.
+at most {d["max_per_slot"]} patients per slot, no adjacent overbooked slots, no extra booking \
+immediately before lunch, and at most one overbooked slot in the final three. {versions}.
 
 Each session is booked with fixed intervals and with the decided rule. The KPIs of each booking \
 plan come from three methods:
@@ -184,8 +184,8 @@ plan come from three methods:
 - **Simulation with the screen's assumptions**: the same booking plan in the SimPy model with \
 arrival offset 0 and a fixed consultation time of {settings.kpi.service_minutes:g} min.
 - **Simulation**: the same booking plan with the simulation's own assumptions (arrival offset \
-SD {cfg.punctuality_sd:g} min, log-normal consultation time with mean parameter \
-{cfg.service_mean:g} min and CV {cfg.service_cv:g}, bounded to \
+SD {cfg.punctuality_sd:g} min, truncated-normal consultation time with mean \
+{cfg.service_mean:g} min and underlying CV {cfg.service_cv:g}, bounded to \
 {cfg.service_min:g}–{cfg.service_max:g} min, {cfg.arrival_grace_min:g} min late-arrival grace).
 
 ## 1. Same Assumptions, Same Result

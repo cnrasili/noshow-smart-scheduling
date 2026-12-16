@@ -1,6 +1,6 @@
 import pytest
 
-from overbooking_service.rules import OverbookingRule, decide
+from overbooking_service.rules import OverbookingRule, SlotContext, decide
 
 RULE = OverbookingRule(threshold=0.30)
 
@@ -26,34 +26,31 @@ def test_lowest_booked_risk_is_used():
     assert "0.10 < 0.30" in decision.reason
 
 
-CLOSED = "Slot is booked; no extra booking in the last 3 slots of a block"
-
-
 @pytest.mark.parametrize(
-    ("booked_risks", "slots_after", "allow", "overbook", "reason"),
+    ("index", "before_lunch", "occupied", "allow"),
     [
-        # The fourth slot from the end is open
-        ([0.41], 3, True, True, "Slot is booked; booked patient risk 0.41 >= 0.30"),
-        ([0.41], 2, False, False, CLOSED),
-        ([0.41], 0, False, False, CLOSED),
-        # A last slot keeps its normal booking
-        ([], 0, True, False, "Slot is empty"),
-        ([0.80, 0.90], 0, False, False, "Slot is full (2/2 patients)"),
+        (18, True, set(), False),  # last slot before lunch
+        (17, False, set(), True),
+        (10, False, {9}, False),
+        (10, False, {11}, False),  # reverse booking order
+        (10, False, {8, 12}, True),
+        (37, False, {39}, False),  # final three, nonadjacent
+        (38, False, set(), True),
+        (39, False, set(), True),
     ],
 )
-def test_last_slots_take_no_extra_booking(booked_risks, slots_after, allow, overbook, reason):
-    decision = decide(booked_risks, 2, RULE, slots_after)
-    assert (decision.allow, decision.overbook, decision.reason) == (allow, overbook, reason)
+def test_day_slot_constraints(index, before_lunch, occupied, allow):
+    context = SlotContext(index, 40, before_lunch, frozenset(occupied))
+    assert decide([0.30], 2, RULE, context).allow is allow
+    assert decide([], 2, RULE, context).allow  # normal booking remains possible
 
 
-def test_rule_without_closed_slots_opens_the_last_slot():
-    assert decide([0.41], 2, OverbookingRule(threshold=0.30, closed_last_slots=0), 0).overbook
+@pytest.mark.parametrize("risk", [0.29, 0.30, 0.75, 0.76, 0.99])
+def test_risk_threshold_has_no_extra_75_percent_rule(risk):
+    assert decide([risk], 2, RULE, SlotContext(10, 40, False, frozenset())).allow == (risk >= 0.30)
 
 
-@pytest.mark.parametrize(
-    "values",
-    [{"threshold": -0.1}, {"threshold": 1.5}, {"threshold": 0.30, "closed_last_slots": -1}],
-)
+@pytest.mark.parametrize("values", [{"threshold": -0.1}, {"threshold": 1.5}])
 def test_invalid_rule_is_rejected(values):
     with pytest.raises(ValueError):
         OverbookingRule(**values)
