@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+import pytest
 from simulation.clinic_sim import (
     Draws,
     SessionConfig,
@@ -313,3 +314,39 @@ def test_two_attendees_count_even_when_third_patient_misses() -> None:
         cfg, fixed_interval(), d, booked_slots=[[0, 1, 2], [], [], [], [], []]
     )
     assert result["both_attend_slots"] == 1
+
+
+def test_two_patients_in_a_slot_shift_the_following_slots() -> None:
+    cfg = SessionConfig(n_slots=6, slot_min=12, requests=7)
+    d = draws([0.9] * 7, [10.0] * 7)
+    plan = [[0, 1], [2], [3], [4], [5], [6]]
+    result = simulate_session(cfg, fixed_interval(), d, detail=True, booked_slots=plan)
+    # The first slot lasts 20 minutes; each later consultation wins 2 minutes back
+    assert result["slot_shifts"] == {0: 0.0, 1: 8.0, 2: 6.0, 3: 4.0, 4: 2.0, 5: 0.0}
+    assert (result["used_slots"], result["shifted_slots"]) == (6, 4)
+    assert (result["slot_shift_sum"], result["slot_shift_max"]) == (20.0, 8.0)
+    assert result["slot_shift_mean"] == pytest.approx(20 / 6)
+
+    d.shows[1] = False  # only one of the two patients comes
+    result = simulate_session(cfg, fixed_interval(), d, detail=True, booked_slots=plan)
+    assert (result["both_attend_slots"], result["shifted_slots"]) == (0, 0)
+    assert result["slot_shift_max"] == 0.0
+
+
+def test_slot_shift_leaves_out_the_patients_own_lateness() -> None:
+    cfg = SessionConfig(n_slots=2, slot_min=12, requests=2)
+    for first_service, shift in ((10.0, 0.0), (14.0, 2.0)):  # room free at 10 or 14, patient at 17
+        d = draws([0.9] * 2, [first_service, 5.0], [0.0, 5.0])
+        result = simulate_session(cfg, fixed_interval(), d, detail=True, booked_slots=[[0], [1]])
+        assert result["slot_shifts"] == {0: 0.0, 1: shift}
+        assert result["delay_max"] == 5.0
+
+
+def test_slot_without_a_seen_patient_has_no_shift() -> None:
+    cfg = SessionConfig(n_slots=3, slot_min=12, requests=4)
+    d = draws([0.9] * 4, [15.0] * 4)
+    d.shows[2] = False
+    result = simulate_session(
+        cfg, fixed_interval(), d, detail=True, booked_slots=[[0, 1], [2], [3]]
+    )
+    assert result["slot_shifts"] == {0: 0.0, 2: 6.0}  # the missed slot takes up part of the delay

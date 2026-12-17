@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib
+import json
 import time
 from pathlib import Path
 
@@ -179,6 +180,18 @@ def test_run_returns_the_statistics_of_the_chosen_day(app_module, data) -> None:
 
     assert result["stats"]["sources"]["rf"]["n"] == 60
     assert sum(result["stats"]["hist_show"]) + sum(result["stats"]["hist_noshow"]) == 60
+
+
+def test_run_reports_the_slot_shifts_of_every_room(app_module, data) -> None:
+    result = app_module.run(replication_config(THRESHOLD_RULE))
+
+    assert len(result["room_shifts"]) == result["rule"]["sessions"] == 2
+    for policy in ("baseline", "rule"):
+        shifts = [m for room in result["room_shifts"].values() for m in room[policy].values()]
+        assert result[policy]["shifted_slots"] == sum(m > 0 for m in shifts) > 0
+        assert result[policy]["slot_shift_mean"] == pytest.approx(np.mean(shifts))
+        assert result[policy]["slot_shift_max"] == max(shifts)
+    json.dumps(result)  # the screen receives this as JSON
 
 
 def test_replication_sessions_are_reproducible(app_module, data) -> None:

@@ -315,6 +315,29 @@ def book(
     return slots, deferred
 
 
+def slot_shifts(
+    cfg: SessionConfig, log: Sequence[Mapping], busy: Sequence[tuple[float, float]]
+) -> dict[int, float]:
+    """Minutes the room stays busy past a slot's planned start, per slot with a seen patient.
+
+    The lateness of the slot's own patient is not a shift."""
+    first_start: dict[int, float] = {}
+    for p in log:
+        first_start[p["slot"]] = min(p["start"], first_start.get(p["slot"], p["start"]))
+    work = sorted(busy)
+    shifts = {}
+    for slot, start in sorted(first_start.items()):
+        planned = free = cfg.slot_time_min(slot)
+        while work and work[0][1] <= planned:
+            work.pop(0)
+        for begin, end in work:
+            if begin > free + 1e-9 or end > start:
+                break
+            free = end
+        shifts[slot] = float(free - planned)
+    return shifts
+
+
 def simulate_session(
     cfg: SessionConfig,
     policy: Policy,
@@ -496,6 +519,7 @@ def simulate_session(
         if k > 0
     ]
     delays = [p["start"] - p["appointment"] for p in log]
+    shifts = slot_shifts(cfg, log, busy)
     result = {
         "booked": sum(len(b) for b in slots),
         "seen": seen,
@@ -503,6 +527,11 @@ def simulate_session(
         "rejection_reasons": rejection_counts,
         "overbooked_slots": sum(len(b) > 1 for b in slots),
         "both_attend_slots": sum(sum(i in accepted for i in b) >= 2 for b in slots),
+        "used_slots": len(shifts),
+        "shifted_slots": sum(minutes > 0 for minutes in shifts.values()),
+        "slot_shift_sum": float(sum(shifts.values())),
+        "slot_shift_mean": float(np.mean(list(shifts.values()))) if shifts else 0.0,
+        "slot_shift_max": float(max(shifts.values(), default=0.0)),
         "planned_shift_count": len(planned_offsets),
         "planned_shift_sum": float(sum(planned_offsets)),
         "planned_shift_max": float(max(planned_offsets, default=0.0)),
@@ -528,6 +557,7 @@ def simulate_session(
             for s, patients in enumerate(slots)
             for k, i in enumerate(patients)
         }
+        result["slot_shifts"] = shifts
         result["detail"] = log
         result["extra_bookings"] = [i for booked in slots for i in booked[1:]]
         result["no_shows"] = [(i, s) for s, b in enumerate(slots) for i in b if not d.shows[i]]

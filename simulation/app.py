@@ -278,6 +278,10 @@ def empty_acc():
         "busy": 0.0,
         "ob_slots": 0,
         "both_attend_slots": 0,
+        "used_slots": 0,
+        "shifted_slots": 0,
+        "slot_shift_sum": 0.0,
+        "slot_shift_max": 0.0,
         "planned_shift_count": 0,
         "planned_shift_sum": 0.0,
         "planned_shift_max": 0.0,
@@ -303,9 +307,17 @@ def add(acc, r, n_requests, session_min):
     planned_min = r.get("planned_min", session_min)
     acc["busy"] += r["utilization"] * planned_min
     acc["ob_slots"] += r["overbooked_slots"]
-    for key in ("both_attend_slots", "planned_shift_count", "planned_shift_sum", "delay_sum"):
+    for key in (
+        "both_attend_slots",
+        "used_slots",
+        "shifted_slots",
+        "slot_shift_sum",
+        "planned_shift_count",
+        "planned_shift_sum",
+        "delay_sum",
+    ):
         acc[key] += r[key]
-    for key in ("planned_shift_max", "delay_max"):
+    for key in ("slot_shift_max", "planned_shift_max", "delay_max"):
         acc[key] = max(acc[key], r[key])
     reasons = r.get("rejection_reasons")
     if reasons is None:
@@ -332,6 +344,9 @@ def kpis(a):
         "utilization": a["busy"] / max(a["planned_min"], 1),
         "ob_slots": a["ob_slots"],
         "both_attend_slots": a["both_attend_slots"],
+        "shifted_slots": a["shifted_slots"],
+        "slot_shift_mean": a["slot_shift_sum"] / max(a["used_slots"], 1),
+        "slot_shift_max": a["slot_shift_max"],
         "planned_shift_count": a["planned_shift_count"],
         "planned_shift_mean": a["planned_shift_sum"] / max(a["planned_shift_count"], 1),
         "planned_shift_max": a["planned_shift_max"],
@@ -348,6 +363,7 @@ def simulate_dates(
     detail: bool,
     persist_plan: bool = False,
     room_rejections: dict | None = None,
+    room_shifts: dict | None = None,
 ):
     risk_col = SOURCES[cfg.get("risk", "rf")][0]
     base_cfg = session_config(cfg)
@@ -422,6 +438,8 @@ def simulate_dates(
                     "baseline": r0["rejection_reasons"],
                     "rule": r1["rejection_reasons"],
                 }
+            if room_shifts is not None and detail:
+                room_shifts[s] = {"baseline": r0["slot_shifts"], "rule": r1["slot_shifts"]}
             if session_emergency is not None:
 
                 def event_for(result):
@@ -882,7 +900,7 @@ def run(cfg: dict) -> dict:
     persist_plan = bool(cfg.get("persist_plan", False))
     if persist_plan and not detail:
         raise ScreenError("DB planı kaydetmek için tek gün seçin.")
-    room_rejections = {}
+    room_rejections, room_shifts = {}, {}
     (
         per_day,
         base,
@@ -895,7 +913,12 @@ def run(cfg: dict) -> dict:
         simulation_run_id,
         effective_emergency,
     ) = simulate_dates(
-        dates, cfg, detail, persist_plan=persist_plan, room_rejections=room_rejections
+        dates,
+        cfg,
+        detail,
+        persist_plan=persist_plan,
+        room_rejections=room_rejections,
+        room_shifts=room_shifts,
     )
     return {
         "baseline": base,
@@ -903,6 +926,7 @@ def run(cfg: dict) -> dict:
         "per_day": per_day,
         "records": records,
         "room_rejections": room_rejections,
+        "room_shifts": room_shifts,
         "baseline_template": {"n_slots": base_cfg.n_slots, "slot_min": base_cfg.slot_min},
         "session_min": {"baseline": base_cfg.session_min, "rule": rule_cfg.session_min},
         "session_wall_min": {
@@ -954,6 +978,7 @@ REP_METRICS = {
     "idle": "Boş oda süresi (dk)",
     "overtime": "Mesai aşımı (dk)",
     "utilization": "Oda doluluğu",
+    "slot_shift_mean": "Ortalama slot kayması (dk)",
     "late_rejected": "Geç gelip reddedilen",
     "deferred": "Yeri olmayan",
 }
