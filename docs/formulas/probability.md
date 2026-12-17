@@ -40,9 +40,11 @@ Sample size for a margin of error $E$ (mean): $\;n \ge \left(\dfrac{z_{\alpha/2}
 
 $$R=\left\lceil\left(\frac{t_{\alpha/2,\,k_0-1}\;s_{sim}}{\gamma\,h_{data}}\right)^2\right\rceil$$
 
-The plan has two stages. First $k_0 = 5$ pilot passes estimate $s_{sim}$ and $h_{data}$, which is why $t$ with $k_0-1$ degrees of freedom takes the place of $z$. Then the test runs the largest $R$ of the three primary KPIs (patients seen, mean wait, idle time), at least $k_0$ and at most 200 passes; the pilot passes count. $\gamma$ is 5, 10 or 20 %, and the Bonferroni option divides $\alpha$ by 3. After the $R$ passes, with $s_{sim}$ taken from all of them, the remaining noise must meet the criterion (`replication_result`)
+The plan has two stages. First $k_0 = 5$ pilot passes estimate $s_{sim}$ and $h_{data}$, which is why $t$ with $k_0-1$ degrees of freedom takes the place of $z$. Then the test runs the largest $R$ of the three primary KPIs (patients seen, mean wait, idle time), at least $k_0$ passes; the pilot passes count. $\gamma$ is 5, 10 or 20 %, and the Bonferroni option divides $\alpha$ by 3. After the $R$ passes, with $s_{sim}$ taken from all of them, the remaining noise must meet the criterion (`replication_result`)
 
 $$h_{MC}=t_{\alpha/2,\,R-1}\frac{s_{sim}}{\sqrt{R}}\;\le\;\gamma\,h_{data}$$
+
+Five passes measure $s_{sim}$ only roughly. The test therefore calculates $R$ again from all passes it has run, with their number in place of $k_0$ (`next_pass_count`): after the planned passes, or after 200 when the plan asks for more. The new $R$ is larger than the number of passes run exactly when the criterion is not met. The test then adds the missing passes, at least 10 at a time, and calculates again. It ends when the criterion is met, at the latest after 1000 passes. Added passes lower only the noise of the simulation. The variation between the days, which $h_{data}$ measures, stays, so more passes do not make a difference significant.
 
 With the screen's defaults ($\gamma = 10\,\%$, $\alpha = 0.05$, Bonferroni) the pilot asks for 23 passes; the idle time decides.
 
