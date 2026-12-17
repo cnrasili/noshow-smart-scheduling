@@ -141,6 +141,7 @@ def main() -> None:
             priority_rank=np.array([11, 11, 1]),
         ),
         detail=True,
+        booked_slots=[[0, 1, 2]],  # replay an existing plan
     )
     check(
         "ordinary rank-1 priority reorders waiting patients without preemption",
@@ -167,6 +168,7 @@ def main() -> None:
         threshold_rule(0.0, max_per_slot=3, daily_limit=2),
         emergency_draws,
         detail=True,
+        booked_slots=[[0, 1, 2]],  # replay an existing plan
     )
     check(
         "life-threatening emergency interrupts and resumes active consultation",
