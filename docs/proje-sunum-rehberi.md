@@ -1,6 +1,6 @@
 # Proje Sunum Rehberi
 
-> Rehber 15 Aralık 2026 tarihinde güncellendi. Danışman senaryoyu 6 Aralık'ta değerlendirdi. Sunumdan önce sonuç tablosunu ve canlı arayüzü yeniden kontrol edin.
+> Rehber 17 Aralık 2026 tarihinde güncellendi. Danışman senaryoyu 6 Aralık'ta değerlendirdi; yeni slot kurallarını, muayene süresini ve slot kaymasını 16 Aralık'ta onayladı. Sunumdan önce sonuç tablosunu ve canlı arayüzü yeniden kontrol edin.
 
 ## Bu dosya nasıl çalışılır?
 
@@ -247,12 +247,14 @@ Canlı eşik kuralı:
 2. Slot üst kapasitesine ulaşmışsa yeni randevu reddedilir.
 3. Öğle arasından hemen önceki slota ek randevu verilmez. Ardışık slotlar overbook edilmez. Günün son üç slotundan en fazla biri overbook edilebilir. Boş slotlar normal randevuya açıktır.
 4. Diğer slotlar doluysa, hâlihazırda rezerve edilmiş kişilerin no-show riskleri değerlendirilir. Hepsi eşiğe eşit veya üzerindeyse ek randevu mümkün olabilir.
-5. Günlük ek randevu sınırı yoktur; sınırı slot kapasitesi belirler (14 Aralık 2026 kararı).
+5. Günlük ek randevu sınırı yoktur (14 Aralık 2026 kararı); sınırı slot kapasitesi ve 3. maddedeki kurallar belirler (danışman onayı: 16 Aralık 2026).
 6. Karar, gerekçe, eşik ve model sürümü kaydedilir.
 
 Örnek: Eşik %30. Dolu slotta bulunan hastalardan birinin riski %18 ise slot ek hastayı alamaz. Mevcut hastaların hepsi %30 veya üzerindeyse, slot kapasitesi de uygunsa ek randevu kabul edilebilir.
 
 **Teknik nüans:** Servis yeni aday için de risk tahmini hesaplayıp kayda alır. Ancak slotun ek kişiye uygunluğu, mevcut rezervasyonların risk koşuluyla belirlenir. “Adayın riski %30’u geçtiği için tek başına overbook ediliyor” diye anlatmayın.
+
+**%75 kararı:** Art arda üç slotun riskleri toplamı %75’i geçiyorsa birinde ek randevu olmaz. Ardışık slotlar overbook edilmediği için üç slottan en az biri zaten her durumda ek randevusuz kalır. Bu yüzden kodda ayrı bir %75 kontrolü yoktur.
 
 ### Eşikleri birbirine karıştırmayın
 
@@ -263,7 +265,7 @@ Canlı eşik kuralı:
 | Etkileşimli şablon 2 ve 3 | 40 × 12 dk | 50 | Yok |
 | Web demo seed takvimi | README’de 08.00–12.00, 20 × 12 dk | Kullanım sırasında değişir | Yok (servis kuralı) |
 
-Ana araştırma sonucu **20 slotluk dört saatlik** analitik oturuma aittir. Etkileşimli tam gün varsayılanı ile şablon 2 ve 3, 40 slot × 12 dakika kullanır. Hiçbirinde günlük ek randevu sınırı yoktur (14 Aralık 2026 kararı). Güncel slot kısıtları servis ve simülasyonda uygulanır. Analitik oturum ile tam gün farklı kapsamları temsil eder.
+Ana araştırma sonucu **20 slotluk dört saatlik** analitik oturuma aittir. Etkileşimli tam gün varsayılanı ile şablon 2 ve 3, 40 slot × 12 dakika kullanır. Hiçbirinde günlük ek randevu sınırı yoktur (14 Aralık 2026 kararı). Danışmanın 16 Aralık 2026’da onayladığı slot kısıtları serviste, dört saatlik deneylerde ve simülasyon ekranında uygulanır. Analitik oturum ile tam gün farklı kapsamları temsil eder.
 
 Kaynak: [kural kodu](../overbooking-service/overbooking_service/rules.py), [servis ayarları](../overbooking-service/config.yaml), [karar listesi](decision-list.md).
 
@@ -280,7 +282,7 @@ SimPy bir klinik oturumunu olay olay ilerletir: randevu saati, geliş, muayene b
 - Risk eşiği %30.
 - Günlük ek randevu sınırı yok.
 - Slot başına en fazla 2 hasta.
-- Ardışık slotlar overbook edilmez. Öğle arasından hemen önceki slot kapalıdır. Son üç slotta en fazla bir overbook olur.
+- Ardışık slotlar overbook edilmez. Öğle arasından hemen önceki slot kapalıdır. Son üç slotta en fazla bir overbook olur. Dört saatlik oturum sabah bloğu sayılır; son slotu öğle öncesi slottur.
 
 ### Ekrandaki interaktif simülasyon: tam gün
 
@@ -301,7 +303,7 @@ Sadece açıkça kaydedilen simülasyon planı sentetik saatleri `simulation_run
 - Geliş sapması: ortalaması 0, standart sapması 4 dakika olan normal dağılım.
 - Randevu saatinden erken muayene başlatılmaz.
 - Muayene: 5–15 dakika arasında kesilmiş normal dağılım. Kesilme sonrası ortalama 10,7 dakika. Kesilmeden önceki standart sapma 4,64 dakika.
-- 7,5–12,5 dakika tipik aralıktır; sert sınır değildir.
+- 7,5 ve 12,5 dakika, duyarlılık analizinde denenen düşük ve yüksek ortalamalardır.
 - Ortalama bekleme hedefi 15 dakikanın altıdır. Tek hasta 15 dakikadan uzun bekleyebilir; 60 dakikayı aşması ölçüt ihlalidir.
 - Hekim 12.00’de muayenedeyse hastayı bölmeden bitirir; 12.00’de bekleyen hastaları da görür, sonra molaya çıkar ve 13.00’te döner (#101, danışmanın 9 Aralık cevabı). 12.00’den sonra hazır olan hasta 13.00’ü bekler. 12.00’den sonra muayeneye harcanan süre boş zaman veya öğle arası sayılmaz.
 
@@ -323,7 +325,19 @@ Ayrıntılı kaynak ve sınırlama notları: [KPI tanımları](kpi-definitions.m
 - 08.05’te gelirse, devam eden muayene bitince bekleyen sıraya katılır.
 - 08.15 tam sınırdır ve kabul edilir.
 - 08.15:01’den sonra gelirse reddedilir.
-- Sonraki slot saatleri bu gecikme nedeniyle ötelenmez.
+- Sonraki randevuların saati bu gecikme nedeniyle değişmez.
+
+### Slot kayması
+
+Bir slotta iki hasta da gelirse ikinci hasta birincinin ardından görülür. Sonraki slot planlanan saatinde başlayamaz. Oda, önceki hastalar yüzünden slotun planlanan başlangıcından kaç dakika sonra boşalıyorsa **slot kayması** odur (danışman onayı: 16 Aralık 2026).
+
+- Randevu saatleri aynı kalır; yalnızca gerçek başlangıç kayar.
+- Hasta gelmeyen bir slot veya kısa süren bir muayene kaymayı azaltır.
+- Hastanın kendi geç gelişi kayma sayılmaz.
+- Ekran, oda boşaldığı anda slot saatinin altına “Kayma +N dk” yazar.
+- Gün sonu satırı kayan slot sayısını, ortalama ve en uzun kaymayı verir. Aynı ölçüler “Kural yok ile karşılaştırma” penceresinde ve bütün odaların sonuçlarında da vardır. “Replikasyon testi” ortalama kaymanın güven aralığını da verir.
+
+Dört saatlik analitik oturumda ortalama kayma 1,89 dakikadan 5,35 dakikaya çıkar.
 
 ### Öncelikli hasta
 
@@ -369,6 +383,7 @@ Ana sonuç, **20 slot × 12 dakika ve 25 istekli dört saatlik analitik senaryod
 |---|---:|---:|---:|
 | Görülen hasta | 16,00 | 19,13 | +3,13; yaklaşık +%20 |
 | Ortalama bekleme | 1,39 dk | 5,27 dk | +3,88 dk |
+| Ortalama slot kayması | 1,89 dk | 5,35 dk | +3,45 dk |
 | Oda boş zamanı | 70,91 dk | 40,99 dk | −29,93 dk |
 | Mesai aşımı | 2,23 dk | 5,79 dk | +3,56 dk |
 | Kullanım oranı | 0,71 | 0,85 | +0,14 |
@@ -401,7 +416,7 @@ Ortalama bekleme 5,46 dakika ile 15 dakikanın altındadır ve bu 3000 oturumda 
 - Ana politika karşılaştırması 2000 oturum; bekleme dağılımı 3000 oturumdur. Ufak sayı farkları beklenebilir.
 - 20/25 dört saatlik ana deney, 40/50 tam gün varsayılan arayüz koşusuyla aynı değildir. Şablon 2 ve 3 de 40 slot × 12 dakika kullanır.
 - Güncel sonuçlar risk havuzu, 12 dakika slot, 10,7 dakika ortalama, 5–15 dakika sınırı, gecikme dağılımı ve talep varsayımına bağlıdır. Önceki sonuç tabloları önceki parametrelerle üretilmiştir.
-- 7,5 dakika muayene süresi varsayımında bekleme farkı +1,11 dakika; 12,5 dakikada +6,14 dakika olmuştur.
+- 7,5 dakika muayene süresi varsayımında bekleme farkı +0,86 dakika; 12,5 dakikada +8,36 dakika olmuştur.
 - Bu sayılar belirli bir klinik veya Türkiye geneli için tahmin değildir.
 
 Kaynaklar: [results-summary.md](results-summary.md), [experiment-results.md](experiment-results.md), [waiting-time-distribution.md](waiting-time-distribution.md).
@@ -432,6 +447,7 @@ Kaynak: [overbooking-service README](../overbooking-service/README.md), [varsay�
 | KPI | Basit tanım |
 |---|---|
 | Bekleme | Muayene başlangıcı − geliş saati ile randevu saatinden geç olanı |
+| Slot kayması | Odanın, önceki hastalar yüzünden slotun planlanan başlangıcından sonra dolu kaldığı süre (yalnızca simülasyonda) |
 | Boş zaman | Planlı oturumda odanın hastasız kaldığı süre |
 | Mesai aşımı | Odanın plan sonundan sonra çalıştığı süre |
 | Kullanım | Muayene süresi / planlı oturum süresi |
@@ -465,10 +481,10 @@ Ortam hazırlanmış ve çalışıyor ise:
 
 1. **Problemi anlat:** No-show kapasiteyi boş bırakabilir; gelişigüzel fazla randevu kuyruk yaratabilir.
 2. **Web akışını göster:** Hasta ve birim çalışanının farklı görevlerini açıkla.
-3. **Karar akışını anlat:** Boş slot ile dolu slot farkını ve slot kapasitesini göster; günlük sınır olmadığını ve öğle öncesi ve gün sonu kısıtlarını belirt.
+3. **Karar akışını anlat:** Boş slot ile dolu slot farkını ve slot kapasitesini göster; günlük sınır olmadığını, öğle öncesi, yan yana slot ve gün sonu kısıtlarını belirt.
 4. **Model raporunu aç:** AUC’nin accuracy olmadığını ve testin tarih sıralı olduğunu söyle.
 5. **Simülasyon ekranını aç:** “Kural yok” ve eşik kuralını aynı koşulda karşılaştır. Varsayılan tam gün ile şablon 2 ve 3, 40/50 ve 12 dakikalık slotlar kullanır. Öğle aralığı 12.00–13.00’tür; aktif muayene ve 12.00’de bekleyen hastalar tamamlanınca hekim molaya çıkar ve 13.00’te döner. “Yeni rastgele örnek” ile farklı bir hasta akışı göster. Beklemeyi hızlıca görmek için “Sonraki beklemeyi göster” düğmesini kullan; muayene alanı ve bekleme kuyruğundaki hastaya ya da çizelgedeki hasta numarasına tıklayarak gözlenen sonucu ve bütün gelmeme olasılığı tahminlerini aç. Acil olay düğme veya simülasyon ayarı değildir: 6 Haziran 2016'yı seç; ekrandaki sentetik veri kaydı 08.16'da 5 dakikalık vakayı başlatır. Bir dakikalık adımlarla veya yavaş oynatmayla muayene kesintisini ve devamını göster. Bu tekil kayıt tüm günler KPI koşusuna girmez. Gün planını kaydedersen olay `simulation_runs.parameters.emergency_event` alanına veri kaydıyla aynı şekilde alınır; tarihsel Kaggle randevusu değiştirilmez.
-6. **Bir slotu incele:** Overbook işaretini ve bekleme akışını göster. 08.15’in dahil olduğunu belirt.
+6. **Bir slotu incele:** Overbook işaretini ve bekleme akışını göster. İki hastanın geldiği bir slottan sonraki “Kayma +N dk” etiketlerini ve gün sonu satırındaki kayma istatistiğini göster. 08.15’in dahil olduğunu belirt.
 7. **Sonuç tablosuna dön:** +3,13 hasta; +3,88 dk ortalama bekleme; −29,93 dk boş zaman; +3,56 dk mesai aşımı.
 8. **Sınırlamayla bitir:** “Bunlar 20/25 dört saatlik senaryo sonuçları. Ortalama bekleme hedefi sağlandı. Ayrı 3000 oturumluk dağılımda en uzun bekleme 50,42 dakikaydı. Danışman senaryoya yüz geçerliği verdi. Yerel ölçümle istatistiksel doğrulama yapılmadı.”
 
@@ -509,13 +525,19 @@ Hayır. Ayrı 3000 oturumluk analizde hastaların %10,11’i 15 dakikayı aştı
 Hayır. Proje ölçütü ortalama beklemenin 15 dakikanın altında kalması ve tekil beklemenin 60 dakikayı aşmamasıdır. Bunlar evrensel standart veya yerel klinik garantisi değildir.
 
 ### Muayene süresinin sınırları ve ortalaması nedir?
-Güncel simülasyonda süre 5–15 dakika arasındadır. Kesilmiş dağılımın ortalaması 10,7 dakikadır. 4,64 dakika kesilmeden önceki normal dağılımın standart sapmasıdır. Eski 7,5–12,5 aralığı yeni dağılımın kesin tipik aralığı değildir.
+Güncel simülasyonda süre 5–15 dakika arasındadır. Kesilmiş dağılımın ortalaması 10,7 dakikadır. 4,64 dakika kesilmeden önceki normal dağılımın standart sapmasıdır. Çekilen sürelerin standart sapması 2,62 dakikadır. 7,5 ve 12,5 dakika yalnızca duyarlılık analizinde denenen ortalamalardır.
 
 ### Neden kesilmiş normal?
 5–15 dakika aralığında süreler üretir. Kesilme sonrası ortalama 10,7 dakika olacak şekilde konum ayarlanır. 4,64 dakika kesilmeden önceki standart sapmadır. Yerel klinik verisine uyum doğrulanmamıştır.
 
 ### 08.05’te gelen 08.00 hastasına ne olur?
-08.15’e kadar slot hakkı korunur. Devam eden muayene bitince sıraya katılır; 08.15 dahil, sonrasında reddedilir. Sonraki slotlar kaymaz.
+08.15’e kadar slot hakkı korunur. Devam eden muayene bitince sıraya katılır; 08.15 dahil, sonrasında reddedilir. Sonraki randevuların saati değişmez.
+
+### Slot kayması nedir?
+Önceki hastalar yüzünden odanın bir slotun planlanan başlangıcından kaç dakika sonra boşaldığıdır. Çoğunlukla iki hastanın geldiği slotlardan sonra görülür. Randevu saatleri aynı kalır. Simülasyon kaymayı gün boyunca izler; kayan slot sayısını, ortalama ve en uzun kaymayı verir.
+
+### %75 kuralı nerede?
+Art arda üç slotun riskleri toplamı %75’i geçiyorsa birinde ek randevu olmaz. Ardışık slotlar overbook edilmediği için bu her zaman sağlanır. Kodda ayrı bir kontrol yoktur.
 
 ### Öncelikli hasta devam eden hastayı böler mi?
 Yalnızca açıkça işaretlenmiş hayatı tehdit eden acil vaka böler. Acil vaka bitince önceki hasta kalan muayenesine devam eder. Sıradan rank 1 hastası aktif muayeneyi kesmez; sadece bekleyenler arasında öne geçer. Bu ayrı, sentetik bir doğrulama senaryosudur.
@@ -584,16 +606,26 @@ Prototip ve deney altyapısı var. Yerel doğrulama, kurum/danışman onayı, en
 
 Bu görüşme senaryoya yüz geçerliği sağlar; yerel ölçümle istatistiksel doğrulama sağlamaz. Yerel randevu/geliş/muayene verisi, öncelik kategorilerinin kurumca onayı ve ölçülmüş klinik sonuçlar hâlâ yoktur. Bu nedenle netleşmeyen varsayımları “literatürle kesin kanıtlandı” diye sunmayın.
 
-14 Aralık 2026 güncellemesi (danışmanın 9 Aralık cevapları, #101): bekleme hedefi tüm hastaların ortalaması için 15 dakikanın altıdır; tek bir hasta 15 dakikadan uzun bekleyebilir, ancak 60 dakikayı aşmamalıdır. Günlük overbook sınırı yoktur; slot başına en fazla 2 hasta alınır. Öğle arasında aktif muayene tamamlanır ve 12.00’de bekleyen hastalar da görülür; hekim ardından molaya çıkar ve 13.00’te döner. Proje yöneticisinin aynı günkü kararıyla bir muayene en fazla 15 dakika sürer. Güncel simülasyon 5–15 dakika çeker. Simülasyon bu iki bekleme ölçütünü ayrı gösterir; 60 dakika aşılırsa sonuç ölçüt ihlali olarak raporlanır.
+14 Aralık 2026 güncellemesi (danışmanın 9 Aralık cevapları, #101): bekleme hedefi tüm hastaların ortalaması için 15 dakikanın altıdır; tek bir hasta 15 dakikadan uzun bekleyebilir, ancak 60 dakikayı aşmamalıdır. Günlük overbook sınırı yoktur; slot başına en fazla 2 hasta alınır. Öğle arasında aktif muayene tamamlanır ve 12.00’de bekleyen hastalar da görülür; hekim ardından molaya çıkar ve 13.00’te döner. Proje yöneticisinin aynı günkü kararıyla bir muayene en fazla 15 dakika sürer. Simülasyon bu iki bekleme ölçütünü ayrı gösterir; 60 dakika aşılırsa sonuç ölçüt ihlali olarak raporlanır.
 
-15 Aralık 2026 tarihli eski kural, her bloğun son üç slotunu kapatıyordu. Güncel kararda yalnızca öğle arasından hemen önceki slot kapalıdır. Ardışık slotlar overbook edilmez ve günün son üç slotunda en fazla bir overbook olur. Eski deney sonuçları önceki kurala aittir.
+16 Aralık 2026 güncellemesi (danışman onaylı kararlar):
+
+1. Ardışık slotlar overbook edilmez.
+2. Art arda üç slotun riskleri toplamı %75’i geçiyorsa birinde ek randevu olmaz. Birinci karar bunu zaten sağlar.
+3. Öğle arasından hemen önceki slota ek randevu verilmez.
+4. Günün son üç slotunda (38, 39, 40) en fazla bir overbook olur.
+5. Bir slotta iki hasta varsa simülasyon slot kaymasını gösterir.
+6. Simülasyon kaymayı izler ve istatistiğini verir.
+7. Muayene süresi 5–15 dakika arasında kesilmiş normal dağılımdan çekilir; ortalaması 10,7 dakikadır.
+
+Bu kararlar, her bloğun son üç slotunu kapatan 15 Aralık 2026 tarihli kuralın ve önceki süre dağılımının yerine geçti. Eski deney sonuçları önceki kurallara ve önceki süre dağılımına aittir.
 
 ### Paylaşılan IEN iş listesiyle kaynakta görünen durum
 
 Takım duyurusundaki #79, #80 ve #81 işleri 2 Aralık 2026'da PR #87 ile kapatıldı. GitHub'daki güncel durumlar bu güncellemede kontrol edildi.
 
 - **#79 simülasyon doğrulaması ve talep varsayımı:** Varsayılan tam gün ekranı 50 istek / 40 slot gösteriyor; elle hesaplanabilir kontroller `simulation-validation.md` içinde. Danışman yüz geçerliği 6 Aralık 2026'da alındı. Bu geri bildirim yerel ölçüm veya istatistiksel klinik doğrulama değildir.
-- **#81 seans parametrelerinin akademik dayanağı:** Kaynak değerlendirmesi karar/KPI belgelerinde yer alıyor. Danışman 6 Aralık’ta o tarihteki dağılımı uygun buldu. Güncel 5–15 dakika sınırı ve 10,7 dakika ortalaması son görüşmenin kararıdır. Kesilme öncesi 4,64 dakika standart sapma kaynak temelli bir varsayımdır. Yerel kliniğe istatistiksel uyum doğrulanmadı.
+- **#81 seans parametrelerinin akademik dayanağı:** Kaynak değerlendirmesi karar/KPI belgelerinde yer alıyor. Danışman 6 Aralık’ta o tarihteki dağılımı uygun buldu, güncel 5–15 dakika sınırını ve 10,7 dakika ortalamasını 16 Aralık 2026’da onayladı. Kesilme öncesi 4,64 dakika standart sapma kaynak temelli bir varsayımdır. Yerel kliniğe istatistiksel uyum doğrulanmadı.
 - **#80 simülasyon ve model testleri:** Simülasyon ve ML testleri `simulation/tests/` ve `ml/tests/` altındadır. CI, `pytest simulation` ve `pytest ml` komutlarını çalıştırır. `pytest ml` adımı 2 Aralık 2026'dan beri (`b33f050`) CI içindedir.
 
 ---
@@ -605,6 +637,7 @@ Takım duyurusundaki #79, #80 ve #81 işleri 2 Aralık 2026'da PR #87 ile kapat�
 - [ ] 20/25 analitik koşulu ile 40/50 tam gün varsayılanını ayırdım.
 - [ ] Beklemenin arttığını açıkça söyledim.
 - [ ] Ortalama ile tekil bekleme dağılımını ayırdım.
+- [ ] Slot kaymasını iki hastanın geldiği bir slotta ve gün sonu satırında gösterdim.
 - [ ] Ortalama hedefin <15 dakika, tekil bekleme tavanının 60 dakika olduğunu söyledim.
 - [ ] 15 dakikanın evrensel standart olmadığını söyledim.
 - [ ] Gerçek SMS gönderilmediğini belirttim.
