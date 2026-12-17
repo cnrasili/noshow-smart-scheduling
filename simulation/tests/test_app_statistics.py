@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import importlib
 import json
+import threading
 import time
+from http.client import HTTPConnection
 from pathlib import Path
 
 import numpy as np
@@ -363,6 +365,39 @@ def test_replication_test_runs_pilot_then_the_computed_passes(
         assert m["lo"] <= m["diff"] <= m["hi"]
     assert "cancel" not in status
     assert app_module.replication_status(job + 1)[0] == 404
+
+
+def test_replication_test_of_a_rule_that_changes_nothing_reaches_the_screen(
+    app_module, data, monkeypatch
+) -> None:
+    monkeypatch.setattr(app_module, "REP_WORKERS", 1)
+
+    job = app_module.start_replication({"cfg": replication_config({"type": "none"})})["job"]
+    status = wait_for(app_module, job)
+
+    json.dumps(status)  # the screen receives this as JSON
+    result = status["result"]
+    assert result["R"] == app_module.REP_PILOT
+    assert result["criterion_met"] is True
+    assert all(m["ok"] is True and m["diff"] == m["half"] == 0 for m in result["metrics"])
+
+
+def test_replication_answer_reports_an_unexpected_error(app_module, monkeypatch) -> None:
+    monkeypatch.setattr(app_module, "_rep_jobs", {1: {"state": "done", "result": object()}})
+    server = app_module.ThreadingHTTPServer(("127.0.0.1", 0), app_module.Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    connection = HTTPConnection("127.0.0.1", server.server_port, timeout=10)
+    try:
+        connection.request("GET", "/api/replication?job=1")
+        response = connection.getresponse()
+        error = json.loads(response.read())["error"]
+    finally:
+        connection.close()
+        server.shutdown()
+        server.server_close()
+
+    assert response.status == 500
+    assert error.startswith("Beklenmeyen bir hata oluştu (TypeError")
 
 
 def test_replication_test_can_be_stopped(app_module, data, monkeypatch) -> None:

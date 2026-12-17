@@ -1327,7 +1327,7 @@ def replication_result(passes: list[np.ndarray], plan: dict, alpha_used: float) 
         means = [float(p[:, 1 + i].mean()) for p in passes]
         h_mc = t_mc * float(np.std(means, ddof=1)) / np.sqrt(R)
         base = float(avg[:, 1 + width + i].mean())
-        ok = bool(h_mc <= plan["gamma"] * h_data) if h_data > 0 else h_mc == 0
+        ok = bool(h_mc <= plan["gamma"] * h_data if h_data > 0 else h_mc == 0)
         rows.append(
             {
                 **prow,
@@ -1497,6 +1497,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(*replication_status(int(query.get("job", 0))))
             except ValueError:
                 return self.send(400, {"error": "Geçersiz test numarası."})
+            except Exception as exc:
+                return self.send(*error_response(exc))
         if path.startswith("/output/"):  # the static result pages, so the Back buttons keep working
             f = (OUT / path[len("/output/") :]).resolve()
             if OUT.resolve() in f.parents and f.is_file():
