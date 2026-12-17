@@ -271,7 +271,7 @@ Settings the project uses that the advisor has not approved yet. When the adviso
 | Simulation template | 12-minute slots: 20 slots and 25 requests in a four-hour session, 40 slots and 50 requests in a full day | [`docs/decisions.json`](docs/decisions.json), [`docs/decision-list.md`](docs/decision-list.md) | Project manager's decision of 14 December 2026; the advisor's review of 6 December covered the earlier 15-minute slots (16 slots and 20 requests, 32 slots and 40 requests) |
 | Number of replications | 5 pilot passes, then as many passes as keep the simulation noise within 10 % (γ) of the 27-day data uncertainty; 23 passes at the screen's defaults | `simulation/app.py` (`replication_plan`), replication test of the simulation screen | Project choice for the advisor's request of 9 December 2026 (#101, task 6) |
 | Placement of extra bookings | The requests fill the base slots first; only the requests left over can become extra bookings, in turn in the first and the second half of the session (morning and afternoon in a full day) | `simulation/clinic_sim.py` (`book`), #97 | In place since 8 December 2026 (PR #95), after the advisor's review of 6 December; the advisor's answer of 9 December covers the daily limit and the last slots, not this placement |
-| Interpretation with an LLM | The meeting notes ask for "LLM ile yorumlama"; what it covers is not settled | #101 (task 1) | Open |
+| Interpretation with an LLM | The meeting notes ask for "LLM ile yorumlama"; what it covers is not settled | #125 | Open |
 
 ## Course
 
