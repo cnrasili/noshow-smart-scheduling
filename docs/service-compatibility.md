@@ -71,3 +71,5 @@ The end-to-end check (prediction → decision → booking → KPI) was therefore
 **Update (14 December 2026).** `service_minutes` is now 10, the mean consultation time of the simulation's 12-minute slot template.
 
 **Update (15 December 2026).** The rule has a second setting in `config.yaml`, `closed_last_slots: 3`: the last 3 slots before the lunch break and before closing take no extra booking (#101, #102). The threshold (0.30) and the slot capacity are unchanged.
+
+**Update (17 December 2026).** Three slot rules, approved by the advisor on 16 December, replace `closed_last_slots`, which is no longer in `config.yaml` (PR #124): no extra booking in the slot right before lunch or next to an overbooked slot, and at most one overbooked slot in the last three of the day. `service_minutes` is now 10.7, the mean of the simulation's new consultation-time distribution. The threshold (0.30) and the slot capacity are unchanged.

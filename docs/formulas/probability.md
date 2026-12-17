@@ -44,7 +44,7 @@ The plan has two stages. First $k_0 = 5$ pilot passes estimate $s_{sim}$ and $h_
 
 $$h_{MC}=t_{\alpha/2,\,R-1}\frac{s_{sim}}{\sqrt{R}}\;\le\;\gamma\,h_{data}$$
 
-With the screen's defaults ($\gamma = 10\,\%$, $\alpha = 0.05$, Bonferroni) the pilot asks for 50 passes; the idle time decides.
+With the screen's defaults ($\gamma = 10\,\%$, $\alpha = 0.05$, Bonferroni) the pilot asks for 23 passes; the idle time decides.
 
 ## 3. Probability rules
 
@@ -68,7 +68,7 @@ $$P(B)=\sum_j P(B\mid A_j)P(A_j),\qquad P(A_i\mid B)=\frac{P(B\mid A_i)P(A_i)}{\
 | Geometric($\theta$) | $\theta(1-\theta)^{x-1}$ | $1/\theta$ / $(1-\theta)/\theta^2$ | Number of bookings until the first no-show |
 | Exponential($\lambda$) | $\lambda e^{-\lambda x}$, $x>0$ | $1/\lambda$ / $1/\lambda^2$ | Service times with high variability (CV = 1) |
 | Normal($\mu,\sigma^2$) | $\dfrac{1}{\sigma\sqrt{2\pi}}e^{-(x-\mu)^2/2\sigma^2}$ | $\mu$ / $\sigma^2$ | Attendance count at session level; arrival offset |
-| Log-normal($\mu,\sigma^2$), not in the course notes | $\dfrac{1}{x\sigma\sqrt{2\pi}}e^{-(\ln x-\mu)^2/2\sigma^2}$, $x>0$ | $m=e^{\mu+\sigma^2/2}$ / $m^2\,CV^2$ with $CV^2=e^{\sigma^2}-1$ | Service times in the simulation (`draw_session`): $\sigma^2=\ln(1+CV^2)$, $\mu=\ln m-\sigma^2/2$ with $m=10$ min and $CV=0.43$, cut to 3–15 min |
+| Normal($\mu,\sigma^2$) truncated to $[A,B]$, not in the course notes | $\dfrac{1}{\sigma Z}\,\phi\!\left(\dfrac{x-\mu}{\sigma}\right)$, $A\le x\le B$, with $a=\dfrac{A-\mu}{\sigma}$, $b=\dfrac{B-\mu}{\sigma}$, $Z=\Phi(b)-\Phi(a)$ | $m=\mu+\sigma\dfrac{\phi(a)-\phi(b)}{Z}$ / $\sigma^2\left[1+\dfrac{a\phi(a)-b\phi(b)}{Z}-\left(\dfrac{\phi(a)-\phi(b)}{Z}\right)^2\right]$ | Service times in the simulation (`service_draws`) with $A=5$, $B=15$ and $\sigma=4.64$ min; `normal_location` solves $m=10.7$ min for $\mu=12.14$ min, and the drawn times have a standard deviation of 2.62 min |
 
 Normal approximation to the binomial, with continuity correction:
 
@@ -93,9 +93,9 @@ $$Cov(X,Y)=E[XY]-E[X]E[Y],\qquad \rho=\frac{Cov(X,Y)}{\sigma_X\sigma_Y},\qquad V
 | Poisson-binomial dynamic programme (`overbooking.md` §2, `clinic_sim.cost_rule`) | Equal risks must give the binomial distribution | Matches (difference $<10^{-15}$) |
 | Smoothing $\hat{s}=\dfrac{s+k\bar{s}}{n+k}$ (`rules.md`) | Posterior mean of a Beta–Binomial model with prior $\text{Beta}(k\bar{s},\,k(1-\bar{s}))$: $\dfrac{s+a}{n+a+b}$ with $a+b=k$ | Identical; $k$ is the prior's pseudo-count and can be read as "equivalent number of prior appointments" |
 | CIs in simulation outputs | $\bar{x}\pm1.96\,s/\sqrt{n}$, $n=500$ to $2000$ | Valid by the CLT; $t_{0.025,499}=1.965$ and $t_{0.025,1999}=1.961$ |
-| Number of replications | $n\ge(z\sigma/E)^2$. For the paired waiting-time difference of the decided rule $s=2.82$ min (main experiment) | $E=0.25$ min needs 490 sessions, $E=0.1$ min 3,062. The 2,000 sessions of the main experiment give ±0.12 min. The replication test of section 2 also covers the differences between the days |
-| Service-time distribution | Course distribution is the exponential (CV = 1); the simulation uses a log-normal with mean 10 min and CV 0.43, cut to 3–15 min (the drawn times then have a mean of 9.6 min and a CV of 0.34) | **Sensitive:** with exponential service times of mean 10 min without the cut, the fixed-interval waiting rises from 1.0 to 6.9 min and overtime from 1.5 to 9.7 min; the extra patients seen by overbooking stay +3.25, but the extra waiting rises from +2.9 to +6.0 min. The CV comes from a survey ([`decision-list.md`](../decision-list.md), section 7); it was not measured in a local clinic |
+| Number of replications | $n\ge(z\sigma/E)^2$. For the paired waiting-time difference of the decided rule $s=3.57$ min (main experiment) | $E=0.25$ min needs 784 sessions, $E=0.1$ min 4,897. The 2,000 sessions of the main experiment give ±0.16 min. The replication test of section 2 also covers the differences between the days |
+| Service-time distribution | Course distribution is the exponential (CV = 1); the simulation uses a normal distribution truncated to 5–15 min with mean 10.7 min (the drawn times have a CV of 0.24) | **Sensitive:** with exponential service times of mean 10.7 min and no bounds, the fixed-interval waiting rises from 1.4 to 8.7 min and overtime from 2.2 to 12.7 min; the extra patients seen by overbooking stay +3.13, but the extra waiting rises from +3.9 to +6.4 min. The mean and the standard deviation before the truncation come from a survey ([`decision-list.md`](../decision-list.md), section 7); they were not measured in a local clinic |
 
 ## 7. Not covered by the course notes
 
-Confidence interval for a proportion (Wald or Wilson interval for show rates of small groups), the Beta–Binomial model itself, the Poisson-binomial and the log-normal distribution, the cluster-robust standard error (`statistics.md`, section 5) and bootstrap intervals (used for the AUC) are not in the course notes. They are standard, but a reference should be cited in the report; the Miller & Freund textbook in the notes folder covers inference on proportions.
+Confidence interval for a proportion (Wald or Wilson interval for show rates of small groups), the Beta–Binomial model itself, the Poisson-binomial and the truncated normal distribution, the cluster-robust standard error (`statistics.md`, section 5) and bootstrap intervals (used for the AUC) are not in the course notes. They are standard, but a reference should be cited in the report; the Miller & Freund textbook in the notes folder covers inference on proportions.

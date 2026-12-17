@@ -46,7 +46,13 @@ Independence is an assumption. It may not hold, for example, when patients of on
 
 $$\boxed{\;\min_{i \le k} p_i \;\ge\; \tau = 0.30 \quad\text{and}\quad k < k_{\max} = 2\;}$$
 
-and the slot is not one of the last 3 slots of its four-hour block. An empty slot always takes its first patient, and there is no daily limit. The code is `decide` in `overbooking-service/overbooking_service/rules.py` and `threshold_rule` in `simulation/clinic_sim.py`; `simulation/parity_check.py` compares the two. The interactive screen does not have the last-slot condition yet (#101).
+and the slot keeps three slot rules. Let the day have slots $1,\dots,T$ and let $O$ be the set of slots that already have an extra booking. Slot $t$ takes one more patient only if
+
+1. $t$ is not the slot right before lunch,
+2. neither neighbour has an extra booking: $t-1\notin O$ and $t+1\notin O$,
+3. at most one of the last three slots gets one: if $t\ge T-2$, then $O\cap\{T-2,T-1,T\}=\emptyset$.
+
+An empty slot always takes its first patient, and there is no daily limit. The code is `decide` and `SlotContext` in `overbooking-service/overbooking_service/rules.py`, and `threshold_rule` and `slot_rejection_reason` in `simulation/clinic_sim.py`; `simulation/parity_check.py` compares the two.
 
 For one booked patient and $C=1$ this is the special case of the cost rule in section 3.3 with $\tau = r/(1+r)$: the threshold 0.30 corresponds to $r = 3/7 \approx 0.43$, so a patient above capacity weighs 0.43 times as much as an unused slot. For the predicted risks of all 110,521 appointments the two rules decide the same. Sections 3.1 to 3.8 give the background and the two comparison rules.
 
@@ -107,12 +113,15 @@ A slot with no booking is always open for its first patient.
 
 ### 3.5 Caps and safeguards (MUST)
 
-The caps hold for every rule. They are decisions of the team ([`decision-list.md`](../decision-list.md)).
+The caps hold for every rule. They are decisions of the team and the advisor ([`decision-list.md`](../decision-list.md)).
 
 | Cap | Value | Rationale |
 |---|---|---|
 | Maximum bookings per slot, $k_{\max}$ | 2 | Prevents queues from compounding |
-| Last slots of a four-hour block | No extra booking in the last 3 slots | Advisor's answer of 9 December 2026; the number is the project manager's decision of 15 December 2026 |
+| Slot right before lunch | No extra booking | Approved by the advisor on 16 December 2026 |
+| Neighbouring slots | No two neighbouring slots with an extra booking | Approved by the advisor on 16 December 2026; gives a queue time to clear |
+| Three slots in a row with a total risk above 75 % | At least one without an extra booking | Approved by the advisor on 16 December 2026; the row above already ensures it, so the code has no separate check |
+| Last three slots of the day | At most one with an extra booking | Approved by the advisor on 16 December 2026 |
 | Overbooked slots per day | No limit | Advisor's answer of 9 December 2026 |
 | Minimum quality of $p$ | $p$ comes from a calibrated model ([`calibration-check.md`](../calibration-check.md)) | An uncalibrated $p$ makes the threshold and $q_k$ meaningless |
 
@@ -124,7 +133,7 @@ The airline baseline for comparison in the simulation: keep adding patients whil
 
 $$\text{add patient } k+1 \iff \sum_{i=1}^{k} s_i < C.$$
 
-It needs no costs but ignores the variability of $S_k$. With $C=1$ the sum of one booked patient is always below 1, so the rule accepts a second patient in every slot, whatever the risk of the first. It sees as many patients as the threshold 0.20 and has the longest mean wait of the compared rules ([`experiment-results.md`](../experiment-results.md), section 1).
+It needs no costs but ignores the variability of $S_k$. With $C=1$ the sum of one booked patient is always below 1, so the rule accepts a second patient in every slot, whatever the risk of the first. It sees about as many patients as the threshold 0.20 and has the longest mean wait of the compared rules ([`experiment-results.md`](../experiment-results.md), section 1).
 
 ### 3.7 Worked examples ($C=1$)
 

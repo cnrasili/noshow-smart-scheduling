@@ -89,15 +89,14 @@ Slot state is read from the `slots` and `appointments` tables through the `SlotD
 
 - Slot capacity is the slot's `max_patients` column.
 - The slot date is the date of `start_at` in `clinic_timezone` (`config.yaml`, default `Europe/Istanbul`), the same time zone as the database triggers.
-- There is no daily overbook limit (the advisor's decision of 9 December 2026): a booked slot accepts an extra patient whenever the threshold, the slot capacity and the last-slot rule allow it.
-- The last 3 slots of each block take no extra patient (decision of 15 December 2026, #101); an empty one is booked as usual. A block is a run of slots without a break: it ends at a gap of at least one slot, such as the lunch break, or at the end of the day.
+- There is no daily overbook limit (the advisor's decision of 9 December 2026): a booked slot accepts an extra patient whenever the threshold, the slot capacity and the slot rules allow it.
+- Three slot rules limit where extra patients go (approved by the advisor on 16 December 2026, PR #124): none in the slot right before lunch, none next to an overbooked slot, and at most one overbooked slot in the last three of the department's day. An empty slot is booked as usual. The slot right before lunch is the one that ends at 12:00, or the last one before 12:00 when the next slot starts at 13:00 or later. The rules are fixed in `SlotContext` (`overbooking_service/rules.py`).
 
-Rule parameters are read from `config.yaml`. They are the decided values of [`docs/decisions.json`](../docs/decisions.json) ([decision list](../docs/decision-list.md)); `simulation/parity_check.py` compares the two files.
+The threshold is read from `config.yaml`. It is the decided value of [`docs/decisions.json`](../docs/decisions.json) ([decision list](../docs/decision-list.md)); `simulation/parity_check.py` compares the two files.
 
 | Setting | Default | Meaning |
 |---|---|---|
 | `threshold` | 0.30 | Minimum `p_noshow` of the booked patient for an overbook |
-| `closed_last_slots` | 3 | Slots at the end of each block that take no overbook; 0 turns the rule off |
 
 Environment variables override the file, for example `OVERBOOKING__THRESHOLD=0.25`. With Docker Compose, rebuild the service after editing `config.yaml`.
 
@@ -168,7 +167,7 @@ The default consultation length is the simulation's mean service time.
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `kpi.service_minutes` | 10 | Consultation length in minutes |
+| `kpi.service_minutes` | 10.7 | Consultation length in minutes |
 | `kpi.session` | `slots` | Session definition: `slots`, the same as in the simulation, or `schedule` |
 
 `tests/test_kpi_simulation.py` keeps the replay on the simulation's definitions: with patients on time and a fixed consultation time both give the same KPIs.
@@ -189,5 +188,5 @@ The service generates no demo data. It works on the dataset patients and on the 
 
 1. Start the stack, load the demo data and create an administrator (see [Getting Started](../README.md#getting-started)).
 2. Book an appointment in the web application with a demo patient account. The decision and the patient's predicted no-show risk appear on the decisions page of the admin service at http://localhost:8002/decisions; the risk counts the patient's past appointments in the dataset. The confirmation SMS appears in the SMS inbox of the admin service at http://localhost:8002/sms within a minute.
-3. Book the same time with another demo patient. The rule adds the patient as an overbook when the first patient's risk reaches the threshold and the time is not one of the last three of the session (11:24, 11:36 and 11:48 with the demo hours), and otherwise rejects the booking; the decisions page shows the reason.
+3. Book the same time with another demo patient. The rule adds the patient as an overbook when the first patient's risk reaches the threshold and the slot rules allow it, and otherwise rejects the booking. With the demo hours the rules exclude 11:48, the time right before lunch, every time next to one with an extra patient, and a second extra patient in the last three times of the day; the decisions page shows the reason.
 4. Log in with the department account and mark the appointments as attended or missed. The KPI screen of the admin service and http://localhost:8001/ab/summary count them.

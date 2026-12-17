@@ -109,20 +109,22 @@ Response:
 
 `p_noshow` is the risk of the requesting patient for the slot date. `overbook` is `true` when the patient is added to an already booked slot.
 
-Rule (`max_patients` is the slot's capacity in the `slots` table; `threshold` and `closed_last_slots` are in `overbooking-service/config.yaml`):
+Rule (`max_patients` is the slot's capacity in the `slots` table; `threshold` is in `overbooking-service/config.yaml`):
 
 | Slot state | Decision |
 |---|---|
 | Empty | Allow, normal booking |
 | Patient already booked in the slot | Reject |
 | Patients in slot >= `max_patients` | Reject |
-| Booked, and one of the last `closed_last_slots` slots of its block | Reject |
+| Booked, and the slot right before lunch | Reject |
+| Booked, and the previous or the next slot of the day is overbooked | Reject |
+| Booked, one of the last three slots of the day, and one of these three is already overbooked | Reject |
 | Any booked patient's `p_noshow` < `threshold` | Reject |
 | Otherwise | Allow as overbook |
 
 There is no daily overbook limit (the advisor's decision of 9 December 2026): the number of overbooks the department already has on the slot date does not change the decision.
 
-The last 3 slots of each block (`closed_last_slots`) take no overbook; an empty one is booked as usual. A block is a run of slots without a break: it ends at a gap of at least one slot, such as the lunch break, or at the end of the day. The advisor asked for closed last slots on 9 December 2026; the number 3 and the closing before lunch are the project manager's decision of 15 December 2026 (#101).
+The three slot rules limit where overbooks go; an empty slot is booked as usual. They look at all slots of the department on the slot date: an overbooked slot is one with more than one appointment, and the slot right before lunch is the one that ends at 12:00, or the last one before 12:00 when the next slot starts at 13:00 or later. The advisor approved the rules on 16 December 2026; they replace the 3 closed slots of 15 December (#101).
 
 Errors:
 
@@ -237,10 +239,10 @@ Response:
 
 ```json
 {
-  "utilization": 0.792,
-  "idle_minutes": 50.0,
+  "utilization": 0.847,
+  "idle_minutes": 36.7,
   "overtime_minutes": 0.0,
-  "mean_wait_minutes": 2.7,
+  "mean_wait_minutes": 3.1,
   "overbooked_slots": 4,
   "patients_seen": 19
 }

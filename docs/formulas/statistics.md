@@ -31,7 +31,7 @@ $$z=\frac{\hat{p}_1-\hat{p}_2}{\sqrt{\hat{p}(1-\hat{p})\left(\frac1{n_1}+\frac1{
 - Is a booking policy or template better than another? The simulation produces paired per-session differences; a one-sample $t$ or $z$ test on the differences (or the equivalent confidence interval) is what the dashboard shows.
 - Reminder A/B comparison: two-proportion test on the no-show rates of the two arms.
 - Does a patient attribute (gender, age group, new vs returning) change the no-show rate? Two-proportion test, see section 4.
-- Is the service-time variability the assumed one (CV 0.43)? One-variance $\chi^2$ test; it needs measured consultation times, which the project does not have.
+- Is the service-time variability the assumed one (standard deviation 2.62 min)? One-variance $\chi^2$ test; it needs measured consultation times, which the project does not have.
 
 ## 2. Correlation and simple linear regression
 

@@ -91,7 +91,7 @@ def decision_rows(d: dict) -> list[tuple[str, str, str]]:
             f"at most {d['max_per_slot']} patients per slot, "
             "no adjacent overbooked slots, no extra booking immediately before lunch, "
             "at most one overbooked slot in the final three of the day",
-            "Team",
+            "Team + advisor",
         ),
         (
             "4. Consultation time (#9)",
