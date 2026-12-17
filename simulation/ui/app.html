@@ -700,8 +700,8 @@ init();
 </script>
 <script>
 /* ---------- replication test: full data, pilot -> required passes -> test; runs on the server, the page polls ---------- */
-(()=>{let job=null,timer=null,last=null,S=null,calcAt=null,shown=0,seenDn=-1,seenAt=0,tEst=null;
-const K0=5,PA=0.22,PB=0.235,X0=10,XW=580-118,RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+(()=>{let job=null,timer=null,last=null,S=null,calcAt=null,shown=0,seenDn=-1,seenAt=0,tEst=null,fails=0;
+const MAX_FAILS=5,K0=5,PA=0.22,PB=0.235,X0=10,XW=580-118,RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const fmt=(x,d=2)=>x==null||!isFinite(x)?'–':x.toLocaleString('tr-TR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const sg=(x,d=2)=>x==null||!isFinite(x)?'–':(x>0?'+':x<0?'−':'')+fmt(Math.abs(x),d);
 const dig=k=>k==='utilization'||k==='late_rejected'||k==='deferred'?3:2;
@@ -711,16 +711,23 @@ fab.onclick=()=>toggle(panel.hidden);$('repClose').onclick=()=>toggle(false);
 ['raM1','raM2'].forEach((id,i)=>{const x=10+580*[PA,PB][i];$(id).setAttribute('x1',x);$(id).setAttribute('x2',x);});
 function badge(i,s){const b=$('repB'+i);b.className=s;b.textContent=s==='on'?'çalışıyor':s==='ok'?'tamam':'bekliyor';}
 function busy(on){fab.classList.toggle('busy',on);$('repStart').disabled=on;$('repStop').hidden=!on;$('repStart').textContent=on?'Çalışıyor…':'▶ Replikasyonu başlat';}
-function reset(){S=null;calcAt=null;shown=0;seenDn=-1;seenAt=0;tEst=null;[1,2,3].forEach(i=>badge(i,''));
+function reset(){S=null;calcAt=null;shown=0;seenDn=-1;seenAt=0;tEst=null;fails=0;[1,2,3].forEach(i=>badge(i,''));
   $('repS1').innerHTML='<div class="rp-ph">Pilot turlar çalışıyor…</div>';$('repS2').innerHTML='<div class="rp-ph">Pilot bitince hesaplanacak.</div>';$('repS3').innerHTML='<div class="rp-ph">Tur sayısı belli olunca başlayacak.</div>';}
 $('repStart').onclick=async()=>{const body={cfg:config(),alpha:Number($('repAlpha').value),gamma:Number($('repGamma').value),bonferroni:$('repBon').checked};
   reset();A.p=0;A.target=0;A.gx=X0;$('repMsg').textContent='Başlatılıyor…';$('repCsv').hidden=true;busy(true);
   try{const r=await (await fetch('/api/replication',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json();
     if(r.error)throw new Error(r.error);job=r.job;clearInterval(timer);timer=setInterval(poll,500);A.run();}catch(e){busy(false);$('repMsg').textContent='Hata: '+e.message;}};
 $('repStop').onclick=()=>fetch('/api/replication/cancel',{method:'POST',body:'{}'});
-async function poll(){let s;try{s=await (await fetch('/api/replication?job='+job)).json();}catch(e){return;}
-  if(s.state==='error'||s.error){clearInterval(timer);busy(false);S=null;$('repMsg').textContent=s.error||'Hata';[1,2,3].forEach(i=>{if($('repB'+i).className==='on')badge(i,'');});return;}
-  S=s;A.run();if(s.state==='done'){clearInterval(timer);last=s.result;}}
+// Ends the test with a message; unfinished steps no longer say that they run
+function endTest(msg){clearInterval(timer);timer=null;busy(false);S=null;$('repMsg').textContent=msg;[1,2,3].forEach(i=>{if($('repB'+i).className==='on')badge(i,'');});
+  document.querySelectorAll('#repPanel .rp-ph').forEach(x=>{x.textContent='Tamamlanmadı.';});}
+// A failed or unanswered request is asked again; MAX_FAILS in a row end the test
+async function poll(){const id=timer;let s=null,msg='Simülasyon programından yanıt alınamıyor. Programın açık olduğunu kontrol edip testi yeniden başlatın.';
+  try{const r=await fetch('/api/replication?job='+job,{signal:AbortSignal.timeout(10000)}),b=await r.json();if(r.status<500)s=b;else msg=b.error;}catch(e){}
+  if(id!==timer)return;   // a late answer of a test that has ended
+  if(!s){if(++fails===MAX_FAILS)endTest(msg);return;}
+  fails=0;if(s.state==='error'||s.error){endTest(s.error||'Hata');return;}
+  S=s;A.run();if(s.state==='done'){clearInterval(timer);timer=null;last=s.result;}}
 /* ---- step contents ---- */
 const prim=P=>P.metrics.filter(m=>m.primary);
 function step1(P){return `<div class="rp-tab"><table><thead><tr><th>Ölçüt</th>${P.metrics[0].pilot.map((_,i)=>`<th>Tur ${i+1} farkı</th>`).join('')}<th>s<sub>sim</sub></th><th>h<sub>veri</sub> (${n0(P.G)} gün)</th></tr></thead><tbody>`+
