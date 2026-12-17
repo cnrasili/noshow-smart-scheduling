@@ -14,6 +14,7 @@ from simulation.clinic_sim import (
     expected_value_rule,
     fixed_interval,
     simulate_session,
+    slot_rejection_reason,
     threshold_rule,
 )
 
@@ -314,6 +315,42 @@ def test_two_attendees_count_even_when_third_patient_misses() -> None:
         cfg, fixed_interval(), d, booked_slots=[[0, 1, 2], [], [], [], [], []]
     )
     assert result["both_attend_slots"] == 1
+
+
+@pytest.mark.parametrize("policy", [threshold_rule(0.3), cost_rule(0.5), expected_value_rule()])
+def test_full_day_plans_keep_the_slot_rules(policy) -> None:
+    cfg = SessionConfig(
+        n_slots=40, requests=80, lunch_after_min=240.0, risk_alpha=6.0, risk_beta=2.0
+    )
+    for seed in range(50):
+        slots, _ = book(cfg, policy, draw_session(cfg, np.random.default_rng(seed), None))
+        extra = {s for s, patients in enumerate(slots) if len(patients) > 1}
+        assert len(extra) >= 10
+        assert not extra & {s + 1 for s in extra}  # never back to back
+        assert 19 not in extra  # last slot before lunch
+        assert len(extra & {37, 38, 39}) <= 1  # final three slots of the day
+        assert all(not {s, s + 1, s + 2} <= extra for s in range(38))  # one of three stays free
+
+
+@pytest.mark.parametrize("neighbour", [9, 11])
+def test_both_neighbours_of_an_overbooked_slot_are_closed(neighbour) -> None:
+    assert slot_rejection_reason(neighbour, 40, False, {10}) == "adjacent"
+
+
+@pytest.mark.parametrize(("n_slots", "lunch"), [(40, 240.0), (20, None)])
+def test_last_slot_before_lunch_takes_no_extra_patient(n_slots, lunch) -> None:
+    cfg = SessionConfig(n_slots=n_slots, requests=n_slots + 1, lunch_after_min=lunch)
+    for risky, deferred in ((19, 1), (18, 0)):  # only this slot's patient is likely to miss
+        risk = [0.9 if i == risky else 0.0 for i in range(n_slots + 1)]
+        slots, left = book(cfg, threshold_rule(0.3), draws(risk, [5.0] * (n_slots + 1)))
+        assert (left, len(slots[risky])) == (deferred, 2 - deferred)
+
+
+@pytest.mark.parametrize(("first", "second"), [(37, 38), (37, 39), (38, 39)])
+def test_final_three_slots_take_one_extra_patient_in_either_order(first, second) -> None:
+    for taken, other in ((first, second), (second, first)):
+        assert slot_rejection_reason(taken, 40, False, set()) is None
+        assert slot_rejection_reason(other, 40, False, {taken}) is not None
 
 
 def test_two_patients_in_a_slot_shift_the_following_slots() -> None:

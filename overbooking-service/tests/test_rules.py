@@ -1,3 +1,5 @@
+from itertools import permutations
+
 import pytest
 
 from overbooking_service.rules import OverbookingRule, SlotContext, decide
@@ -35,6 +37,11 @@ def test_lowest_booked_risk_is_used():
         (10, False, {11}, False),  # reverse booking order
         (10, False, {8, 12}, True),
         (37, False, {39}, False),  # final three, nonadjacent
+        (39, False, {37}, False),
+        (38, False, {37}, False),
+        (39, False, {38}, False),
+        (37, False, {38}, False),
+        (38, False, {39}, False),
         (38, False, set(), True),
         (39, False, set(), True),
     ],
@@ -48,6 +55,17 @@ def test_day_slot_constraints(index, before_lunch, occupied, allow):
 @pytest.mark.parametrize("risk", [0.29, 0.30, 0.75, 0.76, 0.99])
 def test_risk_threshold_has_no_extra_75_percent_rule(risk):
     assert decide([risk], 2, RULE, SlotContext(10, 40, False, frozenset())).allow == (risk >= 0.30)
+
+
+def test_one_of_three_slots_stays_without_an_extra_patient():
+    # 16 December 2026: above 75% in total, one of three slots is not overbooked
+    for order in permutations((10, 11, 12)):
+        overbooked = set()
+        for index in order:
+            context = SlotContext(index, 40, False, frozenset(overbooked))
+            if decide([0.99], 2, RULE, context).overbook:
+                overbooked.add(index)
+        assert 1 <= len(overbooked) <= 2
 
 
 @pytest.mark.parametrize("values", [{"threshold": -0.1}, {"threshold": 1.5}])
