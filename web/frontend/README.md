@@ -56,6 +56,8 @@ The app runs on http://localhost:5173 and calls the web backend at `VITE_API_URL
 | `npm run format:check` | Check formatting             |
 | `npm test`             | Run the tests once           |
 
+Prettier keeps each file's own line endings (`"endOfLine": "auto"` in `.prettierrc.json`), so `npm run format:check` gives the same result on a Windows clone with CRLF files as on macOS and Linux. Files in `public/` are served as they are; `public/favicon.svg` is the browser tab icon, linked in `index.html`.
+
 ## Tests
 
 Component tests use Vitest and Testing Library in jsdom (`vitest.config.ts`). They render the whole app at a page address and replace `fetch` with a fake backend (`src/test/backend.tsx`), so no backend has to run. They cover the entry page and the routing, patient login with the patient number and department login with the username (including the messages for wrong credentials and too many attempts), the weekly calendar with only free, full, own and closed times, booking and its refusal, browsing the weeks, "Randevularım" with cancellation and the SMS messages, and the department board: today's columns with attendance marking and taking a mark back, another day read-only, and a dataset day read-only and in parts.
