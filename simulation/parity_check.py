@@ -23,16 +23,14 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(SERVICE))
 
 import clinic_sim as cs  # noqa: E402
-import experiments as ex  # noqa: E402
 
-from overbooking_service.rules import OverbookingRule, decide  # noqa: E402
+from overbooking_service.rules import OverbookingRule, SlotContext, decide  # noqa: E402
 
 
 def main() -> int:
     path = HERE.parent / "docs" / "decisions.json"
     decisions = json.loads(path.read_text(encoding="utf-8"))
-    n_slots, closed = decisions["n_slots"], decisions["closed_last_slots"]
-    open_slots = ex.layout_of(decisions, ex.session_config(decisions)).overbook_slots
+    n_slots = decisions["n_slots"]
     rng = np.random.default_rng(7)
     mismatches, total = [], 20000
     for _ in range(total):
@@ -42,14 +40,20 @@ def main() -> int:
         risks = [float(x) for x in rng.beta(2, 4, n)]
         used = int(rng.integers(0, 9))
         slot = int(rng.integers(0, n_slots))
-        rule = OverbookingRule(threshold=threshold, closed_last_slots=closed)
-        service = decide(risks, capacity, rule, slots_after=n_slots - 1 - slot).allow
+        occupied = set(int(i) for i in rng.choice(n_slots, size=used, replace=False)) - {slot}
+        before_lunch = bool(rng.integers(0, 2))
+        rule = OverbookingRule(threshold=threshold)
+        service = decide(
+            risks, capacity, rule, SlotContext(slot, n_slots, before_lunch, frozenset(occupied))
+        ).allow
         if not risks:
             sim = True  # the simulation books an empty slot without asking the policy
         else:
             # Neither the service nor the simulation has a daily limit
             policy = cs.threshold_rule(threshold, max_per_slot=capacity)
-            sim = slot in open_slots and policy(risks, used)
+            sim = not cs.slot_rejection(slot, n_slots, before_lunch, occupied) and policy(
+                risks, used
+            )
         if service != sim:
             mismatches.append((slot, risks, capacity, used, threshold, service, sim))
     print(f"{total} random slots compared: {len(mismatches)} differences")
@@ -63,7 +67,6 @@ def main() -> int:
 
     wanted = {
         "threshold": decisions["threshold"],
-        "closed_last_slots": closed,
         "service_minutes": decisions["service_mean_min"],
     }
     print("\nSettings: service config.yaml vs docs/decisions.json")

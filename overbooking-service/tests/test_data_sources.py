@@ -174,35 +174,17 @@ def add_block(
     session.commit()
 
 
-def test_slots_after_counts_to_the_end_of_the_block(db: Session):
-    # 08:00-12:00 and 13:00-17:00 in the clinic
-    add_block(db, 100, utc(12, 5), 20)
-    add_block(db, 200, utc(12, 10), 20)
-    source = DbSlotSource(db, CLINIC)
-    after = {slot_id: source.get_slot(slot_id).slots_after for slot_id in (100, 116, 117, 119)}
-    assert after == {100: 19, 116: 3, 117: 2, 119: 0}
-    assert (source.get_slot(200).slots_after, source.get_slot(219).slots_after) == (19, 0)
-
-
-def test_gap_shorter_than_a_slot_does_not_end_the_block(db: Session):
-    # 15-minute slots until 11:30, then 12-minute slots from 11:36
-    add_block(db, 100, utc(12, 5), 14, minutes=15)
-    add_block(db, 200, utc(12, 8, 36), 2)
-    assert DbSlotSource(db, CLINIC).get_slot(113).slots_after == 2
-
-
-def test_block_ends_with_the_clinic_day(db: Session):
-    # 21:00 UTC is midnight in the clinic
-    add_block(db, 100, utc(12, 20, 48), 2)
-    assert DbSlotSource(db, CLINIC).get_slot(100).slots_after == 0
-
-
-def test_slots_of_another_department_do_not_extend_the_block(db: Session):
+def test_context_uses_local_day_and_only_this_department(db: Session):
     db.add(Doctor(id=2, full_name="Another department"))
     db.flush()
-    add_block(db, 100, utc(12, 5), 2)
-    add_block(db, 200, utc(12, 5, 24), 3, doctor_id=2)
-    assert DbSlotSource(db, CLINIC).get_slot(100).slots_after == 1
+    add_block(db, 100, utc(12, 5), 20)
+    add_block(db, 200, utc(12, 10), 20)
+    add_block(db, 300, utc(12, 5), 2, doctor_id=2)
+    source = DbSlotSource(db, CLINIC)
+    morning = source.get_slot(119).context
+    evening = source.get_slot(219).context
+    assert (morning.index, morning.day_slots, morning.before_lunch) == (19, 40, True)
+    assert (evening.index, evening.day_slots, evening.before_lunch) == (39, 40, False)
 
 
 def test_unknown_slot_is_none(db: Session):
@@ -235,33 +217,34 @@ def test_booking_decision_reads_slot_from_database(client: TestClient, db: Sessi
     assert response.json()["reason"] == "Slot is full (3/3 patients)"
 
 
-def test_day_with_many_overbooks_still_accepts_an_extra_booking(client: TestClient, db: Session):
-    # 10 November already has 4 overbooks; only the threshold and the slot capacity apply
+def test_day_constraints_use_all_slots_and_booking_order(client: TestClient, db: Session):
     del app.dependency_overrides[get_data_source]
-    app.dependency_overrides[get_rule] = lambda: OverbookingRule(threshold=0.0, closed_last_slots=0)
-    body = {"patient_id": 4, "slot_id": 12, "booking_date": "2026-11-05"}
-    extra = client.post("/booking-decision", json=body).json()
-    assert (extra["allow"], extra["overbook"]) == (True, True)
-    full = client.post("/booking-decision", json={**body, "slot_id": 11}).json()
-    assert (full["allow"], full["reason"]) == (False, "Slot is full (2/2 patients)")
-
-
-def test_last_three_slots_of_a_block_take_no_extra_booking(client: TestClient, db: Session):
-    del app.dependency_overrides[get_data_source]
-    app.dependency_overrides[get_rule] = lambda: OverbookingRule(threshold=0.0, closed_last_slots=3)
-    # 08:00-12:00 in the clinic; the last slot stays empty
+    app.dependency_overrides[get_rule] = lambda: OverbookingRule(threshold=0.0)
     add_block(db, 100, utc(12, 5), 20)
-    db.add_all(appointment(2, slot_id, 12) for slot_id in range(100, 119))
+    add_block(db, 200, utc(12, 10), 20)
+    db.add_all(appointment(2, i, 12) for i in [*range(100, 120), *range(200, 220)])
+    db.add_all(appointment(3, i, 12) for i in (110, 217))
     db.commit()
 
-    body = {"patient_id": 4, "booking_date": "2026-11-05"}
-    answers = {
-        slot_id: client.post("/booking-decision", json={**body, "slot_id": slot_id}).json()
-        for slot_id in range(100, 120)
-    }
-    assert [i for i, answer in answers.items() if answer["overbook"]] == list(range(100, 117))
-    assert [i for i, answer in answers.items() if not answer["allow"]] == [117, 118]
-    assert answers[119]["reason"] == "Slot is empty"
+    def decision(slot):
+        return client.post(
+            "/booking-decision",
+            json={"patient_id": 4, "slot_id": slot, "booking_date": "2026-11-05"},
+        ).json()
+
+    assert decision(108)["overbook"]  # more than one slot per three is not required
+    assert decision(109)["reason"] == "Adjacent slots cannot be overbooked"
+    assert decision(111)["reason"] == "Adjacent slots cannot be overbooked"
+    assert decision(118)["overbook"]
+    assert decision(119)["reason"] == "Slot is immediately before lunch"
+    assert decision(219)["reason"] == "Only one of the final three slots may be overbooked"
+
+
+def test_morning_only_slot_ending_at_noon_is_closed(db: Session):
+    add_block(db, 100, utc(12, 5), 20)
+    source = DbSlotSource(db, CLINIC)
+    assert not source.get_slot(118).context.before_lunch
+    assert source.get_slot(119).context.before_lunch
 
 
 def test_features_count_the_history_before_the_booking_date(client: TestClient, db: Session):

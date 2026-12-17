@@ -3,10 +3,10 @@ clinic_timezone: Europe/Istanbul
 
 # Decided overbooking rule; the same values are in docs/decisions.json
 # Slot capacity is each slot's max_patients in the booking database; there is no daily limit
-# The last slots before a break (lunch) and before closing take no extra booking
+# No adjacent overbooked slots, no extra booking immediately before lunch,
+# and at most one overbooked slot in the final three of the day.
 overbooking:
   threshold: 0.30
-  closed_last_slots: 3
 
 # Confirmation and reminder messages
 reminders:
@@ -30,6 +30,6 @@ ab_test:
 
 # Schedule KPIs; consultation length matches the simulation's mean service time
 kpi:
-  service_minutes: 10
+  service_minutes: 10.7
   # slots: first slot start to last slot end; schedule: the department's working hours
   session: slots

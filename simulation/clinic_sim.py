@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 
 import numpy as np
 import pandas as pd
@@ -30,9 +31,9 @@ class SessionConfig:
     slot_min: float = 12.0  # slot length (minutes)
     lunch_after_min: float | None = None  # active minutes after session start
     lunch_duration_min: float = 60.0
-    service_mean: float = 10.0  # log-normal mean parameter before the configured bounds
-    service_cv: float = 0.43  # coefficient of variation (Turkish survey: SD 4.64 / mean 10.7)
-    service_min: float = 3.0  # simulation lower bound (minutes)
+    service_mean: float = 10.7  # mean of the bounded normal distribution
+    service_cv: float = 4.64 / 10.7  # underlying normal SD / requested mean
+    service_min: float = 5.0  # simulation lower bound (minutes)
     service_max: float = 15.0  # simulation upper bound (minutes; one consultation at most 15)
     arrival_grace_min: float = 15.0  # a patient may arrive up to 15 minutes after the slot start
     punctuality_sd: float = 4.0  # sd of arrival offset around the slot start (minutes)
@@ -181,6 +182,68 @@ class Draws:
     life_threatening: np.ndarray | None = None  # explicit synthetic emergency interruptions
 
 
+@lru_cache(maxsize=128)
+def normal_location(mean: float, cv: float, low: float, high: float) -> tuple[float, float]:
+    """Calibrate the underlying normal location to the truncated distribution mean."""
+    from scipy.optimize import brentq
+    from scipy.stats import truncnorm
+
+    if not all(np.isfinite(v) for v in (mean, cv, low, high)) or not low < high:
+        raise ValueError("invalid consultation distribution bounds")
+    if not low < mean < high or cv < 0:
+        raise ValueError("consultation mean must lie inside the bounds and CV must be nonnegative")
+    sd = mean * cv
+    if sd == 0:
+        return mean, 0.0
+
+    def error(location):
+        return (
+            float(
+                truncnorm.mean(
+                    (low - location) / sd, (high - location) / sd, loc=location, scale=sd
+                )
+            )
+            - mean
+        )
+
+    span = max(high - low, sd)
+    for _ in range(24):
+        if error(mean - span) <= 0 <= error(mean + span):
+            return brentq(error, mean - span, mean + span), sd
+        span *= 2
+    raise ValueError("cannot calibrate consultation mean within bounds")
+
+
+def service_draws(cfg: SessionConfig, rng: np.random.Generator, n: int) -> np.ndarray:
+    from scipy.stats import truncnorm
+
+    loc, sd = normal_location(cfg.service_mean, cfg.service_cv, cfg.service_min, cfg.service_max)
+    # One uniform per request keeps common random numbers across policies and scenarios.
+    u = rng.random(n)
+    if sd == 0:
+        return np.full(n, loc)
+    return truncnorm.ppf(
+        u, (cfg.service_min - loc) / sd, (cfg.service_max - loc) / sd, loc=loc, scale=sd
+    )
+
+
+def slot_rejection_reason(
+    index: int, n_slots: int, before_lunch: bool, overbooked: set[int]
+) -> str | None:
+    """Return the first full-day constraint that prevents an extra booking."""
+    if before_lunch:
+        return "lunch"
+    if index - 1 in overbooked or index + 1 in overbooked:
+        return "adjacent"
+    if index >= n_slots - 3 and any(i >= n_slots - 3 for i in overbooked):
+        return "final_three"
+    return None
+
+
+def slot_rejection(index: int, n_slots: int, before_lunch: bool, overbooked: set[int]) -> bool:
+    return slot_rejection_reason(index, n_slots, before_lunch, overbooked) is not None
+
+
 def draw_session(cfg: SessionConfig, rng: np.random.Generator, pool: pd.DataFrame | None) -> Draws:
     n = cfg.n_requests
     if pool is None:
@@ -190,9 +253,7 @@ def draw_session(cfg: SessionConfig, rng: np.random.Generator, pool: pd.DataFram
         rows = pool.iloc[rng.integers(0, len(pool), n)]
         risk = rows["p"].to_numpy()
         shows = (rows["y"].to_numpy() == 0) if "y" in rows else rng.random(n) >= risk
-    sigma = np.sqrt(np.log(1 + cfg.service_cv**2))
-    service = rng.lognormal(np.log(cfg.service_mean) - sigma**2 / 2, sigma, n)
-    service = np.clip(service, cfg.service_min, cfg.service_max)
+    service = service_draws(cfg, rng, n)
     return Draws(risk, shows, rng.normal(0, cfg.punctuality_sd, n), service)
 
 
@@ -201,7 +262,11 @@ DEFAULT_LAYOUT = Layout()
 
 
 def book(
-    cfg: SessionConfig, policy: Policy, d: Draws, layout: Layout = DEFAULT_LAYOUT
+    cfg: SessionConfig,
+    policy: Policy,
+    d: Draws,
+    layout: Layout = DEFAULT_LAYOUT,
+    rejection_counts: dict[str, int] | None = None,
 ) -> tuple[list[list[int]], int]:
     """Fill base slots first, then spread permitted extra bookings across both halves."""
     slots: list[list[int]] = [[] for _ in range(cfg.n_slots)]
@@ -218,17 +283,35 @@ def book(
         for s in (offset, offset + half)
         if s < cfg.n_slots and s in available
     ]
+    overbooked: set[int] = set()
+    lunch = cfg.lunch_break
+    before_lunch = (
+        int(lunch[0] // cfg.slot_min) - 1
+        if lunch
+        else (cfg.n_slots - 1 if cfg.session_min == 240 else None)
+    )
     for i in range(base_count, len(d.risk)):
+        reasons: set[str] = set()
         for s in slot_order:
             booked = slots[s]
+            reason = slot_rejection_reason(s, cfg.n_slots, s == before_lunch, overbooked)
+            if reason:
+                reasons.add(reason)
+                continue
             if layout.overbook_slots is not None and s not in layout.overbook_slots:
+                reasons.add("template")
                 continue
             if policy([d.risk[j] for j in booked], overbooks):
                 booked.append(i)
                 overbooks += 1
+                overbooked.add(s)
                 break
+            reasons.add("policy")
         else:
             deferred += 1  # no slot available: booked another day
+            if rejection_counts is not None:
+                for reason in reasons or {"no_slots"}:
+                    rejection_counts[reason] = rejection_counts.get(reason, 0) + 1
     return slots, deferred
 
 
@@ -252,10 +335,12 @@ def simulate_session(
         lunch = cfg.lunch_break
         if lunch and lunch[0] <= emergency_arrival < lunch[1]:
             raise ValueError("emergency arrival cannot fall during the lunch break")
+    rejection_counts: dict[str, int] | None = None
     if booked_slots is None:
         if appointment_times is not None:
             raise ValueError("appointment_times requires a precomputed booking plan")
-        slots, deferred = book(cfg, policy, d, layout)
+        rejection_counts = {}
+        slots, deferred = book(cfg, policy, d, layout, rejection_counts)
     else:
         slots = [list(slot) for slot in booked_slots]
         if len(slots) != cfg.n_slots:
@@ -353,6 +438,7 @@ def simulate_session(
                 break
 
     seen = 0
+    accepted: set[int] = set()
     for s, booked in enumerate(slots):
         for k, i in enumerate(booked):
             if d.shows[i]:
@@ -367,6 +453,7 @@ def simulate_session(
                     continue
                 env.process(patient(i, s, appt_time, arrival))
                 seen += 1
+                accepted.add(i)
 
     if emergency is not None:
 
@@ -397,11 +484,30 @@ def simulate_session(
     )
     # work after closing time counts as busy time, as on the service's KPI screen
     busy_after_close = sum(max(0.0, end - max(start, session_end)) for start, end in busy)
+    planned_offsets = [
+        (
+            appointment_times[i]
+            if appointment_times is not None
+            else cfg.slot_time_min(s, k, layout.offset)
+        )
+        - cfg.slot_time_min(s)
+        for s, patients in enumerate(slots)
+        for k, i in enumerate(patients)
+        if k > 0
+    ]
+    delays = [p["start"] - p["appointment"] for p in log]
     result = {
         "booked": sum(len(b) for b in slots),
         "seen": seen,
         "deferred": deferred,
+        "rejection_reasons": rejection_counts,
         "overbooked_slots": sum(len(b) > 1 for b in slots),
+        "both_attend_slots": sum(sum(i in accepted for i in b) >= 2 for b in slots),
+        "planned_shift_count": len(planned_offsets),
+        "planned_shift_sum": float(sum(planned_offsets)),
+        "planned_shift_max": float(max(planned_offsets, default=0.0)),
+        "delay_sum": float(sum(delays)),
+        "delay_max": float(max(delays, default=0.0)),
         "late_rejected": len(late_rejected),
         "mean_wait": float(np.mean(waits)) if waits else 0.0,
         "max_wait": float(np.max(waits)) if waits else 0.0,
@@ -415,6 +521,13 @@ def simulate_session(
         "emergency": emergency_result,
     }
     if detail:
+        result["appointment_minutes"] = {
+            i: appointment_times[i]
+            if appointment_times is not None
+            else cfg.slot_time_min(s, k, layout.offset)
+            for s, patients in enumerate(slots)
+            for k, i in enumerate(patients)
+        }
         result["detail"] = log
         result["extra_bookings"] = [i for booked in slots for i in booked[1:]]
         result["no_shows"] = [(i, s) for s, b in enumerate(slots) for i in b if not d.shows[i]]

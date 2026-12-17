@@ -79,11 +79,15 @@ python apply_decisions.py          # in ml/; about 3 minutes
 | `Service acceptance checks passed ... (random_forest-v1)` (the service's acceptance checks) |
 | `20000 random slots compared: 0 differences` (the service rule and the simulation rule decide the same) |
 
-The parity check prints `ok` for the service settings `threshold`, `closed_last_slots` and `service_minutes`; before PR #64, `DIFFERS` appeared for `service_minutes` and the daily overbook limit. The service has had no daily limit since 12 December 2026 (#102), so the check no longer compares it.
+The parity check compares `threshold` and `service_minutes` and tests 20,000 random slot contexts against the simulation. The service has no daily overbook limit.
 
 Current expected results are maintained in the generated reports: [`results-summary.md`](results-summary.md) and [`waiting-time-distribution.md`](waiting-time-distribution.md). Reproducing the current project state should leave both files byte-for-byte unchanged.
 
-#### Historical result snapshot (before PR #87; not expected from the current reproduction)
+#### Historical results
+
+The results before the adjacent-slot, lunch and final-three-slot rules and the 5–15 minute truncated-normal distribution are preserved at commit [`860a2f8`](https://github.com/cnrasili/noshow-smart-scheduling/tree/860a2f8/docs). The current generated reports use the new settings.
+
+##### Before PR #87
 
 The following values are preserved as a record of the earlier experiment. They were superseded by the current generated reports above; do not use them to judge whether the current reproduction matches.
 

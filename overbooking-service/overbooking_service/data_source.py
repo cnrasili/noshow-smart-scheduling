@@ -1,16 +1,16 @@
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
-from itertools import pairwise
 from typing import Protocol
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select, union_all
+from sqlalchemy import func, select, union_all
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from noshow_db.models.core import Appointment, Patient, Slot
 from noshow_db.models.dataset import DatasetAppointment
 from overbooking_service.features import PastAppointment, PatientRecord
+from overbooking_service.rules import SlotContext
 
 
 class DataSourceUnavailable(Exception):
@@ -37,8 +37,7 @@ class SlotState:
     slot_date: date
     max_patients: int
     bookings: tuple[SlotBooking, ...]
-    # Later slots of the same block; a block ends at a break or at the end of the day
-    slots_after: int
+    context: SlotContext
 
 
 class SlotDataSource(Protocol):
@@ -102,22 +101,33 @@ class DbSlotSource:
             moment = moment.replace(tzinfo=UTC)
         return moment.astimezone(self.timezone).date()
 
-    def _slots_after(self, slot: Slot, slot_date: date) -> int:
-        """Slots between this one and the next gap of at least one slot or the end of the day."""
-        day_end = datetime.combine(slot_date + timedelta(days=1), time(), self.timezone)
+    def _context(self, slot: Slot, day: date) -> SlotContext:
+        start = datetime.combine(day, time(), self.timezone).astimezone(UTC)
+        end = datetime.combine(day + timedelta(days=1), time(), self.timezone).astimezone(UTC)
         rows = self.session.execute(
-            select(Slot.start_at, Slot.end_at)
-            .where(
-                Slot.doctor_id == slot.doctor_id,
-                Slot.start_at >= slot.start_at,
-                Slot.start_at < day_end.astimezone(UTC),
-            )
+            select(Slot.id, Slot.start_at, Slot.end_at, func.count(Appointment.id))
+            .outerjoin(Appointment, Appointment.slot_id == Slot.id)
+            .where(Slot.doctor_id == slot.doctor_id, Slot.start_at >= start, Slot.start_at < end)
+            .group_by(Slot.id, Slot.start_at, Slot.end_at)
             .order_by(Slot.start_at)
         ).all()
-        for count, (current, following) in enumerate(pairwise(rows)):
-            if following.start_at - current.end_at >= current.end_at - current.start_at:
-                return count
-        return len(rows) - 1
+        index = next(i for i, row in enumerate(rows) if row.id == slot.id)
+
+        def local(moment):
+            if moment.tzinfo is None:
+                moment = moment.replace(tzinfo=UTC)
+            return moment.astimezone(self.timezone)
+
+        noon = datetime.combine(day, time(12), self.timezone)
+        slot_end = local(rows[index].end_at)
+        before_lunch = slot_end == noon or (
+            slot_end < noon
+            and index + 1 < len(rows)
+            and local(rows[index + 1].start_at) >= noon + timedelta(hours=1)
+        )
+        return SlotContext(
+            index, len(rows), before_lunch, frozenset(i for i, row in enumerate(rows) if row[3] > 1)
+        )
 
     def get_slot(self, slot_id: int) -> SlotState | None:
         try:
@@ -130,7 +140,7 @@ class DbSlotSource:
                 .order_by(Appointment.id)
             ).all()
             slot_date = self._local_date(slot.start_at)
-            slots_after = self._slots_after(slot, slot_date)
+            context = self._context(slot, slot_date)
         except SQLAlchemyError as exc:
             raise DataSourceUnavailable("Slot data cannot be read") from exc
         return SlotState(
@@ -138,5 +148,5 @@ class DbSlotSource:
             slot_date=slot_date,
             max_patients=slot.max_patients,
             bookings=tuple(SlotBooking(row.patient_id, row.booking_date) for row in bookings),
-            slots_after=slots_after,
+            context=context,
         )

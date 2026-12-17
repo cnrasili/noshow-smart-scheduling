@@ -32,27 +32,20 @@ def can_overbook(policy) -> bool:
     return policy([1.0], 0)
 
 
-def test_last_slots_take_no_extra_booking(ex, decisions) -> None:
+def test_day_constraints_apply_to_every_template(ex, decisions) -> None:
     cfg = replace(ex.session_config(decisions), requests=40)
-    draws = ex.cs.Draws(
-        risk=np.ones(40),
-        shows=np.zeros(40, dtype=bool),
-        arrival_offset=np.zeros(40),
-        service=np.full(40, 10.0),
-    )
-
-    plan, deferred = ex.cs.book(cfg, ex.rule_of(decisions), draws, ex.layout_of(decisions, cfg))
-
-    assert [len(patients) for patients in plan] == [2] * 17 + [1] * 3
-    assert deferred == 3
+    draws = ex.cs.Draws(np.ones(40), np.zeros(40, dtype=bool), np.zeros(40), np.full(40, 10.0))
+    plan, _ = ex.cs.book(cfg, ex.rule_of(decisions), draws, ex.layout_of(decisions, cfg))
+    over = {i for i, patients in enumerate(plan) if len(patients) > 1}
+    assert all(i + 1 not in over for i in over)
+    assert len(over & set(range(cfg.n_slots - 3, cfg.n_slots))) <= 1
+    assert cfg.n_slots - 1 not in over  # four-hour morning ends at noon
 
 
 @pytest.mark.parametrize(
     "experiment", ["exp_main", "exp_grid", "exp_templates", "exp_sensitivity", "exp_reminder"]
 )
-def test_every_overbooking_case_closes_the_last_slots(
-    ex, decisions, monkeypatch, experiment: str
-) -> None:
+def test_every_overbooking_case_obeys_constraints(ex, decisions, monkeypatch, experiment) -> None:
     cases = []
     run_cases = ex.run_cases
 
@@ -62,11 +55,17 @@ def test_every_overbooking_case_closes_the_last_slots(
 
     monkeypatch.setattr(ex, "run_cases", record)
     getattr(ex, experiment)(ex.session_config(decisions), POOL, 2, decisions)
-
-    overbooking = [(cfg, layout) for cfg, policy, layout in cases if can_overbook(policy)]
-    assert overbooking
-    for cfg, layout in overbooking:
-        assert layout.overbook_slots == frozenset(range(cfg.n_slots - 3))
+    for cfg, policy, layout in cases:
+        if not can_overbook(policy):
+            continue
+        cfg = replace(cfg, requests=cfg.n_slots * 2)
+        n = cfg.n_requests
+        draws = ex.cs.Draws(np.ones(n), np.ones(n, dtype=bool), np.zeros(n), np.full(n, 10.0))
+        plan, _ = ex.cs.book(cfg, policy, draws, layout)
+        over = {i for i, patients in enumerate(plan) if len(patients) > 1}
+        assert all(i + 1 not in over for i in over)
+        assert len(over & set(range(cfg.n_slots - 3, cfg.n_slots))) <= 1
+        assert not (set(layout.blocked) & over)
 
 
 def test_waiting_times_come_from_the_decided_layout(ex, decisions, monkeypatch, tmp_path) -> None:

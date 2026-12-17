@@ -136,6 +136,7 @@ def test_ordinary_priority_only_reorders_waiting_patients() -> None:
             [11, 11, 1],
         ),
         detail=True,
+        booked_slots=[[0, 1, 2]],  # replay an existing plan
     )
     starts = {row["patient"]: row["start"] for row in result["detail"]}
     ends = {row["patient"]: row["end"] for row in result["detail"]}
@@ -156,6 +157,7 @@ def test_life_threatening_emergency_pauses_and_resumes_consultation() -> None:
             [False, False, True],
         ),
         detail=True,
+        booked_slots=[[0, 1, 2]],  # replay an existing plan
     )
     rows = {row["patient"]: row for row in result["detail"]}
     assert rows[0]["start"] == 0.0
@@ -211,15 +213,15 @@ def test_overbooks_fill_base_slots_then_balance_across_day_halves() -> None:
 
     overbooked = {i for i, patients in enumerate(slots) if len(patients) > 1}
     assert all(slots)
-    assert overbooked == {0, 1, 2, 3, 16, 17, 18, 19}
+    assert overbooked == {0, 2, 4, 6, 16, 18, 20, 22}
     assert sum(i < 16 for i in overbooked) == sum(i >= 16 for i in overbooked) == 4
     assert deferred == 0
 
 
 def test_extra_bookings_only_marks_added_patients_including_no_shows() -> None:
-    cfg = SessionConfig(n_slots=2, requests=4)
-    d = draws([0.0] * 4, [5.0] * 4)
-    d.shows = np.array([True, False, True, False])
+    cfg = SessionConfig(n_slots=6, requests=8)
+    d = draws([0.0] * 8, [5.0] * 8)
+    d.shows = np.array([True, False, True, False, False, False, True, False])
 
     result = simulate_session(
         cfg,
@@ -229,14 +231,16 @@ def test_extra_bookings_only_marks_added_patients_including_no_shows() -> None:
     )
 
     assert result["overbooked_slots"] == 2
-    assert result["extra_bookings"] == [2, 3]
+    assert result["extra_bookings"] == [6, 7]
 
 
 def test_generated_service_times_stay_in_configured_bounds() -> None:
     cfg = SessionConfig(requests=10_000)
     service = draw_session(cfg, np.random.default_rng(42), None).service
-    assert service.min() >= cfg.service_min == 3.0
+    assert service.min() >= cfg.service_min == 5.0
     assert service.max() <= cfg.service_max == 15.0
+    assert abs(service.mean() - 10.7) < 0.1
+    assert np.array_equal(service, draw_session(cfg, np.random.default_rng(42), None).service)
 
 
 def test_rules_have_no_daily_limit_by_default() -> None:
@@ -247,4 +251,65 @@ def test_rules_have_no_daily_limit_by_default() -> None:
 def test_decided_setting_has_no_daily_limit_and_15_minute_consultations() -> None:
     decisions = json.loads(DECISIONS.read_text(encoding="utf-8"))
     assert "daily_limit" not in decisions
-    assert decisions["service_simulation_bounds_min"] == [3, 15]
+    assert decisions["service_simulation_bounds_min"] == [5, 15]
+
+
+def test_planned_offsets_and_actual_delay_are_separate_on_replay() -> None:
+    cfg = SessionConfig(n_slots=4, slot_min=12, requests=2)
+    d = draws([0.9, 0.9], [10.0, 5.0])
+    plan = [[0, 1], [], [], []]
+    result = simulate_session(
+        cfg,
+        fixed_interval(),
+        d,
+        detail=True,
+        booked_slots=plan,
+        appointment_times={0: 0.0, 1: 6.0},
+    )
+    assert result["appointment_minutes"] == {0: 0.0, 1: 6.0}
+    assert result["planned_shift_sum"] == 6.0
+    assert result["delay_sum"] == 4.0
+    assert result["mean_wait"] == 2.0
+    assert result["both_attend_slots"] == 1
+
+    d.shows[1] = False
+    result = simulate_session(
+        cfg,
+        fixed_interval(),
+        d,
+        detail=True,
+        booked_slots=plan,
+        appointment_times={0: 0.0, 1: 6.0},
+    )
+    assert result["planned_shift_sum"] == 6.0
+    assert result["delay_sum"] == 0.0
+    assert result["both_attend_slots"] == 0
+    assert result["no_shows"] == [(1, 0)]
+
+
+def test_deferred_requests_record_each_blocking_reason_once() -> None:
+    cfg = SessionConfig(n_slots=6, requests=8)
+    d = draws([0.0] * 8, [5.0] * 8)
+    result = simulate_session(cfg, threshold_rule(0.3), d)
+    assert result["deferred"] == 2
+    assert result["rejection_reasons"] == {"policy": 2}
+
+    cfg = SessionConfig(n_slots=6, requests=10)
+    d = draws([0.9] * 10, [5.0] * 10)
+    result = simulate_session(cfg, threshold_rule(0.3), d)
+    assert result["deferred"] > 0
+    assert result["rejection_reasons"]["adjacent"] <= result["deferred"]
+    assert result["rejection_reasons"]["final_three"] <= result["deferred"]
+
+    replay = simulate_session(cfg, fixed_interval(), d, booked_slots=[[0], [], [], [], [], []])
+    assert replay["rejection_reasons"] is None
+
+
+def test_two_attendees_count_even_when_third_patient_misses() -> None:
+    cfg = SessionConfig(n_slots=6, requests=3)
+    d = draws([0.9] * 3, [5.0] * 3)
+    d.shows[2] = False
+    result = simulate_session(
+        cfg, fixed_interval(), d, booked_slots=[[0, 1, 2], [], [], [], [], []]
+    )
+    assert result["both_attend_slots"] == 1

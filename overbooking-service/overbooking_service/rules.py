@@ -8,8 +8,25 @@ class OverbookingRule(BaseModel):
     """Slot-level overbooking parameters."""
 
     threshold: float = Field(ge=0, le=1)
-    # Last slots of each block without extra bookings; the default serves an older config.yaml
-    closed_last_slots: int = Field(default=3, ge=0)
+
+
+@dataclass(frozen=True)
+class SlotContext:
+    index: int
+    day_slots: int
+    before_lunch: bool
+    overbooked: frozenset[int]
+
+    def rejection(self) -> str | None:
+        if self.before_lunch:
+            return "Slot is immediately before lunch"
+        if self.index - 1 in self.overbooked or self.index + 1 in self.overbooked:
+            return "Adjacent slots cannot be overbooked"
+        if self.index >= self.day_slots - 3 and any(
+            i >= self.day_slots - 3 for i in self.overbooked
+        ):
+            return "Only one of the final three slots may be overbooked"
+        return None
 
 
 @dataclass(frozen=True)
@@ -23,12 +40,11 @@ def decide(
     booked_risks: Sequence[float],
     max_patients: int,
     rule: OverbookingRule,
-    slots_after: int | None = None,
+    context: SlotContext | None = None,
 ) -> Decision:
     """Decide whether a patient may be booked into a slot of max_patients capacity.
 
-    slots_after counts the later slots of the slot's block; without it the last slots are not
-    checked.
+    Context describes the full day, including bookings made in either order.
     """
     if not booked_risks:
         return Decision(allow=True, overbook=False, reason="Slot is empty")
@@ -41,15 +57,8 @@ def decide(
             reason=f"Slot is full ({patients}/{max_patients} patients)",
         )
 
-    if slots_after is not None and slots_after < rule.closed_last_slots:
-        return Decision(
-            allow=False,
-            overbook=False,
-            reason=(
-                "Slot is booked; no extra booking in the last "
-                f"{rule.closed_last_slots} slots of a block"
-            ),
-        )
+    if context is not None and (reason := context.rejection()):
+        return Decision(allow=False, overbook=False, reason=reason)
 
     # Every booked patient must be likely to miss the appointment
     risk = min(booked_risks)

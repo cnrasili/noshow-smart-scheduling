@@ -89,13 +89,15 @@ def decision_rows(d: dict) -> list[tuple[str, str, str]]:
             "3. Rule setting (#8)",
             f"Threshold {round(100 * d['threshold'])}%, no daily overbook limit, "
             f"at most {d['max_per_slot']} patients per slot, "
-            f"no extra booking in the last {d['closed_last_slots']} slots of a block",
+            "no adjacent overbooked slots, no extra booking immediately before lunch, "
+            "at most one overbooked slot in the final three of the day",
             "Team",
         ),
         (
             "4. Consultation time (#9)",
-            f"Mean parameter {d['service_mean_min']:g} min (typical {lo:g}–{hi:g}; "
-            f"simulation draws capped at {d['service_simulation_bounds_min'][0]:g}–"
+            f"Truncated-normal mean {d['service_mean_min']:g} min (underlying SD "
+            f"{d['service_mean_min'] * d['service_cv']:.2f} min; "
+            f"simulation bounds {d['service_simulation_bounds_min'][0]:g}–"
             f"{d['service_simulation_bounds_min'][1]:g} min); "
             f"{d['slot_min']:g}-min slots x {d['n_slots']} (project scenario)",
             "Team + advisor",

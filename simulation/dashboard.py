@@ -173,7 +173,7 @@ def main() -> None:
     )
     config = (
         f"{args.reps} simulated sessions per policy · {cfg.n_slots} slots × {cfg.slot_min:.0f} min · "
-        f"log-normal service-time parameter mean {cfg.service_mean:g} min "
+        f"truncated-normal service-time mean {cfg.service_mean:g} min "
         f"(draws {cfg.service_min:g}–{cfg.service_max:g} min) · "
         f"{cfg.n_requests} booking requests per session · "
         "parameters are assumptions"

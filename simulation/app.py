@@ -65,10 +65,10 @@ SOURCES = {  # key: (column, label)
 }
 RISK_COLUMNS = ["p", "p_lr", "p_r1", "p_r2", "p_r3", "p_r4", "p_paper"]
 # Default full clinic day (08:00-17:00, lunch 12:00-13:00): 40 slots of 12 minutes, 50 booking
-# requests (25 % excess demand), no daily overbook limit; consultation mean 10 min, CV 0.43.
+# requests (25 % excess demand), no daily overbook limit; consultation mean 10.7 min, underlying SD 4.64 min.
 BASELINE_N_SLOTS, BASELINE_SLOT_MIN = 40, 12.0
 DEFAULT_REQUESTS = 50
-DEFAULT_SERVICE_MEAN, DEFAULT_SERVICE_CV = 10.0, 0.43
+DEFAULT_SERVICE_MEAN, DEFAULT_SERVICE_CV = 10.7, 4.64 / 10.7
 _pool = None
 _lock = threading.Lock()
 
@@ -277,6 +277,14 @@ def empty_acc():
         "ot_min": 0.0,
         "busy": 0.0,
         "ob_slots": 0,
+        "both_attend_slots": 0,
+        "planned_shift_count": 0,
+        "planned_shift_sum": 0.0,
+        "planned_shift_max": 0.0,
+        "delay_sum": 0.0,
+        "delay_max": 0.0,
+        "rejection_reasons": {},
+        "rejections_available": True,
         "sessions": 0,
         "planned_min": 0.0,
     }
@@ -295,6 +303,16 @@ def add(acc, r, n_requests, session_min):
     planned_min = r.get("planned_min", session_min)
     acc["busy"] += r["utilization"] * planned_min
     acc["ob_slots"] += r["overbooked_slots"]
+    for key in ("both_attend_slots", "planned_shift_count", "planned_shift_sum", "delay_sum"):
+        acc[key] += r[key]
+    for key in ("planned_shift_max", "delay_max"):
+        acc[key] = max(acc[key], r[key])
+    reasons = r.get("rejection_reasons")
+    if reasons is None:
+        acc["rejections_available"] = False
+    else:
+        for reason, count in reasons.items():
+            acc["rejection_reasons"][reason] = acc["rejection_reasons"].get(reason, 0) + count
     acc["sessions"] += 1
     acc["planned_min"] += planned_min
 
@@ -313,6 +331,13 @@ def kpis(a):
         "ot_h": a["ot_min"] / 60,
         "utilization": a["busy"] / max(a["planned_min"], 1),
         "ob_slots": a["ob_slots"],
+        "both_attend_slots": a["both_attend_slots"],
+        "planned_shift_count": a["planned_shift_count"],
+        "planned_shift_mean": a["planned_shift_sum"] / max(a["planned_shift_count"], 1),
+        "planned_shift_max": a["planned_shift_max"],
+        "delay_mean": a["delay_sum"] / max(a["seen"], 1),
+        "delay_max": a["delay_max"],
+        "rejection_reasons": a["rejection_reasons"] if a["rejections_available"] else None,
         "sessions": a["sessions"],
     }
 
@@ -322,6 +347,7 @@ def simulate_dates(
     cfg: dict,
     detail: bool,
     persist_plan: bool = False,
+    room_rejections: dict | None = None,
 ):
     risk_col = SOURCES[cfg.get("risk", "rf")][0]
     base_cfg = session_config(cfg)
@@ -391,6 +417,11 @@ def simulate_dates(
                 emergency=session_emergency,
                 **plan_kwargs[1],
             )
+            if room_rejections is not None and detail:
+                room_rejections[s] = {
+                    "baseline": r0["rejection_reasons"],
+                    "rule": r1["rejection_reasons"],
+                }
             if session_emergency is not None:
 
                 def event_for(result):
@@ -461,6 +492,8 @@ def simulate_dates(
                             service_intervals[5][i],
                             interruption_counts[0][i],
                             interruption_counts[5][i],
+                            r0["appointment_minutes"].get(i),
+                            r1["appointment_minutes"].get(i),
                         ]
                     )
 
@@ -849,6 +882,7 @@ def run(cfg: dict) -> dict:
     persist_plan = bool(cfg.get("persist_plan", False))
     if persist_plan and not detail:
         raise ScreenError("DB planı kaydetmek için tek gün seçin.")
+    room_rejections = {}
     (
         per_day,
         base,
@@ -860,12 +894,15 @@ def run(cfg: dict) -> dict:
         risk_col,
         simulation_run_id,
         effective_emergency,
-    ) = simulate_dates(dates, cfg, detail, persist_plan=persist_plan)
+    ) = simulate_dates(
+        dates, cfg, detail, persist_plan=persist_plan, room_rejections=room_rejections
+    )
     return {
         "baseline": base,
         "rule": rule,
         "per_day": per_day,
         "records": records,
+        "room_rejections": room_rejections,
         "baseline_template": {"n_slots": base_cfg.n_slots, "slot_min": base_cfg.slot_min},
         "session_min": {"baseline": base_cfg.session_min, "rule": rule_cfg.session_min},
         "session_wall_min": {
