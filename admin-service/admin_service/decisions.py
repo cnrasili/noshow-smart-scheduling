@@ -85,8 +85,15 @@ def decision_kind(decision: BookingDecision) -> str:
     # Older records of the daily limit, removed after the advisor's decision of 9 December 2026
     if "daily overbook limit" in decision.reason:
         return "limit"
+    # Older records of the last-slot rule, replaced by the decisions of 16 December 2026
     if "no extra booking in the last" in decision.reason:
         return "last_slots"
+    if decision.reason.startswith("Slot is immediately before lunch"):
+        return "before_lunch"
+    if decision.reason.startswith("Adjacent slots"):
+        return "adjacent"
+    if decision.reason.startswith("Only one of the final three slots"):
+        return "final_three"
     if decision.reason.startswith("Patient is already booked"):
         return "duplicate"
     return "low_risk"
