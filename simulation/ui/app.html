@@ -242,7 +242,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 <button id="repFab" type="button" aria-expanded="false" aria-controls="repPanel"><span class="dot"></span>Replikasyon testi</button>
 <section id="repPanel" hidden aria-labelledby="repTitle">
  <div class="rp-head"><h2 id="repTitle">Replikasyon testi</h2><button id="repClose" type="button" aria-label="Paneli kapat">Kapat</button></div>
- <div class="hint rp-intro rp-new">Bütün veri çalışır: 27 günün tüm randevuları gerçek sırayla seanslara bölünür; her seans kuralsız (40 × 12 dk) ve ekrandaki kuralla aynı rastgele sayılarla çalışır. Bir tur = bütün veri bir kez. Önce 5 pilot tur çalışır, gereken tur sayısı otomatik hesaplanır, sonra test turları çalışır. Ekrandaki gün seçimi bu testi etkilemez; diğer ayarlar (risk kaynağı, kural, şablon, seans) kullanılır.</div>
+ <div class="hint rp-intro rp-new">Bütün veri çalışır: 27 günün tüm randevuları gerçek sırayla seanslara bölünür; her seans kuralsız (40 × 12 dk) ve ekrandaki kuralla aynı rastgele sayılarla çalışır. Bir tur = bütün veri bir kez. Önce 5 pilot tur çalışır, gereken tur sayısı otomatik hesaplanır, sonra test turları çalışır; simülasyon gürültüsü hedefe inene kadar tur eklenir. Ekrandaki gün seçimi bu testi etkilemez; diğer ayarlar (risk kaynağı, kural, şablon, seans) kullanılır.</div>
  <div class="rp-form">
   <div><label for="repGamma">Hedef γ (gürültü / veri belirsizliği)</label><select id="repGamma"><option value="0.05">%5</option><option value="0.10" selected>%10</option><option value="0.20">%20</option></select></div>
   <div><label for="repAlpha">α</label><select id="repAlpha"><option value="0.01">0,01</option><option value="0.05" selected>0,05</option><option value="0.10">0,10</option></select></div>
@@ -284,7 +284,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
  </svg>
  <h3 class="rp-st">Adım 1 · Pilot: 5 tur <i id="repB1">bekliyor</i></h3><div id="repS1"><div class="rp-ph">Başlatınca 5 pilot tur çalışır; her ölçüt için simülasyon gürültüsü (s<sub>sim</sub>) ve 27 günlük veri belirsizliği (h<sub>veri</sub>) ölçülür.</div></div>
  <h3 class="rp-st">Adım 2 · Gereken tur sayısının hesabı <i id="repB2">bekliyor</i></h3><div id="repS2"><div class="rp-ph">R = ⌈ ( t · s<sub>sim</sub> / (γ · h<sub>veri</sub>) )² ⌉: simülasyon gürültüsü veri belirsizliğinin en fazla γ katı olsun.</div></div>
- <h3 class="rp-st">Adım 3 · Test <i id="repB3">bekliyor</i></h3><div id="repS3"><div class="rp-ph">Hesaplanan tur sayısı kadar tur çalışır; sonuçlar 27 güne göre kümelenmiş güven aralığıyla verilir.</div></div>
+ <h3 class="rp-st">Adım 3 · Test <i id="repB3">bekliyor</i></h3><div id="repS3"><div class="rp-ph">Hesaplanan sayıda tur çalışır, simülasyon gürültüsü hedefe inene kadar tur eklenir; sonuçlar 27 güne göre kümelenmiş güven aralığıyla verilir.</div></div>
 </section>
 <dialog id="patientDialog" class="patient-dialog"><div class="dialog-head"><h2 id="patientTitle">Hasta ayrıntısı</h2><form method="dialog"><button>Kapat</button></form></div><div id="patientFacts"></div><h3>Gelmememe olasılığı tahminleri</h3><p style="margin:0;color:var(--mute);font-size:12px">Bunlar model tahminleridir; “Gerçek sonuç” veri kümesindeki gözlemdir.</p><div id="patientRisks"></div></dialog>
 <script>
@@ -735,10 +735,10 @@ function step1(P){return `<div class="rp-tab"><table><thead><tr><th>Ölçüt</th
 function step2(P){const top=prim(P).reduce((a,b)=>(b.need_R||0)>(a.need_R||0)?b:a);
   return `<div class="rp-fm"><div>R = ⌈ ( t<sub>${fmt(1-P.alpha_used/2,3)}; ${P.k0-1}</sub> · s<sub>sim</sub> / (γ · h<sub>veri</sub>) )² ⌉, t = ${fmt(P.t_pilot,3)}, γ = ${fmt(P.gamma,2)}</div>`+
   prim(P).map(m=>`<div>${m.label}: ⌈ (${fmt(P.t_pilot,3)} × ${fmt(m.s_sim,4)} / (${fmt(P.gamma,2)} × ${fmt(m.h_data,4)}))² ⌉ = ⌈ ${fmt((P.t_pilot*m.s_sim/(P.gamma*m.h_data))**2,2)} ⌉ = <b>${m.need_R==null?'–':n0(m.need_R)}</b></div>`).join('')+
-  `<div style="margin-top:4px">Gereken tur sayısı = en büyüğü (en az ${P.k0}) = <b class="rp-red">${n0(P.R)} tur</b>${P.R>P.k0?` (${top.label.toLowerCase()} belirliyor)`:''}.${P.capped?` Hesap ${n0(P.need_R)} tur verdi; üst sınır ${n0(P.R)}.`:''} Pilot turlar sayılır; ${n0(Math.max(0,P.R-P.k0))} tur daha çalışır.</div></div>`;}
+  `<div style="margin-top:4px">Gereken tur sayısı = en büyüğü (en az ${P.k0}) = <b class="rp-red">${n0(P.R)} tur</b>${P.R>P.k0?` (${top.label.toLowerCase()} belirliyor)`:''}.${P.capped?` Hesap ${n0(P.need_R)} tur verdi; üst sınır ${n0(P.R)}.`:''} Pilot turlar sayılır${P.R>P.check?`. Pilot gürültüyü kabaca ölçtüğü için sayı, ${n0(P.check)} turdan sonra bütün turlarla yeniden hesaplanır.`:`; ${n0(Math.max(0,P.R-P.k0))} tur daha çalışır.${P.R>P.k0?' Gürültü yine de hedefin üstünde kalırsa tur eklenir.':''}`}</div></div>`;}
 function step3(R){const conf=100*(1-R.alpha_used),c=R.cfg;
   let h=`<div class="rp-kp">`+prim(R).map(m=>`<div><small>${m.label} farkı</small><b>${sg(m.diff,dig(m.key))}</b><small>%${fmt(conf,1)} GA ${sg(m.lo,dig(m.key))} … ${sg(m.hi,dig(m.key))}</small></div>`).join('')+
-   `<div><small>Kriter: h<sub>MC</sub> ≤ ${fmt(R.gamma,2)} · h<sub>veri</sub></small><b class="${R.criterion_met?'ok':'no'}">${R.criterion_met?'Sağlandı':'Sağlanmadı'}</b><small>${R.criterion_met?'3 ölçütün hepsinde':'Daha büyük γ seçin veya üst sınır yetmedi'}</small></div></div>`;
+   `<div><small>Kriter: h<sub>MC</sub> ≤ ${fmt(R.gamma,2)} · h<sub>veri</sub></small><b class="${R.criterion_met?'ok':'no'}">${R.criterion_met?'Sağlandı':'Sağlanmadı'}</b><small>${R.criterion_met?`3 ölçütün hepsinde, ${n0(R.R)} turda`:`${n0(R.R)} tur yetmedi; daha büyük γ seçin`}</small></div></div>`;
   h+=`<div class="rp-tab"><table><thead><tr><th>KPI (seans başına)</th><th>Kural yok</th><th>Kural</th><th>Fark</th><th>%${fmt(conf,1)} GA (${n0(R.G)} gün kümeli)</th><th>Simülasyon gürültüsü h<sub>MC</sub></th><th>h<sub>MC</sub> / h<sub>veri</sub></th></tr></thead><tbody>`+
    R.metrics.map(m=>{const d=dig(m.key);return `<tr><td>${m.primary?'<b>'+m.label+'</b>':m.label}</td><td>${fmt(m.base_mean,d)}</td><td>${fmt(m.rule_mean,d)}</td><td>${sg(m.diff,d)}</td><td>${sg(m.lo,d)} … ${sg(m.hi,d)}</td><td>±${fmt(m.h_mc,3)}</td><td class="${m.primary?(m.ok?'ok':'no'):''}">${m.ratio==null?'–':'%'+fmt(100*m.ratio,1)}</td></tr>`}).join('')+'</tbody></table></div>';
   h+='<div class="rp-charts">'+prim(R).map(chart).join('')+'</div>';
@@ -766,13 +766,13 @@ function target(now){if(!S)return 0;
   // expected remaining time (server estimate first, then the measured pass rate) -> a steady pace
   const dtt=seenAt?(now-seenAt)/1000:0;seenAt=now;
   const rate=dn>0?dn/Math.max(1,(now-calcAt)/1000):n/Math.max(1,S.eta||60),left=Math.max(1,(n-dn)/rate);
-  tEst=Math.min(hi,(tEst||0)+(1-(tEst||0))*Math.min(1,dtt/left));
+  tEst=Math.max(tEst||0,Math.min(hi,(tEst||0)+(1-(tEst||0))*Math.min(1,dtt/left)));   // added passes do not move the bar back
   return PB+(1-PB)*tEst;}
 function steps(now){if(!S)return;
   if(S.stage==='pilot'){badge(1,'on');$('repMsg').textContent=`Pilot turlar · tur ${Math.min(K0,S.done+1)} / ${K0}`;return;}
   if(shown<1&&S.plan){shown=1;$('repS1').innerHTML=step1(S.plan);badge(1,'ok');badge(2,'on');}
   if(shown===1){$('repMsg').textContent='Gereken tur sayısı hesaplanıyor…';if(A.p>=PB-0.002){shown=2;$('repS2').innerHTML=step2(S.plan);badge(2,'ok');badge(3,'on');}}
-  if(shown===2){$('repMsg').textContent=`Test turları · tur ${Math.min(S.R,S.done+1)} / ${n0(S.R)}`;
+  if(shown===2){$('repMsg').textContent=`Test turları · tur ${Math.min(S.R,S.done+1)} / ${n0(S.R)}${S.R===S.plan.R?'':' · sayı yeniden hesaplandı'}`;
     if(S.state==='done'&&A.p>=0.995){shown=3;badge(3,'ok');$('repS3').innerHTML=step3(last);busy(false);$('repCsv').hidden=false;
       $('repMsg').textContent=`Tamamlandı · ${n0(last.R)} tur × ${n0(last.sessions)} seans, ${fmt(last.seconds,0)} sn.`;}}}
 const A=(()=>{const L1=13,L2=13,UA=11,FA=11,TORSO=19,HIP0=-27;
