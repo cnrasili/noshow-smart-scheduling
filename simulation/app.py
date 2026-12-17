@@ -1442,7 +1442,8 @@ def start_replication(body: dict) -> dict:
             job["error"] = error_response(exc)[1]["error"]
         finally:
             if executor is not None:
-                executor.shutdown(wait=False, cancel_futures=True)
+                # without waiting, the passes still in line run on in the background
+                executor.shutdown(wait=True, cancel_futures=True)
 
     threading.Thread(target=work, daemon=True).start()
     return {"job": job_id}
@@ -1610,6 +1611,8 @@ def main() -> None:
     except KeyboardInterrupt:
         pass
     finally:
+        for job in _rep_jobs.values():
+            job["cancel"] = True  # a running replication test ends with the program
         server.shutdown()
         if proc is not None and proc.poll() is None:
             proc.terminate()

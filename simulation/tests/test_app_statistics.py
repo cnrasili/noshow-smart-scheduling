@@ -6,6 +6,7 @@ import threading
 import time
 from http.client import HTTPConnection
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -410,3 +411,14 @@ def test_replication_test_can_be_stopped(app_module, data, monkeypatch) -> None:
 
     assert status["state"] == "error"
     assert status["error"] == "Test durduruldu."
+
+
+def test_closing_the_window_stops_the_replication_test(app_module, data, monkeypatch) -> None:
+    closed_window = SimpleNamespace(wait=lambda: None, poll=lambda: 0)
+    monkeypatch.setattr(app_module, "open_window", lambda url: (closed_window, None))
+    monkeypatch.setattr(app_module, "_rep_jobs", {1: {"state": "running"}})
+    monkeypatch.setattr("sys.argv", ["app.py", "--port", "0"])
+
+    app_module.main()
+
+    assert app_module._rep_jobs[1]["cancel"] is True
