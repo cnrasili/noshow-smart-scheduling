@@ -1205,7 +1205,9 @@ def rule_effect(
 
 
 REP_PILOT = 5  # pilot passes that estimate the simulation noise
-REP_PASS_MAX = 200
+REP_CHECK = 200  # a longer plan is calculated again after this many passes
+REP_STEP = 10  # fewest passes added at a time
+REP_PASS_MAX = 1000
 REP_GAMMAS = (0.05, 0.10, 0.20)
 REP_WORKERS = max(1, min(7, (os.cpu_count() or 2) - 1))
 
@@ -1306,8 +1308,16 @@ def replication_plan(pilot: list[np.ndarray], gamma: float, alpha_used: float) -
         "R": min(need, REP_PASS_MAX),
         "need_R": need,
         "capped": need > REP_PASS_MAX,
+        "check": REP_CHECK,
         "metrics": rows,
     }
+
+
+def next_pass_count(passes: list[np.ndarray], gamma: float, alpha_used: float) -> int:
+    """Total passes by the noise of all passes so far; len(passes) when they are enough."""
+    done = len(passes)
+    need = replication_plan(passes, gamma, alpha_used)["need_R"]
+    return min(max(need, done + REP_STEP), REP_PASS_MAX) if need > done else done
 
 
 def replication_result(passes: list[np.ndarray], plan: dict, alpha_used: float) -> dict:
@@ -1355,7 +1365,7 @@ def replication_result(passes: list[np.ndarray], plan: dict, alpha_used: float) 
 
 
 def start_replication(body: dict) -> dict:
-    """Full-data replication test: pilot passes, the required pass count, then the test passes."""
+    """Full-data replication test: pilot passes, the pass count, then passes until the criterion is met."""
     cfg = body.get("cfg", {})
     gamma = float(body.get("gamma", 0.10))
     if not any(abs(gamma - g) < 1e-9 for g in REP_GAMMAS):
@@ -1407,24 +1417,26 @@ def start_replication(body: dict) -> dict:
             if rest > 0 and workers > 1:
                 from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 
-                executor = ProcessPoolExecutor(max_workers=min(workers, rest))
-                pending = {
-                    executor.submit(full_data_pass, cfg, seed, j)
-                    for j in range(REP_PILOT, plan["R"])
-                }
-                done_passes = {}
-                while pending:
-                    finished, pending = wait(pending, timeout=0.5, return_when=FIRST_COMPLETED)
-                    if cancelled():
-                        raise ScreenError("Test durduruldu.")
-                    for f in finished:
-                        done_passes[len(done_passes)] = f.result()
-                        job["done"] = REP_PILOT + len(done_passes)
-                passes += [done_passes[i] for i in sorted(done_passes)]
-            else:
-                for j in range(REP_PILOT, plan["R"]):
-                    passes.append(full_data_pass(cfg, seed, j, cancel=cancelled))
-                    job["done"] = j + 1
+                executor = ProcessPoolExecutor(max_workers=workers)
+            while len(passes) < job["R"]:
+                start = len(passes)
+                stop = min(job["R"], REP_CHECK) if start < REP_CHECK else job["R"]
+                if executor is not None:
+                    pending = {
+                        executor.submit(full_data_pass, cfg, seed, j) for j in range(start, stop)
+                    }
+                    while pending:
+                        finished, pending = wait(pending, timeout=0.5, return_when=FIRST_COMPLETED)
+                        if cancelled():
+                            raise ScreenError("Test durduruldu.")
+                        passes += [f.result() for f in finished]
+                        job["done"] = len(passes)
+                else:
+                    for j in range(start, stop):
+                        passes.append(full_data_pass(cfg, seed, j, cancel=cancelled))
+                        job["done"] = j + 1
+                # the pilot measures the noise only roughly
+                job["R"] = next_pass_count(passes, gamma, alpha_used)
             result = replication_result(passes, plan, alpha_used)
             result.update(
                 plan=plan,
@@ -1436,7 +1448,7 @@ def start_replication(body: dict) -> dict:
                 workers=workers,
                 seconds=round(time.time() - job["started"], 1),
             )
-            job.update(result=result, done=plan["R"], stage="done", state="done")
+            job.update(result=result, done=len(passes), stage="done", state="done")
         except Exception as exc:
             job["state"] = "error"
             job["error"] = error_response(exc)[1]["error"]

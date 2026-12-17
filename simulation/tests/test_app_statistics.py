@@ -4,6 +4,7 @@ import importlib
 import json
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPConnection
 from pathlib import Path
 from types import SimpleNamespace
@@ -366,6 +367,62 @@ def test_replication_test_runs_pilot_then_the_computed_passes(
         assert m["lo"] <= m["diff"] <= m["hi"]
     assert "cancel" not in status
     assert app_module.replication_status(job + 1)[0] == 404
+
+
+def run_noisy_test(
+    app_module, monkeypatch, pilot_noise: float, later_noise: float, workers: int = 1, **limits: int
+) -> dict:
+    """Result of a replication test whose simulation noise changes after the pilot passes."""
+
+    def one_pass(cfg, seed, index, progress=None, cancel=None) -> np.ndarray:
+        day = np.repeat(np.arange(3), 2)
+        noise = (pilot_noise if index < app_module.REP_PILOT else later_noise) * (-1) ** index
+        diffs = np.repeat((day + noise)[:, None], len(app_module.REP_METRICS), axis=1)
+        return np.column_stack([day, diffs, np.zeros_like(diffs)])
+
+    monkeypatch.setattr(app_module, "full_data_pass", one_pass)
+    monkeypatch.setattr(app_module, "REP_WORKERS", workers)
+    # threads see the replaced pass, worker processes would not
+    monkeypatch.setattr("concurrent.futures.ProcessPoolExecutor", ThreadPoolExecutor)
+    for name, value in limits.items():
+        monkeypatch.setattr(app_module, name, value)
+
+    job = app_module.start_replication({"cfg": replication_config(THRESHOLD_RULE)})["job"]
+    status = wait_for(app_module, job)
+
+    assert status["state"] == "done", status.get("error")
+    assert status["R"] == status["done"] == status["result"]["R"]
+    return status["result"]
+
+
+@pytest.mark.parametrize("workers", [1, 3])
+def test_replication_test_adds_passes_until_the_criterion_is_met(
+    app_module, data, monkeypatch, workers
+) -> None:
+    result = run_noisy_test(
+        app_module, monkeypatch, pilot_noise=0.3, later_noise=1.0, workers=workers
+    )
+
+    assert app_module.REP_PILOT < result["plan"]["R"] < result["R"]
+    assert result["criterion_met"] is True
+
+
+def test_replication_test_calculates_a_long_plan_again_on_the_way(
+    app_module, data, monkeypatch
+) -> None:
+    result = run_noisy_test(app_module, monkeypatch, pilot_noise=2.0, later_noise=0.3, REP_CHECK=20)
+
+    assert 20 <= result["R"] < result["plan"]["R"]
+    assert result["criterion_met"] is True
+
+
+def test_replication_test_ends_at_the_pass_limit(app_module, data, monkeypatch) -> None:
+    result = run_noisy_test(
+        app_module, monkeypatch, pilot_noise=0.3, later_noise=5.0, REP_PASS_MAX=12
+    )
+
+    assert result["R"] == 12
+    assert result["criterion_met"] is False
 
 
 def test_replication_test_of_a_rule_that_changes_nothing_reaches_the_screen(
