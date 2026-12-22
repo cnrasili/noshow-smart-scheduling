@@ -1106,6 +1106,7 @@ def replication_sessions(cfg: dict, reps: int, seed: int, job: dict | None = Non
         if job is not None and i % 25 == 0:
             job["done"] = i
             time.sleep(0.001)  # let the page's other requests through
+    out = out.round(9)  # rounding noise is no difference
     base = pd.DataFrame(out[:, 0], columns=keys)
     rule = pd.DataFrame(out[:, 1], columns=keys)
     return pd.concat({"base": base, "rule": rule}, axis=1)
@@ -1247,7 +1248,7 @@ def rule_effect(
         out = {"grid": [lo, hi]}
         for s, vals in values.items():
             v = vals[k]
-            if len(v) > 1 and v.std() > 0:
+            if np.ptp(v) > 0:
                 kde = stats.gaussian_kde(v)
                 dens = kde(grid) + (kde(-grid) if k in EFFECT_NONNEGATIVE else 0.0)
             else:
@@ -1258,7 +1259,7 @@ def rule_effect(
                 "mean": m,
                 "lo": a,
                 "hi": b,
-                "skew": float(stats.skew(v)) if v.std() > 0 else 0.0,
+                "skew": float(stats.skew(v)) if np.ptp(v) > 0 else 0.0,
             }
             if s in diffs:
                 dm, da, db = interval(diffs[s][k])

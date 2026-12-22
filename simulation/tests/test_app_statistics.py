@@ -303,6 +303,21 @@ def test_rule_effect_needs_a_booking_request(app_module, data) -> None:
         app_module.rule_effect(cfg)
 
 
+def test_rule_effect_ignores_rounding_noise(app_module, data, monkeypatch) -> None:
+    noise = iter(np.random.default_rng(0).uniform(-1e-13, 1e-13, 1000))
+    monkeypatch.setattr(
+        app_module,
+        "simulate_session",
+        lambda *args, **kwargs: dict.fromkeys(app_module.REP_METRICS, 0.1 + next(noise)),
+    )
+
+    result = app_module.rule_effect(replication_config(THRESHOLD_RULE), reps=20)
+
+    for metric in result["metrics"].values():
+        assert metric["threshold"]["diff"] == {"mean": 0.0, "lo": 0.0, "hi": 0.0}
+        assert not any(metric["none"]["density"])
+
+
 def test_rule_effect_pairs_each_rule_with_the_same_baseline(app_module, data, monkeypatch) -> None:
     monkeypatch.setattr(app_module, "_effect_cache", {})
     rule = {"type": "threshold", "threshold": 0.3, "r": 0.5, "max_per_slot": 2}
