@@ -1,6 +1,6 @@
 """Overall and day-by-day results of every rule and template on the real appointment records.
 
-Baseline = no rule: fixed 15-minute slots, one patient per slot, every patient takes the next free slot.
+Baseline = no rule: 12-minute slots, one patient per slot, every patient takes the next free slot.
 Every other row applies one rule or template to the SAME patients, show-ups, lateness and consultation lengths.
 """
 
@@ -10,7 +10,10 @@ import html
 import numpy as np
 import pandas as pd
 from clinic_sim import SessionConfig, cost_rule, draw_session, simulate_session
-from template_base import REQUESTS, Template
+from t1_short_slots import TEMPLATE as T1
+from t2_staggered_overbooking import TEMPLATE as T2
+from t3_buffer_late_overbooking import TEMPLATE as T3
+from template_base import REQUESTS, Template, decided_template
 
 # metric key -> (label, good direction: -1 lower is better, +1 higher is better, 0 neutral)
 METRICS = [
@@ -34,8 +37,8 @@ def paper_templates(has_paper_risk: bool) -> list[Template]:
             "paper_cal",
             "Literature - classifier flag p >= 0.5, calibrated model",
             "",
-            16,
-            15,
+            20,
+            12,
             threshold=0.5,
         )
     ]
@@ -45,8 +48,8 @@ def paper_templates(has_paper_risk: bool) -> list[Template]:
                 "paper_bal",
                 "Literature - classifier flag p >= 0.5, rebalanced training (as in the paper)",
                 "",
-                16,
-                15,
+                20,
+                12,
                 threshold=0.5,
                 risk_key="p_paper",
             )
@@ -54,14 +57,17 @@ def paper_templates(has_paper_risk: bool) -> list[Template]:
     return out
 
 
-def scenarios(tuned: list[Template], has_paper_risk: bool = False) -> list[tuple[str, object]]:
-    """(label, template or rule name) pairs; the first one is the baseline without any rule."""
-    out = [
-        ("No rule: fixed interval 15 min", Template("baseline", "No rule", "", 16, 15)),
-        (
-            "Rule: threshold 0.30 (same-time overbooking)",
-            Template("r1", "", "", 16, 15, threshold=0.30),
-        ),
+def scenarios(has_paper_risk: bool = False) -> list[tuple[str, object]]:
+    """(label, template or rule name) pairs: the baseline without any rule, the decided template, the others."""
+    decided = decided_template()
+    # Template 2 also runs with the decided threshold: only the start of the second patient differs then
+    same = dataclasses.replace(T2, key=f"{T2.key}_decided", threshold=decided.threshold)
+    out = [(f"No rule: one patient per {T1.slot_min:g}-minute slot (Template 1)", T1)]
+    out += [
+        (f"{t.name.replace(' - ', ': ', 1)}, threshold {t.threshold:.2f}", t)
+        for t in (decided, T2, same, T3)
+    ]
+    out += [
         ("Rule: cost-based R5-A, r = 0.5", "cost0.5"),
         ("Rule: cost-based R5-A, r = 1.0", "cost1.0"),
     ]
@@ -69,7 +75,6 @@ def scenarios(tuned: list[Template], has_paper_risk: bool = False) -> list[tuple
         (t.name.replace("Literature - ", "Literature: "), t)
         for t in paper_templates(has_paper_risk)
     ]
-    out += [(f"Template {i + 1}: {t.name.split(' - ', 1)[1]}", t) for i, t in enumerate(tuned)]
     return out
 
 
@@ -109,51 +114,27 @@ def build_sessions(pool: pd.DataFrame, cfg: SessionConfig) -> dict:
     return out
 
 
-def compute(by_date: dict, tuned: list[Template], cfg: SessionConfig) -> tuple[list[str], dict]:
-    """data[date or ALL][scenario label] = metrics (sums over all sessions of the date)."""
-    has_paper = any(alt for sessions in by_date.values() for _, _, alt in sessions[:1])
-    scs = scenarios(tuned, has_paper)
-    labels = [s[0] for s in scs]
-    sums = {}
-    for key, sessions in by_date.items():
-        tot = {
-            lab: dict(
-                appointments=0, seen=0, booked=0, noslot=0, wait_min=0.0, idle_min=0.0, ot_min=0.0
-            )
-            for lab in labels
-        }
-        for draws, plen, alt in sessions:
-            for lab, what in scs:
-                r = run_policy(what, cfg, draws, plen, alt)
-                a = tot[lab]
-                a["appointments"] += plen
-                a["seen"] += r["seen"]
-                a["booked"] += r["booked"]
-                a["noslot"] += r["deferred"]
-                a["wait_min"] += r["mean_wait"] * r["seen"]
-                a["idle_min"] += r["idle"]
-                a["ot_min"] += r["overtime"]
-        sums[key] = tot
-    first = next(iter(sums))
-    allsum = {
-        lab: {k: sum(sums[d][lab][k] for d in sums) for k in sums[first][lab]} for lab in labels
-    }
-    data = {ALL: _metrics(allsum)}
-    data.update({key: _metrics(tot) for key, tot in sums.items()})
-    return labels, data
+def compute(res: pd.DataFrame, dates: list[str]) -> dict:
+    """data[date or ALL][label] = metrics summed over the sessions; dates: the date of each session."""
+    res = res.assign(date=[dates[rep] for rep in res.rep], wait_min=res.mean_wait * res.seen)
+    data = {ALL: _metrics(res)}
+    data.update({date: _metrics(part) for date, part in res.groupby("date", sort=False)})
+    return data
 
 
-def _metrics(tot: dict) -> dict:
+def _metrics(res: pd.DataFrame) -> dict:
+    columns = ["booked", "seen", "deferred", "wait_min", "idle", "overtime"]
+    tot = res.groupby("label", sort=False)[columns].sum().to_dict("index")
     return {
         lab: {
-            "appointments": a["appointments"],
+            "appointments": a["booked"] + a["deferred"],
             "seen": a["seen"],
             "noshow": a["booked"] - a["seen"],
-            "noslot": a["noslot"],
+            "noslot": a["deferred"],
             "wait": a["wait_min"] / max(a["seen"], 1),
             "wait_h": a["wait_min"] / 60,
-            "idle_h": a["idle_min"] / 60,
-            "ot_h": a["ot_min"] / 60,
+            "idle_h": a["idle"] / 60,
+            "ot_h": a["overtime"] / 60,
         }
         for lab, a in tot.items()
     }
@@ -171,9 +152,9 @@ def change(key: str, good: int, v: float, base: float) -> tuple[str, str]:
     return f"{'+' if d >= 0 else ''}{fmt(key, d)} ({pct})", cls
 
 
-def overall_cards(labels: list[str], data: dict, winner_label: str, n_days: int) -> str:
-    """KPI cards of the winner against the baseline over all days."""
-    rows, base = data[ALL][winner_label], data[ALL][labels[0]]
+def overall_cards(labels: list[str], data: dict) -> str:
+    """KPI cards of the decided template against the baseline over all days."""
+    base, rows = (data[ALL][label] for label in labels[:2])
     cards = ""
     for k, name, good in METRICS:
         text, cls = change(k, good, rows[k], base[k])
@@ -188,14 +169,14 @@ def overall_cards(labels: list[str], data: dict, winner_label: str, n_days: int)
         )
     n = base["appointments"]
     return (
-        f"<p>Winner <b>{html.escape(winner_label)}</b> against the baseline with no rule, summed over all {n_days} days "
-        f"({n:,} real appointments). Each card: the winner's number, the no-rule number, and the change as a count and a percentage.</p>"
+        f"<p><b>{html.escape(labels[1])}</b> against the baseline with no rule, summed over all {len(data) - 1} days "
+        f"({n:,} real appointments). Each card: the number of the decided template, the no-rule number, and the change as a count and a percentage.</p>"
         f"<div class='cards'>{cards}</div>"
     )
 
 
-def section_html(labels: list[str], data: dict, winner_label: str, risk_name: str) -> str:
-    base = labels[0]
+def section_html(labels: list[str], data: dict, risk_name: str) -> str:
+    base, decided = labels[:2]
     head = "".join(f"<th>{html.escape(m[1])}</th>" for m in METRICS)
 
     def table(rows: dict) -> str:
@@ -217,7 +198,7 @@ def section_html(labels: list[str], data: dict, winner_label: str, risk_name: st
                     cells += (
                         f"<td>{fmt(k, r[k])}{share}<br><span class='d {cls}'>{text}</span></td>"
                     )
-            attr = ' class="base"' if lab == base else ""
+            attr = {base: ' class="base"', decided: ' class="decided"'}.get(lab, "")
             body += f"<tr{attr}><td>{html.escape(lab)}</td>{cells}</tr>"
         return f"<div class='wrap'><table class='dd'><tr><th>Scenario</th>{head}</tr>{body}</table></div>"
 
@@ -227,10 +208,10 @@ def section_html(labels: list[str], data: dict, winner_label: str, risk_name: st
         if key == ALL:
             blocks += f"<h3>{ALL} <small>({n:,} real appointments, {len(data) - 1} days)</small></h3>{table(rows)}<h3>Each day</h3>"
             continue
-        w, b = rows[winner_label], rows[base]
+        a, b = rows[decided], rows[base]
         headline = (
-            f"{html.escape(winner_label.split(':')[0])}: {w['seen'] - b['seen']:+,} patients "
-            f"({100 * (w['seen'] - b['seen']) / b['seen']:+.1f}%), wait {w['wait'] - b['wait']:+.1f} min"
+            f"{html.escape(decided.split(':')[0])}: {a['seen'] - b['seen']:+,} patients "
+            f"({100 * (a['seen'] - b['seen']) / b['seen']:+.1f}%), wait {a['wait'] - b['wait']:+.1f} min"
         )
         blocks += (
             f"<details><summary><b>{html.escape(key)}</b> <small>{n:,} appointments &middot; {headline}</small></summary>"
@@ -238,10 +219,10 @@ def section_html(labels: list[str], data: dict, winner_label: str, risk_name: st
         )
     return f"""<h2>Day by day, on real appointment records</h2>
 <p>Every real appointment of each of the {len(data) - 1} days, in real booking order (risk: {html.escape(risk_name)}, out-of-sample; attendance: real).
-The first row is the <b>baseline with no rule or algorithm</b>: fixed 15-minute slots, one patient per slot, no overbooking. Each other row applies one rule or template
+The first row is the <b>baseline with no rule or algorithm</b>: {T1.slot_min:g}-minute slots, one patient per slot, no overbooking. The marked row is the <b>decided template</b>. Each other row applies one rule or template
 to the same patients on the same day. Under each number: the change against the baseline as a count and a percentage.
 <span class="d g">Green</span> = better, <span class="d b">orange</span> = worse, grey = neutral. Open a day to see its table.</p>
-<p><small>The data names no physician (the system is one department): a day's patients are dealt randomly to clinic sessions of {REQUESTS} booking requests (16 slots), so about 4 requests per session find no free slot.
+<p><small>The data names no physician (the system is one department): a day's patients are dealt randomly to clinic sessions of {REQUESTS} booking requests ({T1.n_slots} slots), so without an extra booking {REQUESTS - T1.n_slots} requests of a full session find no free slot.
 "No-shows" counts only patients who were booked into a slot and did not come; "No free slot" patients are booked for another day. Consultation length and lateness are simulated.</small></p>
 <p><button onclick="document.querySelectorAll('details').forEach(d=>d.open=true)">Open all days</button>
 <button onclick="document.querySelectorAll('details').forEach(d=>d.open=false)">Close all days</button></p>

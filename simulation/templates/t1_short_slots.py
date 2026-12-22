@@ -1,8 +1,8 @@
-"""Template 1: shorter slots, no overbooking.
+"""Template 1: slots close to the consultation length, no overbooking.
 
-Idea: if the 15-minute slot is longer than the typical 12-minute consultation, the idle time is
-built into the template. Shorten the slot to 12 minutes and book 20 patients without any
-overbooking.
+Idea: a slot much longer than the consultation builds idle time into the template. The 12-minute
+slot is close to the 10.7-minute mean consultation, and nobody is double-booked. This template is
+also the baseline without a rule.
 """
 
 from template_base import Template, render_html
@@ -12,7 +12,7 @@ TEMPLATE = Template(
     name="Template 1 - Short slots (12 min), no overbooking",
     idea=(
         "Fit more patients by matching the slot length to the consultation length "
-        "instead of overbooking."
+        "instead of overbooking. It is also the baseline without a rule."
     ),
     n_slots=20,
     slot_min=12,

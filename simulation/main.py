@@ -83,17 +83,17 @@ def cards_html(cards: list[tuple]) -> str:
 
 def write_index() -> Path:
     OUT.mkdir(exist_ok=True)
-    winner_key, winner_html = "", ""
-    info = TEMPLATES / "winner" / "result.json"
+    decided_html = ""
+    info = TEMPLATES / "results" / "decided.json"
     if info.exists():
-        w = json.loads(info.read_text(encoding="utf-8"))
-        winner_key = w["key"]
-        m, d = w["metrics"], w["vs_current_fixed"]
-        winner_html = (
-            f"<div class='card'><b>Winner: {html.escape(w['template'])}</b> (threshold {w['threshold']})<br>"
+        t = json.loads(info.read_text(encoding="utf-8"))
+        m, d = t["metrics"], t["vs_no_rule"]
+        decided_html = (
+            f"<div class='card'><b>{html.escape(t['template'])}</b><br>"
+            f"{t['slots']} slots of {t['slot_min']:g} minutes, {t['requests']} booking requests, extra booking from a no-show risk of {t['threshold']:.2f}.<br>"
             f"Patients seen {m['seen']:.1f} ({d['seen']:+.1f}), mean wait {m['mean_wait']:.1f} min ({d['mean_wait']:+.1f}), "
             f"idle {m['idle']:.0f} min ({d['idle']:+.0f}), overtime {m['overtime']:.1f} min ({d['overtime']:+.1f}) per clinic session.<br>"
-            f"<small>Rule: {html.escape(w['rule'])}. Differences are against the current fixed 15-minute template.</small></div>"
+            f"<small>Mean of {t['sessions']:,} sessions; in brackets the difference to the same slots without a rule.</small></div>"
         )
 
     # ---- Simulation hub
@@ -115,14 +115,14 @@ def write_index() -> Path:
                 (
                     "Live simulation",
                     "live_simulation.html",
-                    "<b>Choose this to understand how it works.</b> One clinic room, one example day with 20 patients. You see every patient arrive, "
+                    "<b>Choose this to understand how it works.</b> One clinic room, one example session with 25 booking requests. You see every patient arrive, "
                     "wait and get seen, one by one, and you can pause and replay it. Fixed interval and overbooking run on the same patients, one above the other.",
                     "Watch one clinic room's day",
                 ),
                 (
                     "Whole days",
                     "whole_day.html",
-                    "<b>Choose this to see the full picture.</b> Every real appointment of a day (about 4,400 patients) spread over about 220 clinic rooms. "
+                    "<b>Choose this to see the full picture.</b> Every real appointment of a day (about 4,400 patients) spread over about 176 clinic rooms. "
                     "Each square is a clinic room; counters and charts show the whole day. You also get the totals and a table of every record, "
                     "with the risk each rule and model gave.",
                     "See every record of a day",
@@ -135,36 +135,33 @@ def write_index() -> Path:
     # ---- Templates hub
     tpl = [
         (
+            "Decided template",
+            "../templates/html/decided.html",
+            "The template of the project. When the patient of a slot is likely to miss the appointment, a second patient is asked to come at the same time.",
+        ),
+        (
             "Template 1 - short slots",
             "../templates/html/t1_short_slots.html",
-            "t1_short_slots",
-            "20 slots of 12 minutes and no overbooking. The slot is matched to the real consultation length, so no patient is added on top of another.",
+            "20 slots of 12 minutes and no overbooking. The slot is matched to the consultation length, so no patient is added on top of another. This is the baseline without a rule.",
         ),
         (
             "Template 2 - staggered overbooking",
             "../templates/html/t2_staggered_overbooking.html",
-            "t2_staggered_overbooking",
-            "Normal 15-minute slots. When a slot is overbooked, the second patient is asked to come in the middle of the slot instead of at the same time.",
+            "The same 12-minute slots. When a slot is overbooked, the second patient is asked to come in the middle of the slot instead of at the same time.",
         ),
         (
             "Template 3 - buffer + late overbooking",
             "../templates/html/t3_buffer_late_overbooking.html",
-            "t3_buffer_late_overbooking",
             "One empty slot in the middle of the session to catch up on delays. Overbooking is allowed only in the second half.",
         ),
     ]
     tpls = page(
         "Templates",
-        "A template is the way a clinic room's session is cut into appointment slots. These are the three we designed and tested. "
+        "A template is the way a clinic room's session is cut into appointment slots. The project uses the decided template; the other three are alternatives. "
         "Open one to see how the session is laid out and which rules it uses.",
-        cards_html(
-            [
-                (t, h, d, "See how it is built", "Winner" if k == winner_key else "")
-                for t, h, k, d in tpl
-            ]
-        )
-        + "<h2>Which one is better?</h2><p>Open <b>Template comparison</b> on the main page: it tests the three templates on every real appointment "
-        "and picks the winner by a stated rule.</p>",
+        cards_html([(*t, "See how it is built") for t in tpl])
+        + "<h2>What would an alternative change?</h2><p>Open <b>Template comparison</b> on the main page: it runs the decided template and the alternatives "
+        "on every real appointment and shows the differences.</p>",
     )
     (OUT / "templates_hub.html").write_text(tpls, encoding="utf-8")
 
@@ -238,7 +235,7 @@ def write_index() -> Path:
         (
             "Templates",
             "templates_hub.html",
-            "The three ways we designed to cut a clinic room's session into appointment slots. See how each one is built.",
+            "The decided way to cut a clinic room's session into appointment slots and three alternatives. See how each one is built.",
             "Choose a template",
         ),
         (
@@ -256,21 +253,21 @@ def write_index() -> Path:
         (
             "Template comparison",
             "../templates/results/comparison.html",
-            "The three templates tested on all 27 real days: overall result first, then a table for each day, in counts and percentages.",
+            "The decided template next to its alternatives on all 27 real days: overall result first, then a table for each day, in counts and percentages.",
             "See the comparison",
         ),
         (
-            "Winning template",
-            "../templates/winner/winner.html",
-            "The template picked by the stated rule, with its layout and rules.",
-            "See the winner",
+            "Decided template",
+            "../templates/html/decided.html",
+            "The template of the project, with its layout and rules.",
+            "See the template",
         ),
     ]
     index = page(
         "Simulation results",
         f"Generated {time.strftime('%Y-%m-%d %H:%M')}. Parameters (slot length, consultation time, lateness) "
         "are assumptions, not measured values.",
-        winner_html + cards_html(cards),
+        decided_html + cards_html(cards),
         back=None,
     )
     path = OUT / "index.html"
@@ -313,7 +310,7 @@ def main() -> None:
     step(
         4,
         6,
-        "Appointment templates (compare and pick the winner)",
+        "Appointment templates (the decided template and its alternatives)",
         [
             str(TEMPLATES / "compare_templates.py"),
             "--reps",

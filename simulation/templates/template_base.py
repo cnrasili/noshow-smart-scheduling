@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import html
+import json
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,7 +13,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from clinic_sim import Layout, Policy, SessionConfig, fixed_interval, threshold_rule  # noqa: E402
 
 HTML_DIR = Path(__file__).parent / "html"
-REQUESTS = 20  # booking requests per session, identical for every template
+DECISIONS = Path(__file__).resolve().parents[2] / "docs" / "decisions.json"
+REQUESTS = 25  # booking requests per session, identical for every template
 SESSION_MIN = 240  # planned session length (minutes), identical for every template
 
 
@@ -27,7 +29,6 @@ class Template:
     blocked: tuple[int, ...] = ()  # buffer slots (stay empty)
     overbook_slots: tuple[int, ...] | None = None
     offset: float = 0.0  # second patient starts this fraction of a slot later
-    thresholds_to_try: tuple[float, ...] = ()  # candidate thresholds for tuning
     risk_key: str | None = None  # use another risk column of the session data (e.g. "p_paper")
 
     def config(self, base: SessionConfig | None = None) -> SessionConfig:
@@ -45,8 +46,12 @@ class Template:
     def policy(self) -> Policy:
         return fixed_interval() if self.threshold is None else threshold_rule(self.threshold)
 
-    def with_threshold(self, t: float) -> Template:
-        return dataclasses.replace(self, threshold=t)
+    def extra_slots(self) -> list[int]:
+        """Slots open to an extra booking; the last one before the break never gets one."""
+        if self.threshold is None:
+            return []
+        allowed = range(self.n_slots) if self.overbook_slots is None else self.overbook_slots
+        return [s for s in allowed if s not in self.blocked and s != self.n_slots - 1]
 
     def rules(self) -> list[str]:
         out = [
@@ -66,11 +71,35 @@ class Template:
                     f"Overbooking allowed only in slots {min(self.overbook_slots) + 1}-{max(self.overbook_slots) + 1}"
                 )
             out.append(
+                "No extra booking next to an overbooked slot or in the last slot before the break; "
+                "at most one overbooked slot among the last three"
+            )
+            out.append(
                 "Second patient starts at the same time as the first"
                 if self.offset == 0
                 else f"Second patient starts {self.offset * self.slot_min:g} min after the slot start"
             )
         return out
+
+
+def decisions() -> dict:
+    """Decided values of the project (docs/decisions.json)."""
+    return json.loads(DECISIONS.read_text(encoding="utf-8"))
+
+
+def decided_template() -> Template:
+    d = decisions()
+    return Template(
+        key="decided",
+        name="Decided template - both patients at the start of the slot",
+        idea=(
+            "The template of the project: a slot gets a second patient when the first one "
+            "is likely to miss the appointment."
+        ),
+        n_slots=d["n_slots"],
+        slot_min=d["slot_min"],
+        threshold=d["threshold"],
+    )
 
 
 CSS = """
@@ -83,7 +112,7 @@ h1{font-size:21px;margin:0}p{color:var(--mute)}.card{background:var(--card);bord
 .slot b{font-size:13px;position:relative;z-index:1}.std{background:var(--std)}.ob{background:var(--ob)}
 .buffer{background:repeating-linear-gradient(45deg,var(--buf),var(--buf) 6px,transparent 6px,transparent 12px);border:1px dashed var(--mute)}
 .slot i{position:absolute;bottom:0;right:0;height:14px;background:var(--acc);opacity:.55;border-radius:0 0 6px 6px}
-.axis{position:relative;height:20px;font-size:11px;color:var(--mute)}.backbtn{display:inline-block;margin-bottom:14px;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--acc,var(--accent,#2a6f97));text-decoration:none;font-size:14px}.backbtn:hover{opacity:.8}.axis span{position:absolute;top:0;transform:translateX(-50%)}
+.axis{position:relative;height:20px;font-size:11px;color:var(--mute)}.backbtn{display:inline-block;margin-bottom:14px;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--acc,var(--accent,#2a6f97));text-decoration:none;font-size:14px}.backbtn:hover{opacity:.8}.axis span{position:absolute;top:0;transform:translateX(-50%)}.axis span:first-child{transform:none}
 .legend span{display:inline-block;margin-right:16px;font-size:13px}.legend em{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
 """
 
@@ -96,12 +125,13 @@ def render_html(
 ) -> Path:
     """Write a self-contained HTML picture of the template."""
     scale = 4.2  # px per minute
+    extra_slots = t.extra_slots()
     cells = []
     for s in range(t.n_slots):
         x, w = s * t.slot_min * scale, t.slot_min * scale
         if s in t.blocked:
             cls, label = "buffer", "buffer"
-        elif t.threshold is not None and (t.overbook_slots is None or s in t.overbook_slots):
+        elif s in extra_slots:
             cls, label = "ob", str(s + 1)
         else:
             cls, label = "std", str(s + 1)
