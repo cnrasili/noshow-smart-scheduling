@@ -476,56 +476,6 @@ def test_rule_effect_pairs_each_rule_with_the_same_baseline(app_module, data, mo
     json.dumps(result)  # the screen receives this as JSON
 
 
-def paired_results(app_module, replications: int = 50) -> pd.DataFrame:
-    rng = np.random.default_rng(0)
-    keys = list(app_module.REP_METRICS)
-    base = pd.DataFrame({k: rng.normal(10, 2, replications) for k in keys})
-    rule = base + pd.DataFrame({k: rng.normal(1.0, 0.5, replications) for k in keys})
-    rule["overtime"] = base["overtime"]  # a KPI the rule leaves unchanged
-    return pd.concat({"base": base, "rule": rule}, axis=1)
-
-
-def test_replication_stats_match_a_paired_t_test(app_module) -> None:
-    res = paired_results(app_module)
-    replications, gamma = len(res), 0.05
-
-    out = app_module.replication_stats(res, alpha=0.05, gamma=gamma, bonferroni=False)
-
-    t_crit = stats.t.ppf(0.975, replications - 1)
-    assert out["t_crit"] == pytest.approx(t_crit)
-    rows = {row["key"]: row for row in out["metrics"]}
-    for key in app_module.REP_METRICS:
-        row, base, rule = rows[key], res["base"][key], res["rule"][key]
-        d = (rule - base).to_numpy()
-        if key == "overtime":
-            assert row["diff"] == 0.0
-            assert row["p"] is row["rel"] is row["d_z"] is row["need_R"] is None
-            continue
-        sd = d.std(ddof=1)
-        half = t_crit * sd / np.sqrt(replications)
-        assert row["diff"] == pytest.approx(d.mean())
-        assert (row["lo"], row["hi"]) == pytest.approx((d.mean() - half, d.mean() + half))
-        assert row["p"] == pytest.approx(stats.ttest_rel(rule, base).pvalue)
-        assert row["d_z"] == pytest.approx(d.mean() / sd)
-        assert row["rel"] == pytest.approx(half / abs(d.mean()))
-        assert row["need_R"] == int(np.ceil((t_crit * sd / (gamma * abs(d.mean()))) ** 2))
-    primary = [rows[k] for k in app_module.REP_PRIMARY]
-    assert out["criterion_met"] == all(row["rel"] <= gamma for row in primary)
-    assert out["need_R"] == max(row["need_R"] for row in primary)
-    for key in app_module.REP_PRIMARY:
-        last = out["trace"][key][-1]
-        assert last == pytest.approx([replications, rows[key]["diff"], rows[key]["half"]])
-
-
-def test_replication_stats_split_alpha_with_bonferroni(app_module) -> None:
-    res = paired_results(app_module)
-
-    out = app_module.replication_stats(res, alpha=0.05, gamma=0.05, bonferroni=True)
-
-    assert out["alpha_used"] == pytest.approx(0.05 / len(app_module.REP_PRIMARY))
-    assert out["t_crit"] == pytest.approx(stats.t.ppf(1 - 0.05 / 6, len(res) - 1))
-
-
 @pytest.mark.parametrize("gamma", [0.01, 0.5])
 def test_replication_test_rejects_other_targets(app_module, gamma) -> None:
     with pytest.raises(app_module.ScreenError):

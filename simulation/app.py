@@ -1120,7 +1120,6 @@ REP_METRICS = {
     "deferred": "Yeri olmayan",
 }
 REP_PRIMARY = ["seen", "mean_wait", "idle"]
-REP_MAX = 20000
 _rep_jobs: dict[int, dict] = {}
 _rep_lock = threading.Lock()
 
@@ -1173,91 +1172,6 @@ def replication_sessions(cfg: dict, reps: int, seed: int, job: dict | None = Non
     base = pd.DataFrame(out[:, 0], columns=keys)
     rule = pd.DataFrame(out[:, 1], columns=keys)
     return pd.concat({"base": base, "rule": rule}, axis=1)
-
-
-def replication_stats(res: pd.DataFrame, alpha: float, gamma: float, bonferroni: bool) -> dict:
-    """Paired-difference statistics per KPI, required replications and the convergence trace."""
-    from scipy import stats
-
-    R = len(res)
-    a = alpha / len(REP_PRIMARY) if bonferroni else alpha
-    tcrit = float(stats.t.ppf(1 - a / 2, R - 1))
-    rows = []
-    for k, label in REP_METRICS.items():
-        b, r = res["base"][k].to_numpy(), res["rule"][k].to_numpy()
-        d = r - b
-        mean, sd = float(d.mean()), float(d.std(ddof=1))
-        se = sd / np.sqrt(R)
-        half = tcrit * se
-        tstat = mean / se if se > 0 else None
-        p = float(2 * stats.t.sf(abs(tstat), R - 1)) if tstat is not None else None
-        need = None
-        if mean != 0 and sd > 0:
-            need = int(np.ceil((tcrit * sd / (gamma * abs(mean))) ** 2))
-        rows.append(
-            {
-                "key": k,
-                "label": label,
-                "primary": k in REP_PRIMARY,
-                "base_mean": float(b.mean()),
-                "base_sd": float(b.std(ddof=1)),
-                "rule_mean": float(r.mean()),
-                "rule_sd": float(r.std(ddof=1)),
-                "diff": mean,
-                "sd": sd,
-                "se": se,
-                "lo": mean - half,
-                "hi": mean + half,
-                "half": half,
-                "rel": half / abs(mean) if mean else None,
-                "t": tstat,
-                "p": p,
-                "d_z": mean / sd if sd > 0 else None,
-                "q05": float(np.quantile(d, 0.05)),
-                "q50": float(np.quantile(d, 0.5)),
-                "q95": float(np.quantile(d, 0.95)),
-                "need_R": need,
-            }
-        )
-    # convergence of the primary KPIs: running mean and half width at ~60 checkpoints
-    step = max(10, R // 60)
-    points = sorted({*range(step, R + 1, step), R})
-    trace = {}
-    for k in REP_PRIMARY:
-        d = (res["rule"][k] - res["base"][k]).to_numpy()
-        cs_, cs2 = np.cumsum(d), np.cumsum(d * d)
-        pts = []
-        for n in points:
-            if n < 2:
-                continue
-            m = cs_[n - 1] / n
-            var = max((cs2[n - 1] - n * m * m) / (n - 1), 0.0)
-            h = float(stats.t.ppf(1 - a / 2, n - 1)) * np.sqrt(var / n)
-            pts.append([n, float(m), float(h)])
-        trace[k] = pts
-    prim = [x for x in rows if x["primary"]]
-    met = all(x["rel"] is not None and x["rel"] <= gamma for x in prim)
-    stable = None
-    for i in range(len(points)):
-        if all(
-            all(abs(p[1]) > 0 and p[2] / abs(p[1]) <= gamma for p in trace[k][i:])
-            for k in REP_PRIMARY
-        ):
-            stable = trace[REP_PRIMARY[0]][i][0]
-            break
-    return {
-        "R": R,
-        "alpha": alpha,
-        "alpha_used": a,
-        "bonferroni": bonferroni,
-        "t_crit": tcrit,
-        "gamma": gamma,
-        "metrics": rows,
-        "trace": trace,
-        "criterion_met": met,
-        "stable_R": stable,
-        "need_R": max((x["need_R"] or 0) for x in prim),
-    }
 
 
 EFFECT_METRICS = ["seen", "mean_wait", "idle", "overtime", "utilization"]
