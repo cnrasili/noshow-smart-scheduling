@@ -1,6 +1,6 @@
 # Proje Sunum Rehberi
 
-> Rehber 23 Aralık 2026 tarihinde güncellendi. Danışman senaryoyu 6 Aralık'ta değerlendirdi; yeni slot kurallarını, muayene süresini ve slot kaymasını 16 Aralık'ta onayladı. Sunumdan önce sonuç tablosunu ve canlı arayüzü yeniden kontrol edin.
+> Rehber 23 Aralık 2026 tarihinde güncellendi. Danışman senaryoyu 6 Aralık'ta değerlendirdi; yeni slot kurallarını, muayene süresini ve slot kaymasını 16 Aralık'ta onayladı. Danışman onayı bekleyen ayar kalmadı. Sunumdan önce sonuç tablosunu ve canlı arayüzü yeniden kontrol edin.
 
 ## Bu dosya nasıl çalışılır?
 
@@ -10,7 +10,7 @@
 - **Ölçüldü:** Veriden ya da tekrarlı hesaplardan elde edildi.
 - **Varsayım:** Simülasyon için seçildi; klinik ölçümü veya Türkiye standardı değil.
 - **Kısmen uygulandı:** Mekanizma var; gerçek kullanım/doğrulama eksik.
-- **Açık:** Danışman kararı veya doğrulama gerekiyor.
+- **Açık:** Doğrulama gerekiyor.
 - **Bu çalışmada yeniden doğrulanmadı:** Canlı uygulama veya güncel GitHub durumu ayrıca kontrol edilmedi.
 
 Ana kaynaklar: [README](../README.md), [model özellikleri](features.md), [karar listesi](decision-list.md), [model karşılaştırması](model-comparison.md), [simülasyon sonuçları](results-summary.md), [bekleme dağılımı](waiting-time-distribution.md), [simülasyon doğrulaması](simulation-validation.md).
@@ -199,7 +199,7 @@ Test kümesinde no-show eşiği 0,30 olduğunda precision 0,331, recall 0,476, F
 AUC yalnızca sıralamayı ölçer. Kural ise olasılığın kendisini %30 ile karşılaştırır. Bu yüzden tahmin edilen olasılıklar gerçekleşen orana yakın olmalıdır. 27 günün tamamında:
 
 - **Ortalama hata:** +0,02 puan; %95 güven aralığı −0,89 ile +0,93 arası. Aralık sıfırı içeriyor.
-- **Kalibrasyon hatası (ECE):** 0,52 puan. Projenin sınırı 2 puandır; bu sınır henüz danışman onayı almadı.
+- **Kalibrasyon hatası (ECE):** 0,52 puan. Projenin sınırı 2 puandır.
 - **Kalibrasyon eğimi:** 1,03. İdeal değer 1’dir.
 
 Sonuç: Olasılıklar bu veri için kuralda kullanılabilecek kadar doğru. Yerel bir klinik için yeniden kontrol gerekir.
@@ -626,7 +626,7 @@ Ana model test ayrımı tarih sırasına göre. Hasta geçmişi rezervasyondan �
 Hayır. Risk puanı hasta ekranında gösterilmez; iç karar akışında ve servis kayıtlarında kullanılır.
 
 ### Gerçek klinikte kullanıma hazır mı?
-Prototip ve deney altyapısı var. Yerel doğrulama, kurum/danışman onayı, entegrasyon ve güvenlik çalışmaları olmadan gerçek klinikte kullanıma hazır iddiası yapmıyoruz.
+Prototip ve deney altyapısı var. Yerel doğrulama, kurum onayı, entegrasyon ve güvenlik çalışmaları olmadan gerçek klinikte kullanıma hazır iddiası yapmıyoruz.
 
 ---
 
@@ -685,6 +685,13 @@ Proje yöneticisinin 15–22 Aralık 2026 kararları (sonuçların gösterimi):
 2. Şablon bir karardır. Sonuç sayfaları kararlaştırılan şablonu işaretler, kazanan seçmez (#120).
 3. 60 dakikayı aşan beklemeler raporlanır ve açıklanır; onlar için yeni kural eklenmez (#115).
 4. Programda dil modeli yoktur. Ekran, sonuçları hazır cümlelerle yorumlar.
+
+23 Aralık 2026 güncellemesi: Danışman onayı bekleyen ayar kalmadı. Şu dört ayar projedeki hâliyle kesindir:
+
+1. **Kalibrasyon sınırları:** ECE en fazla 2 puan ve eğim 0,8–1,2 arasındaysa uygun. ECE 5 puanı aşarsa yeniden kalibrasyon acil, diğer durumlarda önerilir.
+2. **Şablon:** 12 dakikalık slotlar; dört saatte 20 slot ve 25 istek, tam günde 40 slot ve 50 istek.
+3. **Tur sayısı:** Önce 5 pilot tur, sonra simülasyon gürültüsü veri belirsizliğinin %10’unu aşmayacak kadar tur (varsayılan ayarda 14).
+4. **Ek randevuların yeri:** Önce her slotun ilk yeri dolar. Artan istekler slot kurallarına uyarak sırayla oturumun ilk ve ikinci yarısına, tam günde sabaha ve öğleden sonraya yazılır.
 
 ### Paylaşılan IEN iş listesiyle kaynakta görünen durum
 
