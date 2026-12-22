@@ -553,6 +553,10 @@ def test_replication_test_runs_pilot_then_the_computed_passes(
     assert 5 <= result["R"] <= 8
     assert result["G"] == 2 and result["sessions"] == 3
     assert result["alpha_used"] == pytest.approx(0.05 / 3)
+    # the band of the charts has the level of the test and ends at the noise of the table
+    quantiles = [stats.t.ppf(1 - 0.05 / 6, df) for df in range(1, result["R"])]
+    assert result["t_passes"] == pytest.approx(quantiles)
+    assert result["t_passes"][-1] == pytest.approx(result["t_mc"])
     for m in result["metrics"]:
         assert len(m["passes"]) == result["R"]
         assert m["lo"] <= m["diff"] <= m["hi"]

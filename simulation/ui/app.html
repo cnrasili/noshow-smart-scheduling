@@ -757,14 +757,14 @@ function step3(R){const conf=100*(1-R.alpha_used),c=R.cfg;
    `<div><small>Kriter: h<sub>MC</sub> ≤ ${fmt(R.gamma,2)} · h<sub>veri</sub></small><b class="${R.criterion_met?'ok':'no'}">${R.criterion_met?'Sağlandı':'Sağlanmadı'}</b><small>${R.criterion_met?`3 ölçütün hepsinde, ${n0(R.R)} turda`:`${n0(R.R)} tur yetmedi; daha büyük γ seçin`}</small></div></div><div class="interp" id="inTest" hidden><h3>Yorum</h3><ul></ul></div>`;
   h+=`<div class="rp-tab"><table><thead><tr><th>KPI (seans başına)</th><th>Kural yok</th><th>Kural</th><th>Fark</th><th>%${fmt(conf,1)} GA (${n0(R.G)} gün kümeli)</th><th>Simülasyon gürültüsü h<sub>MC</sub></th><th>h<sub>MC</sub> / h<sub>veri</sub></th></tr></thead><tbody>`+
    R.metrics.map(m=>{const d=dig(m.key);return `<tr><td>${m.primary?'<b>'+m.label+'</b>':m.label}</td><td>${fmt(m.base_mean,d)}</td><td>${fmt(m.rule_mean,d)}</td><td>${sg(m.diff,d)}</td><td>${sg(m.lo,d)} … ${sg(m.hi,d)}</td><td>±${fmt(m.h_mc,3)}</td><td class="${m.primary?(m.ok?'ok':'no'):''}">${m.ratio==null?'–':'%'+fmt(100*m.ratio,1)}</td></tr>`}).join('')+'</tbody></table></div>';
-  h+='<div class="rp-charts">'+prim(R).map(chart).join('')+'</div>';
-  h+=`<div class="hint">Grafikler: tur sayısı arttıkça birikimli ortalama fark (çizgi) ve simülasyon gürültüsü ±%${fmt(conf,1)} (gölge); yeşil kesikli çizgiler ${n0(R.G)} günlük güven aralığı. Ayarlar: risk ${SRC_TR[c.risk]||c.risk} · ${c.template.n_slots} slot × ${c.template.slot_min} dk · ${c.session.requests} talep · ${n0(R.R)} tur × ${n0(R.sessions)} seans · ${fmt(R.seconds,0)} sn. Güven aralığı: gün kümeli (CR1) standart hata, t dağılımı, serbestlik derecesi ${n0(R.G-1)}${R.bonferroni?', Bonferroni (α/3)':''}.</div>`;
+  h+='<div class="rp-charts">'+prim(R).map(m=>chart(m,R.t_passes)).join('')+'</div>';
+  h+=`<div class="hint">Grafikler: tur sayısı arttıkça birikimli ortalama fark (çizgi) ve simülasyon gürültüsü ±%${fmt(conf,1)} (gölge; ilk turlarda grafiğin dışına taşar); yeşil kesikli çizgiler ${n0(R.G)} günlük güven aralığı. Ayarlar: risk ${SRC_TR[c.risk]||c.risk} · ${c.template.n_slots} slot × ${c.template.slot_min} dk · ${c.session.requests} talep · ${n0(R.R)} tur × ${n0(R.sessions)} seans · ${fmt(R.seconds,0)} sn. Güven aralığı: gün kümeli (CR1) standart hata, t dağılımı, serbestlik derecesi ${n0(R.G-1)}${R.bonferroni?', Bonferroni (α/3)':''}.</div>`;
   return h;}
-function chart(m){const W=200,H=130,L=6,Rr=6,T=16,B=18,v=m.passes,n=v.length;if(n<2)return'';
-  const t975=k=>k>=30?2.0:[0,12.706,4.303,3.182,2.776,2.571,2.447,2.365,2.306,2.262,2.228,2.201,2.179,2.16,2.145,2.131,2.12,2.11,2.101,2.093,2.086,2.08,2.074,2.069,2.064,2.06,2.056,2.052,2.048,2.045][k];
-  const pts=[];let s=0,s2=0;v.forEach((x,i)=>{s+=x;s2+=x*x;const k=i+1,mu=s/k;const h=k>1?t975(k-1)*Math.sqrt(Math.max(0,(s2-k*mu*mu)/(k-1))/k):0;pts.push([k,mu,h]);});
-  let lo=Math.min(m.lo,...pts.map(q=>q[1]-q[2])),hi=Math.max(m.hi,...pts.map(q=>q[1]+q[2]));const pad=(hi-lo)*.08||1;lo-=pad;hi+=pad;
-  const X=k=>L+(k-1)/Math.max(1,n-1)*(W-L-Rr),Y=y=>T+(1-(y-lo)/(hi-lo))*(H-T-B),q=pts.slice(1);
+function chart(m,t){const W=200,H=130,L=6,Rr=6,T=16,B=18,v=m.passes,n=v.length;if(n<2)return'';
+  const pts=[];let s=0,s2=0;v.forEach((x,i)=>{s+=x;s2+=x*x;const k=i+1,mu=s/k;const h=k>1?t[k-2]*Math.sqrt(Math.max(0,(s2-k*mu*mu)/(k-1))/k):0;pts.push([k,mu,h]);});
+  // the axis fits the band from the end of the pilot on; the wider start is cut at the edge
+  const w=q=>q[0]<K0?0:q[2];let lo=Math.min(m.lo,...pts.map(q=>q[1]-w(q))),hi=Math.max(m.hi,...pts.map(q=>q[1]+w(q)));const pad=(hi-lo)*.08||1;lo-=pad;hi+=pad;
+  const X=k=>L+(k-1)/Math.max(1,n-1)*(W-L-Rr),Y=y=>T+(1-(Math.min(hi,Math.max(lo,y))-lo)/(hi-lo))*(H-T-B),q=pts.slice(1);
   const up=q.map(p=>`${X(p[0])},${Y(p[1]+p[2])}`).join(' '),dn=q.slice().reverse().map(p=>`${X(p[0])},${Y(p[1]-p[2])}`).join(' ');
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${m.label}: tur sayısına göre birikimli ortalama fark"><text class="rp-title" x="${L}" y="11">${m.label}</text>
   <polygon points="${up} ${dn}" fill="var(--acc)" opacity=".2"/><line x1="${L}" x2="${W-Rr}" y1="${Y(m.lo)}" y2="${Y(m.lo)}" stroke="var(--good)" stroke-dasharray="4 3"/><line x1="${L}" x2="${W-Rr}" y1="${Y(m.hi)}" y2="${Y(m.hi)}" stroke="var(--good)" stroke-dasharray="4 3"/>

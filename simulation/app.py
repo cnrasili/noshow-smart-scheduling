@@ -1416,6 +1416,7 @@ def replication_result(passes: list[np.ndarray], plan: dict, alpha_used: float) 
         "sessions": int(len(avg)),
         "t_data": t_data,
         "t_mc": t_mc,
+        "t_passes": stats.t.ppf(q, np.arange(1, R)).tolist(),  # after 2, 3, ..., R passes
         "metrics": rows,
         "criterion_met": all(r["ok"] for r in rows if r["primary"]),
     }
