@@ -33,6 +33,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs
 
+import interpret
 import numpy as np
 import pandas as pd
 from clinic_sim import (
@@ -69,6 +70,14 @@ RISK_COLUMNS = ["p", "p_lr", "p_r1", "p_r2", "p_r3", "p_r4", "p_paper"]
 BASELINE_N_SLOTS, BASELINE_SLOT_MIN = 40, 12.0
 DEFAULT_REQUESTS = 50
 DEFAULT_SERVICE_MEAN, DEFAULT_SERVICE_CV = 10.7, 4.64 / 10.7
+SESSION_COUNTS = (
+    "long_waits",
+    "long_waits_noon",
+    "extra_booked",
+    "extra_seen",
+    "extra_filled",
+    "extra_morning",
+)
 _pool = None
 _lock = threading.Lock()
 
@@ -131,6 +140,11 @@ def pool() -> pd.DataFrame:
                         f"Column {c} missing in {RISKS.name}. Re-run ml/build_reports.py."
                     )
         return _pool
+
+
+def decisions() -> dict:
+    """Decided values of the project (docs/decisions.json)."""
+    return json.loads((HERE.parent / "docs" / "decisions.json").read_text(encoding="utf-8"))
 
 
 def synthetic_emergency_events() -> list[dict]:
@@ -291,6 +305,24 @@ def empty_acc():
         "rejections_available": True,
         "sessions": 0,
         "planned_min": 0.0,
+        **dict.fromkeys(SESSION_COUNTS, 0),
+    }
+
+
+def session_counts(r: dict, cfg: SessionConfig, wait_limit: float) -> dict:
+    """Waits above the limit and the outcome of the extra bookings of one session."""
+    noon = cfg.lunch_break[0] if cfg.lunch_break else 0.0  # a half day has no morning part
+    long = [p for p in r["detail"] if p["start"] - max(p["appointment"], p["arrival"]) > wait_limit]
+    extra = set(r["extra_bookings"])
+    extra_slots = {p["patient"]: p["slot"] for p in r["detail"] if p["patient"] in extra}
+    first_slots = {p["slot"] for p in r["detail"] if p["patient"] not in extra}
+    return {
+        "long_waits": len(long),
+        "long_waits_noon": int(sum(p["appointment"] < noon <= p["arrival"] for p in long)),
+        "extra_booked": len(extra),
+        "extra_seen": len(extra_slots),
+        "extra_filled": len(set(extra_slots.values()) - first_slots),
+        "extra_morning": sum(r["appointment_minutes"][i] < noon for i in extra),
     }
 
 
@@ -315,6 +347,7 @@ def add(acc, r, n_requests, session_min):
         "planned_shift_count",
         "planned_shift_sum",
         "delay_sum",
+        *SESSION_COUNTS,
     ):
         acc[key] += r[key]
     for key in ("slot_shift_max", "planned_shift_max", "delay_max"):
@@ -354,6 +387,7 @@ def kpis(a):
         "delay_max": a["delay_max"],
         "rejection_reasons": a["rejection_reasons"] if a["rejections_available"] else None,
         "sessions": a["sessions"],
+        **{key: a[key] for key in SESSION_COUNTS},
     }
 
 
@@ -373,6 +407,7 @@ def simulate_dates(
         base_cfg, n_slots=BASELINE_N_SLOTS, slot_min=BASELINE_SLOT_MIN
     )  # baseline template: 40 x 12 min across the full clinic day, no rule
     policy = build_policy(cfg.get("rule", {}))
+    wait_limit = decisions()["individual_wait_limit_min"]
     seed0 = int(cfg.get("session", {}).get("seed", 0))
     data = pool()
     per_day, records, emergency_events, tot0, tot1 = [], [], [], empty_acc(), empty_acc()
@@ -419,7 +454,7 @@ def simulate_dates(
                 c0,
                 fixed_interval(),
                 draws,
-                detail=detail,
+                detail=True,
                 layout=base_layout,
                 emergency=session_emergency,
                 **plan_kwargs[0],
@@ -428,11 +463,13 @@ def simulate_dates(
                 c1,
                 policy,
                 draws,
-                detail=detail,
+                detail=True,
                 layout=rule_layout,
                 emergency=session_emergency,
                 **plan_kwargs[1],
             )
+            r0.update(session_counts(r0, c0, wait_limit))
+            r1.update(session_counts(r1, c1, wait_limit))
             if room_rejections is not None and detail:
                 room_rejections[s] = {
                     "baseline": r0["rejection_reasons"],
@@ -628,7 +665,12 @@ def simulate_dates(
                     emergency_event=effective_emergency,
                 )
         per_day.append(
-            {"date": f"{pd.Timestamp(date):%d %b %Y}", "baseline": kpis(a0), "rule": kpis(a1)}
+            {
+                "date": f"{pd.Timestamp(date):%d %b %Y}",
+                "iso_date": f"{pd.Timestamp(date):%Y-%m-%d}",
+                "baseline": kpis(a0),
+                "rule": kpis(a1),
+            }
         )
     return (
         per_day,
@@ -644,6 +686,11 @@ def simulate_dates(
     )
 
 
+def auc(d: pd.DataFrame, risk_col: str) -> float | None:
+    """AUC of one risk source; None when every appointment has the same outcome."""
+    return float(roc_auc_score(d["y"], d[risk_col])) if d["y"].nunique() > 1 else None
+
+
 def risk_stats(dates, risk_col: str, rule: dict):
     d = pool()[pool()["AppointmentDay"].isin(dates)]
     thr = float(rule.get("threshold", 0.5)) if rule.get("type") == "threshold" else None
@@ -651,7 +698,7 @@ def risk_stats(dates, risk_col: str, rule: dict):
         "n": int(len(d)),
         "no_show_rate": float(d["y"].mean()),
         "mean_risk": float(d[risk_col].mean()),
-        "auc": float(roc_auc_score(d["y"], d[risk_col])) if d["y"].nunique() > 1 else None,
+        "auc": auc(d, risk_col),
         "max_risk": float(d[risk_col].max()),
     }
     if thr is not None:
@@ -663,11 +710,11 @@ def risk_stats(dates, risk_col: str, rule: dict):
 def prediction_stats(dates, risk_col: str) -> dict:
     """Summaries for the confidence-interval and distribution charts of the Statistics card.
 
-    Per source: n, mean and standard deviation of the predicted no-show probability, the
+    Per source: n, mean and standard deviation of the predicted no-show probability, AUC, the
     observed no-show count, and the mean and standard deviation of the paired difference
     y - p (observed minus predicted, per appointment). The calibration-in-the-large interval
     is mean(y - p) +/- z * sd(y - p) / sqrt(n); it covers 0 when the source is calibrated
-    on average. For the selected source also histogram counts by outcome and percentiles,
+    on average. For the selected source also histogram counts and mean by outcome and percentiles,
     so the screen can draw intervals for any alpha without another run.
     """
     d = pool()[pool()["AppointmentDay"].isin(dates)]
@@ -678,6 +725,7 @@ def prediction_stats(dates, risk_col: str) -> dict:
             "n": int(len(d)),
             "mean": float(d[col].mean()),
             "sd": float(d[col].std(ddof=1)) if many else 0.0,
+            "auc": auc(d, col),
             "observed": int(y.sum()),
             "diff_mean": float((y - d[col].to_numpy()).mean()) if len(d) else 0.0,
             "diff_sd": float((y - d[col].to_numpy()).std(ddof=1)) if many else 0.0,
@@ -691,6 +739,8 @@ def prediction_stats(dates, risk_col: str) -> dict:
         "bins": edges.tolist(),
         "hist_show": np.histogram(p[y == 0], bins=edges)[0].tolist(),
         "hist_noshow": np.histogram(p[y == 1], bins=edges)[0].tolist(),
+        "mean_show": float(p[y == 0].mean()) if (y == 0).any() else None,
+        "mean_noshow": float(p[y == 1].mean()) if (y == 1).any() else None,
         "percentiles": np.percentile(p, np.arange(0, 100.25, 0.25)).tolist() if len(p) else [],
     }
 
@@ -890,6 +940,28 @@ def calibration_response(level: str | float = 0.95) -> tuple[int, dict]:
         return error_response(exc)
 
 
+def run_setting(cfg: dict, rule_cfg: SessionConfig) -> dict:
+    """The run's choices with the defaults filled in, as the interpretation reads them."""
+    rule, template = cfg.get("rule", {}), cfg.get("template", {})
+    buffer = int(template.get("buffer") or 0)
+    return {
+        "risk": cfg.get("risk", "rf"),
+        "rule": rule.get("type", "none"),
+        "threshold": float(rule.get("threshold", 0.3)),
+        "r": float(rule.get("r", 0.5)),
+        "max_per_slot": int(rule.get("max_per_slot", 2)),
+        "n_slots": rule_cfg.n_slots,
+        "slot_min": rule_cfg.slot_min,
+        "offset": float(template.get("offset") or 0.0),
+        "buffer": buffer if buffer <= rule_cfg.n_slots else 0,
+        "zone": bool(template.get("zone_start") or template.get("zone_end")),
+        "requests": rule_cfg.n_requests,
+        "service_mean": rule_cfg.service_mean,
+        "service_cv": rule_cfg.service_cv,
+        "lateness_sd": rule_cfg.punctuality_sd,
+    }
+
+
 def run(cfg: dict) -> dict:
     started = time.time()
     data = pool()
@@ -920,7 +992,7 @@ def run(cfg: dict) -> dict:
         room_rejections=room_rejections,
         room_shifts=room_shifts,
     )
-    return {
+    result = {
         "baseline": base,
         "rule": rule,
         "per_day": per_day,
@@ -946,8 +1018,10 @@ def run(cfg: dict) -> dict:
             "duration": effective_emergency["duration"] if effective_emergency else None,
             "events": emergency_events,
         },
-        "seconds": round(time.time() - started, 1),
     }
+    result["interpretation"] = interpret.overview(result, run_setting(cfg, rule_cfg), decisions())
+    result["seconds"] = round(time.time() - started, 1)
+    return result
 
 
 def meta() -> dict:
@@ -955,15 +1029,15 @@ def meta() -> dict:
     dates = sorted(d["AppointmentDay"].unique())
     aucs = {k: float(roc_auc_score(d["y"], d[col])) for k, (col, _) in SOURCES.items()}
     means = {k: float(d[col].mean()) for k, (col, _) in SOURCES.items()}
-    decisions = json.loads((HERE.parent / "docs" / "decisions.json").read_text(encoding="utf-8"))
+    decided = decisions()
     return {
         "dates": [pd.Timestamp(x).strftime("%Y-%m-%d") for x in dates],
         "synthetic_emergency_events": synthetic_emergency_events(),
         "records": int(len(d)),
         "no_show_rate": float(d["y"].mean()),
         "waiting_criteria": {
-            "mean_wait_target_min": decisions["mean_wait_target_min"],
-            "individual_wait_limit_min": decisions["individual_wait_limit_min"],
+            "mean_wait_target_min": decided["mean_wait_target_min"],
+            "individual_wait_limit_min": decided["individual_wait_limit_min"],
         },
         "sources": {
             k: {"label": lab, "auc": aucs[k], "mean": means[k]} for k, (_, lab) in SOURCES.items()

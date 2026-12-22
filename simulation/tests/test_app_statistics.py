@@ -13,6 +13,8 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy import stats
+from simulation.clinic_sim import Draws
+from sklearn.metrics import roc_auc_score
 
 DAY = pd.Timestamp("2016-01-04")
 SINGLE_DAY = pd.Timestamp("2016-01-05")
@@ -77,11 +79,14 @@ def test_prediction_stats_summarise_every_source(app_module, data) -> None:
         assert source["observed"] == day["y"].sum()
         assert source["mean"] == pytest.approx(day[column].mean())
         assert source["sd"] == pytest.approx(day[column].std(ddof=1))
+        assert source["auc"] == pytest.approx(roc_auc_score(day["y"], day[column]))
         assert source["diff_mean"] == pytest.approx(day["y"].mean() - day[column].mean())
         assert source["diff_sd"] == pytest.approx((day["y"] - day[column]).std(ddof=1))
     assert len(result["bins"]) == 41
     assert sum(result["hist_show"]) == (day["y"] == 0).sum()
     assert sum(result["hist_noshow"]) == (day["y"] == 1).sum()
+    means = day.groupby("y")["p_lr"].mean()
+    assert (result["mean_show"], result["mean_noshow"]) == pytest.approx((means[0], means[1]))
     percentiles = result["percentiles"]
     assert len(percentiles) == 401
     assert percentiles == sorted(percentiles)
@@ -95,6 +100,7 @@ def test_prediction_stats_of_one_appointment_have_no_spread(app_module, data) ->
     assert source["n"] == 1
     assert source["sd"] == 0.0
     assert source["diff_sd"] == 0.0
+    assert source["auc"] is None
 
 
 def test_calibration_intervals_are_t_intervals_and_skip_days_without_spread(
@@ -196,6 +202,59 @@ def test_run_reports_the_slot_shifts_of_every_room(app_module, data) -> None:
         assert result[policy]["slot_shift_mean"] == pytest.approx(np.mean(shifts))
         assert result[policy]["slot_shift_max"] == max(shifts)
     json.dumps(result)  # the screen receives this as JSON
+
+
+def test_run_interprets_its_own_numbers(app_module, data) -> None:
+    result = app_module.run(replication_config(THRESHOLD_RULE))
+    text = result["interpretation"]
+    gain = result["rule"]["seen"] - result["baseline"]["seen"]
+
+    assert gain > 0
+    assert text["result"][1].startswith(f"Kuralla o gün {gain} hasta daha görüldü")
+    assert text["details"] and text["setup"] and text["days"] == []
+    assert text["risk"].keys() == text["statistics"].keys() == {99, 95, 90, 80}
+    assert result["rule"]["extra_booked"] == result["rule"]["ob_slots"]
+
+    every_day = app_module.run({**replication_config(THRESHOLD_RULE), "day": "all"})
+    assert every_day["interpretation"]["days"][0].startswith("2 günün 1 tanesinde")
+
+
+def test_session_counts_long_waits_and_the_outcome_of_extra_bookings(app_module) -> None:
+    cfg = app_module.session_config({})
+    plan = [[] for _ in range(cfg.n_slots)]
+    plan[0] = [0, 1]  # the first patient misses: the second one fills the place
+    plan[2] = [2, 3]  # both come
+    plan[19] = [4, 5]  # both arrive at 12:00 and wait for 13:00
+    plan[21] = [6, 7]  # the extra patient misses
+    plan[30] = [8, 9, 10, 11, 12]  # a queue: 0, 10, 20, 30 and 40 minutes
+    shows = np.ones(13, dtype=bool)
+    shows[[0, 7]] = False
+    late = np.zeros(13)
+    late[[4, 5]] = 12.0
+    draws = Draws(np.zeros(13), shows, late, np.full(13, 10.0))
+    session = app_module.simulate_session(
+        cfg, app_module.fixed_interval(), draws, detail=True, booked_slots=plan
+    )
+
+    counts = app_module.session_counts(session, cfg, wait_limit=30)
+
+    assert counts == {
+        "long_waits": 3,
+        "long_waits_noon": 2,
+        "extra_booked": 8,
+        "extra_seen": 7,
+        "extra_filled": 1,
+        "extra_morning": 3,
+    }
+    json.dumps(counts)  # the screen receives them as JSON
+
+
+def test_empty_slot_beyond_the_last_one_is_no_part_of_the_setting(app_module) -> None:
+    def buffer(slot: int) -> int:
+        cfg = {"template": {"n_slots": 20, "buffer": slot}}
+        return app_module.run_setting(cfg, app_module.session_config(cfg))["buffer"]
+
+    assert (buffer(20), buffer(21)) == (20, 0)
 
 
 def test_replication_sessions_are_reproducible(app_module, data) -> None:
