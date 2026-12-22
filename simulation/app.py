@@ -869,9 +869,9 @@ def control_chart() -> dict:
     }
 
 
-# Calibration check limits (project choice, tied to the 0.30 threshold; awaiting the advisor's
-# approval): a mean calibration error of 2 points moves the effective threshold to about 0.28-0.32,
-# 5 points to 0.25-0.35, which changes the rule's decisions noticeably.
+# Calibration check limits (project choice, tied to the 0.30 threshold): a mean calibration error of
+# 2 points moves the effective threshold to about 0.28-0.32, 5 points to 0.25-0.35, which changes
+# the rule's decisions noticeably.
 CALIBRATION_ECE_OK, CALIBRATION_ECE_URGENT = 2.0, 5.0
 CALIBRATION_SLOPE_RANGE = (0.8, 1.2)
 
