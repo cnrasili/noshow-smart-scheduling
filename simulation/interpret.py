@@ -153,6 +153,28 @@ TEXT = {
     "ef_limit_ok": "Üç kuralda da ortalama bekleme {lim} dakikalık sınırın altında.",
     "ef_limit_over": "Ortalama beklemesi {lim} dakikalık sınırı aşan kural: {names}.",
     "ef_source": "Bu grafik rastgele kurulan {reps} oda gününü, “Tüm odalar ve sonuçlar” sekmesi ise bütün randevuları kullanır. Sayılar bu yüzden birebir aynı değildir.",
+    # calibration check
+    "cal_some": "Randevular riske göre {g} gruba ayrıldı. Grupların {n} tanesinde tahmin, gerçek oranın {conf} güven aralığının içinde.",
+    "cal_no_group": "Randevular riske göre {g} gruba ayrıldı. Hiçbirinde tahmin, gerçek oranın {conf} güven aralığının içinde değil.",
+    "cal_worst": "En büyük fark {i}. grupta: tahmin {p}, gerçek {o}.",
+    "cal_threshold": "Ek randevu kararı {thr} eşiğinde veriliyor; bu eşik {i}. gruba düşüyor. Orada tahmin {p}, gerçek {o}.",
+    "cal_slope_in": "Eğim {s} (ideal 1), projenin {lo}–{hi} sınırları içinde: tahminler ne gereğinden uçta ne de ortalamaya fazla yakın.",
+    "cal_brier": "Brier skoru {b}. Herkese aynı {rate} riskini veren bir tahmin {ref} alırdı; düşük olan daha iyi.",
+    "cal_compare": "Ortalama kalibrasyon hatası rastgele ormanda {rf} puan, lojistik regresyonda {lr} puan: {best} daha iyi kalibre.",
+    # replication test
+    "rep_zero": "Kural seçili değil, bu yüzden bütün farklar sıfır.",
+    "rep_pilot": "{k} pilot turda görülen hasta farkı {lo} ile {hi} arasında kaldı. Turlar arasındaki bu oynama yalnızca simülasyonun rastgeleliğinden geliyor.",
+    "rep_pilot_same": "{k} pilot turun hepsinde görülen hasta farkı {d} çıktı.",
+    "rep_need": "Simülasyondan gelen belirsizliğin, veriden gelen belirsizliğin en çok {g} kadarı olması için {n} tur gerekiyor. En çok turu isteyen ölçüt: {m}.",
+    "rep_enough": "Pilot turlar yetiyor, ek tura gerek yok.",
+    "rep_capped": "Hesap {n} tur istedi, ama en çok {max} tur çalıştırılır.",
+    "rep_more": "Test sırasında yapılan yeni hesapla tur sayısı {a} yerine {b} oldu.",
+    "rep_met": "Ölçüt {n} turda sağlandı. Daha çok tur sonucu belirgin değiştirmez; kalan belirsizlik verinin {g} günden oluşmasından geliyor.",
+    "rep_not_met": "{n} tur hedeflenen kesinliğe yetmedi. Daha büyük bir γ seçin.",
+    "rep_seen": "Bir odada günde ortalama {d} hasta daha {dir} görülüyor ({r}).",
+    "rep_idle": "Oda günde {d} dakika daha {dir} boş kalıyor ({r}).",
+    "rep_wait_up": "Ortalama bekleme {d} dakika artıyor ({r}) ve {w} dakika oluyor, {lim} dakikalık sınırın {where}.",
+    "rep_wait_down": "Ortalama bekleme {d} dakika azalıyor ({r}).",
 }
 
 
@@ -637,6 +659,15 @@ def control(chart: dict) -> list[str]:
     return out
 
 
+def clear(diff: dict) -> bool:
+    """True when the interval of a difference leaves out 0."""
+    return diff["lo"] > 0 or diff["hi"] < 0
+
+
+def unchanged(diff: dict) -> bool:
+    return diff["mean"] == diff["lo"] == diff["hi"] == 0
+
+
 def paired_diff(effect: dict, key: str, rule: str) -> dict[str, Decimal]:
     """Difference to no rule; the tiles of this chart round with toFixed."""
     return {name: Decimal(v) for name, v in effect["metrics"][key][rule]["diff"].items()}
@@ -653,9 +684,7 @@ def selected_rule(effect: dict) -> list[str]:
     name = f"{RULES[rule]} kuralı"
     title = name[0].upper() + name[1:]
     diff = {key: paired_diff(effect, key, rule) for key in METRICS}
-    unchanged = [key for key, d in diff.items() if d["mean"] == d["lo"] == d["hi"] == 0]
-    unsure = [k for k, d in diff.items() if k not in unchanged and d["lo"] <= 0 <= d["hi"]]
-    if len(unchanged) == len(METRICS):
+    if all(unchanged(d) for d in diff.values()):
         return [say("ef_zero", rule=name)]
     if same(diff["seen"]["mean"], 0) and same(diff["mean_wait"]["mean"], 0):
         return [say("ef_tiny", rule=name, n=signed(diff["seen"]["mean"], 2))]
@@ -676,18 +705,21 @@ def selected_rule(effect: dict) -> list[str]:
         for key, d in diff.items():
             label, _, unit = METRICS[key]
             mean, low, high = (signed(d[value], digits[key]) for value in ("mean", "lo", "hi"))
-            if key not in unchanged:
+            if not unchanged(d):
                 parts.append(f"{label} {mean}{unit} ({low} … {high})")
         out = [say("ef_other", rule=title, list="; ".join(parts))]
-    return out + significance(unsure, unchanged, effect["level"])
+    return out + significance(diff, pct(effect["level"], 0))
 
 
-def significance(unsure: list[str], unchanged: list[str], level: float) -> list[str]:
-    def names(keys: list[str]) -> str:
-        return listed([METRICS[key][0] for key in keys])
-
-    out = [say("sig_not", names=names(unsure))] if unsure else [say("sig_all", conf=pct(level, 0))]
-    return [*out, say("sig_same", names=names(unchanged))] if unchanged else out
+def significance(diff: dict[str, dict], conf: str) -> list[str]:
+    zero = [METRICS[key][0] for key, d in diff.items() if unchanged(d)]
+    unsure = [METRICS[key][0] for key, d in diff.items() if not unchanged(d) and not clear(d)]
+    out = []
+    if unsure:
+        out.append(say("sig_not", names=listed(unsure)))
+    elif len(zero) < len(diff):
+        out.append(say("sig_all", conf=conf))
+    return [*out, say("sig_same", names=listed(zero))] if zero else out
 
 
 def three_rules(effect: dict, decided: dict) -> list[str]:
@@ -716,3 +748,91 @@ def three_rules(effect: dict, decided: dict) -> list[str]:
     if over:
         return [*out, say("ef_limit_over", lim=limit, names=listed(over))]
     return [*out, say("ef_limit_ok", lim=limit)]
+
+
+# --------------------------------------------------------------------------- calibration tab
+def calibration(check: dict, errors: dict[str, float], decided: dict) -> list[str]:
+    """Calibration check of one model; `errors` holds the calibration error of both models."""
+    groups, threshold = check["groups"], decided["threshold"]
+    inside = sum(group["lo"] <= group["predicted"] <= group["hi"] for group in groups)
+    key = "cal_some" if inside else "cal_no_group"
+    out = [say(key, g=len(groups), n=inside, conf=pct(check["level"], 0))]
+
+    def rates(group: dict) -> dict:
+        return {"i": group["group"], "p": pct(group["predicted"]), "o": pct(group["observed"])}
+
+    worst = max(groups, key=lambda group: abs(group["observed"] - group["predicted"]))
+    out.append(say("cal_worst", **rates(worst)))
+    at = next((group for group in groups if threshold <= group["p_max"]), None)
+    if at:
+        out.append(say("cal_threshold", thr=pct(threshold, 0), **rates(at)))
+    if check["slope_ok"]:
+        low, high = (num(limit, 2) for limit in check["limits"]["slope"])
+        out.append(say("cal_slope_in", s=num(check["slope"], 2), lo=low, hi=high))
+    rate = sum(group["n"] * group["observed"] for group in groups) / check["n"]
+    constant = rate * (1 - rate)  # Brier score of the same risk for everybody
+    if rounded(check["brier"], 4) < rounded(constant, 4):
+        values = {"b": num(check["brier"], 4), "rate": pct(rate), "ref": num(constant, 4)}
+        out.append(say("cal_brier", **values))
+    if not same(errors["rf"], errors["lr"], 2):
+        best = "rastgele orman" if errors["rf"] < errors["lr"] else "lojistik regresyon"
+        values = {source: num(errors[source], 2) for source in ("rf", "lr")}
+        out.append(say("cal_compare", best=best, **values))
+    return out
+
+
+# --------------------------------------------------------------------------- replication test
+def replication(test: dict, decided: dict) -> list[str]:
+    """Pass count, criterion and differences of a finished replication test."""
+    rule = test["cfg"].get("rule", {}).get("type", "none")
+    diff = {m["key"]: {"mean": m["diff"], "lo": m["lo"], "hi": m["hi"]} for m in test["metrics"]}
+    if all(unchanged(d) for d in diff.values()):
+        return [say("rep_zero") if rule == "none" else say("ef_zero", rule=f"{RULES[rule]} kuralı")]
+    main = {m["key"]: m for m in test["metrics"] if m["primary"]}
+    diff = {key: diff[key] for key in main}
+    out = [*pass_lines(test), *difference_lines(diff, main["mean_wait"]["rule_mean"], decided)]
+    return out + significance(diff, pct(1 - test["alpha_used"]))
+
+
+def pass_lines(test: dict) -> list[str]:
+    plan = test["plan"]
+    main = {m["key"]: m for m in plan["metrics"] if m["primary"]}
+    pilot = main["seen"]["pilot"]
+    low, high = signed(min(pilot), 2), signed(max(pilot), 2)
+    if low == high:
+        out = [say("rep_pilot_same", k=plan["k0"], d=low)]
+    else:
+        out = [say("rep_pilot", k=plan["k0"], lo=low, hi=high)]
+    if plan["R"] == plan["k0"]:
+        out.append(say("rep_enough"))
+    else:
+        most = max(main, key=lambda key: main[key]["need_R"] or 0)
+        values = {"g": pct(plan["gamma"], 0), "n": num(plan["need_R"]), "m": METRICS[most][0]}
+        out.append(say("rep_need", **values))
+    if plan["capped"]:
+        out.append(say("rep_capped", n=num(plan["need_R"]), max=num(plan["R"])))
+    if test["R"] != plan["R"]:
+        out.append(say("rep_more", a=num(plan["R"]), b=num(test["R"])))
+    if test["criterion_met"]:
+        return [*out, say("rep_met", n=num(test["R"]), g=test["G"])]
+    return [*out, say("rep_not_met", n=num(test["R"]))]
+
+
+def difference_lines(diff: dict[str, dict], wait: float, decided: dict) -> list[str]:
+    """The differences whose interval leaves out 0; `wait` is the mean wait with the rule."""
+    out = []
+    for key in ("seen", "idle", "mean_wait"):
+        d, more = diff[key], diff[key]["mean"] > 0
+        if not clear(d):
+            continue
+        digits = decimals(list(d.values()), 2)
+        values = {"d": num(abs(d["mean"]), digits), "r": span(d["lo"], d["hi"], digits)}
+        if key != "mean_wait":
+            out.append(say(f"rep_{key}", dir="çok" if more else "az", **values))
+        elif more:
+            limit = decided["mean_wait_target_min"]
+            where = "altında" if wait < limit else "üstünde"
+            out.append(say("rep_wait_up", w=num(wait, 2), lim=limit, where=where, **values))
+        else:
+            out.append(say("rep_wait_down", **values))
+    return out

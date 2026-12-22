@@ -175,6 +175,18 @@ def test_calibration_check_groups_wilson_intervals_and_verdict(
     assert app_module.calibration_check_response("r4")[0] == 400
 
 
+def test_calibration_check_interprets_both_models(app_module, data, monkeypatch) -> None:
+    monkeypatch.setattr(app_module, "_calibration_check", {})
+    checks = {key: app_module.calibration_check_response(key)[1] for key in ("lr", "rf")}
+
+    errors = {key: check["ece"] for key, check in checks.items()}
+    for check in checks.values():
+        text = app_module.interpret.calibration(check, errors, app_module.decisions())
+        assert check["interpretation"] == text
+    assert checks["rf"]["interpretation"][:2] != checks["lr"]["interpretation"][:2]
+    json.dumps(checks)  # the screen receives them as JSON
+
+
 def test_control_chart_has_binomial_and_laney_limits(app_module, data) -> None:
     result = app_module.control_chart()
 
@@ -485,6 +497,8 @@ def test_replication_test_runs_pilot_then_the_computed_passes(
     for m in result["metrics"]:
         assert len(m["passes"]) == result["R"]
         assert m["lo"] <= m["diff"] <= m["hi"]
+    text = app_module.interpret.replication(result, app_module.decisions())
+    assert result["interpretation"] == text
     assert "cancel" not in status
     assert app_module.replication_status(job + 1)[0] == 404
 
@@ -525,6 +539,8 @@ def test_replication_test_adds_passes_until_the_criterion_is_met(
 
     assert app_module.REP_PILOT < result["plan"]["R"] < result["R"]
     assert result["criterion_met"] is True
+    text = f"tur sayısı {result['plan']['R']} yerine {result['R']} oldu."
+    assert any(text in line for line in result["interpretation"])
 
 
 def test_replication_test_calculates_a_long_plan_again_on_the_way(
@@ -558,6 +574,7 @@ def test_replication_test_of_a_rule_that_changes_nothing_reaches_the_screen(
     assert result["R"] == app_module.REP_PILOT
     assert result["criterion_met"] is True
     assert all(m["ok"] is True and m["diff"] == m["half"] == 0 for m in result["metrics"])
+    assert result["interpretation"] == ["Kural seçili değil, bu yüzden bütün farklar sıfır."]
 
 
 def test_replication_answer_reports_an_unexpected_error(app_module, monkeypatch) -> None:

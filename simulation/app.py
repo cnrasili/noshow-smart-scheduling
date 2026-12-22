@@ -910,12 +910,19 @@ _calibration_check: dict[str, dict] = {}
 
 
 def calibration_check_response(source: str = "rf") -> tuple[int, dict]:
-    """Calibration check of the random forest or the logistic regression, once per server start."""
+    """Calibration check of the random forest or the logistic regression, once per server start.
+
+    Both models are checked at once because the interpretation compares them.
+    """
     try:
         if source not in ("rf", "lr"):
             return 400, {"error": "Kaynak rf veya lr olmalıdır."}
         if source not in _calibration_check:
-            _calibration_check[source] = calibration_check(SOURCES[source][0])
+            checks = {key: calibration_check(SOURCES[key][0]) for key in ("rf", "lr")}
+            errors = {key: check["ece"] for key, check in checks.items()}
+            for check in checks.values():
+                check["interpretation"] = interpret.calibration(check, errors, decisions())
+            _calibration_check.update(checks)
         return 200, _calibration_check[source]
     except Exception as exc:
         return error_response(exc)
@@ -1531,6 +1538,7 @@ def start_replication(body: dict) -> dict:
                 workers=workers,
                 seconds=round(time.time() - job["started"], 1),
             )
+            result["interpretation"] = interpret.replication(result, decisions())
             job.update(result=result, done=len(passes), stage="done", state="done")
         except Exception as exc:
             job["state"] = "error"

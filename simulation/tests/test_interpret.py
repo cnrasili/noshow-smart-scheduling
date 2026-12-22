@@ -503,6 +503,162 @@ def test_three_rules_are_compared_by_the_numbers_on_the_screen() -> None:
         assert effect(threshold=change)[4] == say("ef_limit_ok", lim=15)
 
 
+def check(*rates: tuple[float, float], errors: tuple[float, float], **values) -> list[str]:
+    """Sentences of groups of 1,000 with (predicted, observed); every interval is ± 2 points."""
+    groups = [
+        {
+            "group": i + 1,
+            "n": 1000,
+            "p_max": predicted + 0.05,
+            "predicted": predicted,
+            "observed": observed,
+            "lo": observed - 0.02,
+            "hi": observed + 0.02,
+        }
+        for i, (predicted, observed) in enumerate(rates)
+    ]
+    usual = {"slope": 1.08, "slope_ok": True, "brier": 0.1442, "limits": {"slope": [0.8, 1.2]}}
+    answer = {"groups": groups, "n": 1000 * len(rates), "level": 0.95, **usual, **values}
+    return interpret.calibration(answer, dict(zip(("rf", "lr"), errors, strict=True)), DECIDED)
+
+
+def test_calibration_names_the_groups_the_scores_and_the_better_model() -> None:
+    lines = check((0.05, 0.06), (0.15, 0.12), (0.27, 0.28), (0.37, 0.42), errors=(0.58, 3.43))
+
+    assert lines == [
+        say("cal_some", g=4, n=2, conf="%95"),
+        say("cal_worst", i=4, p="%37,0", o="%42,0"),
+        say("cal_threshold", thr="%30", i=3, p="%27,0", o="%28,0"),
+        say("cal_slope_in", s="1,08", lo="0,80", hi="1,20"),
+        say("cal_brier", b="0,1442", rate="%22,0", ref="0,1716"),
+        say("cal_compare", rf="0,58", lr="3,43", best="rastgele orman"),
+    ]
+
+
+def test_calibration_claims_only_what_the_check_shows() -> None:
+    # every group is off, no group holds the threshold, the scores show no strength
+    poor = {"slope": 1.3, "slope_ok": False, "brier": 0.09}
+    lines = check((0.05, 0.12), (0.15, 0.07), errors=(1.004, 0.996), **poor)
+    assert lines == [
+        say("cal_no_group", g=2, conf="%95"),
+        say("cal_worst", i=2, p="%15,0", o="%7,0"),
+    ]
+
+    better = check((0.05, 0.12), (0.15, 0.07), errors=(1.2, 0.9), **poor)
+    assert better[2:] == [say("cal_compare", rf="1,20", lr="0,90", best="lojistik regresyon")]
+
+
+CLEAR = {  # difference per room and day, half of its interval, mean with the rule, passes needed
+    "seen": (7.85, 0.26, 35.2, 8),
+    "mean_wait": (4.97, 0.39, 6.33, 12),
+    "idle": (-77.18, 2.65, 60.0, 23),
+    "overtime": (0.54, 0.2, 0.9, 400),
+}
+
+
+def replication(
+    rule: str = "threshold",
+    changes: dict | None = None,
+    plan: dict | None = None,
+    pilot: tuple[float, ...] = (7.83, 7.88, 7.85, 7.84, 7.86),
+    **values,
+) -> list[str]:
+    """Sentences of a finished replication test; `changes` holds other differences."""
+    metrics = [
+        {
+            "key": key,
+            "primary": key != "overtime",
+            "diff": diff,
+            "lo": diff - half,
+            "hi": diff + half,
+            "rule_mean": mean,
+            "need_R": need,
+            "pilot": pilot if key == "seen" else (99.0,),
+        }
+        for key, (diff, half, mean, need) in {**CLEAR, **(changes or {})}.items()
+    ]
+    usual = {"k0": 5, "R": 23, "need_R": 23, "capped": False, "gamma": 0.1, "metrics": metrics}
+    test = {"R": 23, "G": 27, "alpha_used": 0.05 / 3, "criterion_met": True, "metrics": metrics}
+    test |= {"cfg": {"rule": {"type": rule}}, "plan": {**usual, **(plan or {})}, **values}
+    return interpret.replication(test, DECIDED)
+
+
+PASSES = [
+    say("rep_pilot", k=5, lo="+7,83", hi="+7,88"),
+    say("rep_need", g="%10", n="23", m="boş oda süresi"),
+    say("rep_met", n="23", g=27),
+]
+
+
+def test_replication_test_explains_its_passes_and_the_differences() -> None:
+    assert replication() == [
+        *PASSES,
+        say("rep_seen", d="7,85", dir="çok", r="7,59–8,11"),
+        say("rep_idle", d="77,18", dir="az", r="74,53–79,83"),
+        say("rep_wait_up", d="4,97", r="4,58–5,36", w="6,33", lim=15, where="altında"),
+        say("sig_all", conf="%98,3"),
+    ]
+    assert replication(alpha_used=0.05)[-1] == say("sig_all", conf="%95,0")
+
+
+def test_replication_test_in_the_other_direction() -> None:
+    fewer = {"seen": (-7.55, 0.05, 20, 1), "idle": (76.67, 0.5, 90, 1)}
+    fewer["mean_wait"] = (-1.27, 0.03, 0.1, 1)
+
+    assert replication(changes=fewer, plan={"R": 5}, pilot=(-7.551, -7.549), R=5) == [
+        say("rep_pilot_same", k=5, d="−7,55"),
+        say("rep_enough"),
+        say("rep_met", n="5", g=27),
+        say("rep_seen", d="7,55", dir="az", r="7,50–7,60"),
+        say("rep_idle", d="76,67", dir="çok", r="76,17–77,17"),
+        say("rep_wait_down", d="1,27", r="1,24–1,30"),
+        say("sig_all", conf="%98,3"),
+    ]
+
+
+def test_replication_test_tells_how_the_pass_count_changed() -> None:
+    capped = replication(plan={"need_R": 2448, "R": 1000, "capped": True}, R=640)
+    assert capped[1:5] == [
+        say("rep_need", g="%10", n="2.448", m="boş oda süresi"),
+        say("rep_capped", n="2.448", max="1.000"),
+        say("rep_more", a="1.000", b="640"),
+        say("rep_met", n="640", g=27),
+    ]
+    assert replication(R=1000, criterion_met=False)[2:4] == [
+        say("rep_more", a="23", b="1.000"),
+        say("rep_not_met", n="1.000"),
+    ]
+
+
+def test_replication_test_claims_only_clear_differences() -> None:
+    changes = {
+        "seen": (0.1, 0.2, 27, 8),
+        "idle": (0, 0, 137, None),
+        "mean_wait": (0.012, 0.01, 15, 9),
+    }
+    assert replication(changes=changes)[3:] == [
+        # more decimals instead of an interval that starts at 0, and the limit itself is too much
+        say("rep_wait_up", d="0,012", r="0,002–0,022", w="15,00", lim=15, where="üstünde"),
+        say("sig_not", names="görülen hasta"),
+        say("sig_same", names="boş oda süresi"),
+    ]
+
+
+def test_replication_test_without_any_difference() -> None:
+    nothing = dict.fromkeys(CLEAR, (0, 0, 1.4, None))
+
+    assert replication("none", nothing) == [say("rep_zero")]
+    assert replication("cost", nothing) == [say("ef_zero", rule="maliyet kuralı")]
+    # a rule that changes another KPI does change something
+    late = {**nothing, "overtime": (0.5, 0.1, 1, 9)}
+    assert replication(changes=late, plan={"R": 5}, pilot=(0.0, 0.0), R=5) == [
+        say("rep_pilot_same", k=5, d="0,00"),
+        say("rep_enough"),
+        say("rep_met", n="5", g=27),
+        say("sig_same", names="görülen hasta, ortalama bekleme ve boş oda süresi"),
+    ]
+
+
 def test_page_offers_the_levels_and_the_names_of_the_sentences() -> None:
     levels = re.search(r'<select id="alpha">(.*?)</select>', PAGE)[1]
     alphas = [float(value) for value in re.findall(r'value="([\d.]+)"', levels)]
