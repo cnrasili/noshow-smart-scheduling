@@ -62,7 +62,7 @@ Last lines: `All-days out-of-sample risks: 110521 appointments, 27 days, AUC RF 
 ### 1.3 Model comparison (leak-free protocol)
 
 ```bash
-python evaluate_models.py          # in ml/; one to five minutes
+python evaluate_models.py          # in ml/; up to five minutes
 ```
 
 `docs/model-comparison.md` is refreshed. Expected: selected hyperparameters logistic `C=0.01`, forest `n_estimators=150, min_samples_leaf=20, max_depth=14`, tree `max_depth=4, min_samples_leaf=200`; test ROC-AUC forest 0.729 (confidence interval 0.721–0.736), tree 0.720, logistic 0.658.
@@ -117,11 +117,11 @@ Expected (`docs/temporal-leakage-check.md`): AUC 0.731 with round-robin folds, 0
 
 ```bash
 cd ../simulation
-python main.py --no-open           # about 5 minutes; writes pages under simulation/output/
+python main.py --no-open           # about a minute; writes pages under simulation/output/
 python parity_check.py             # the service rule against the simulation rule
 ```
 
-The service tests (`overbooking-service/`) are expected to pass (146 tests on 22 October 2026). They need the service's own dependencies (FastAPI, SQLAlchemy, pytest) and the `overbooking-service`, `db` and `ml` folders on the `PYTHONPATH` (details: `docs/service-compatibility.md`).
+The service tests (`overbooking-service/`) are expected to pass (167 tests on 23 December 2026). They need the service's own dependencies (FastAPI, SQLAlchemy, pytest) and the `overbooking-service`, `db` and `ml` folders on the `PYTHONPATH` (details: `docs/service-compatibility.md`).
 
 ## 2. Comparing the generated files
 
@@ -151,4 +151,5 @@ Earlier reproduction: 17 October 2026, `IEN` branch, Windows, Python 3.11.2, pan
 | 2026-12-15 | Project manager | Windows 11 | 3.11.9 / 3.0.6 / 1.9.1 | `e0f1ed9` | Matches: the data cleaning, the reports, the model comparison, the model files, the results summary, the waiting distribution, the experiment results and the temporal leakage check are exactly the same; the parity check finds no difference | Fresh clone with an existing virtual environment; every step except the service tests, about 13 minutes in total |
 | 2026-12-17 | Project manager | Windows 11 | 3.11.9 / 3.0.6 / 1.9.1 | `08396b1` | Matches after PR #124 (slot rules and consultation time of 16 December): the results summary and the waiting distribution are exactly the same, the experiment results and `docs/kpi-comparison.md` differ only in the version line and one rounding of 1e-16, and the parity check finds no difference; the simulation rows of the temporal leakage check were still those of 15 December and were regenerated | Step 1.4 without fitting the models again, and step 1.5 |
 | 2026-12-17 | Project manager | Windows 11 | 3.11.9 / 3.0.6 / 1.9.1 | `9b85256` | Differs as expected: the results summary and the experiment results have the mean slot shift as a new measure; all other numbers and the waiting distribution are exactly the same, and the parity check finds no difference | Step 1.4 without fitting the models again |
+| 2026-12-23 | Project manager | Windows 11 | 3.11.9 / 3.0.6 / 1.9.1 | `0c753fb` | Differs as expected after the changes for #115 and #120: the results summary and the experiment results have the longest wait of a session as a new measure, the experiment results two new sections (waits above 60 minutes, number of sessions) and the waiting distribution a new section for full days; all other numbers are exactly the same. The data cleaning, the reports, the model comparison, the model files and the temporal leakage check are exactly the same, and the parity check finds no difference | Fresh clone with an existing virtual environment; every step, about 10 minutes in total. The three documents were regenerated |
 | | | | | | | |
