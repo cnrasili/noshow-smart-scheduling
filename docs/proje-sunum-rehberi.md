@@ -1,6 +1,6 @@
 # Proje Sunum Rehberi
 
-> Rehber 17 Aralık 2026 tarihinde güncellendi. Danışman senaryoyu 6 Aralık'ta değerlendirdi; yeni slot kurallarını, muayene süresini ve slot kaymasını 16 Aralık'ta onayladı. Sunumdan önce sonuç tablosunu ve canlı arayüzü yeniden kontrol edin.
+> Rehber 23 Aralık 2026 tarihinde güncellendi. Danışman senaryoyu 6 Aralık'ta değerlendirdi; yeni slot kurallarını, muayene süresini ve slot kaymasını 16 Aralık'ta onayladı. Sunumdan önce sonuç tablosunu ve canlı arayüzü yeniden kontrol edin.
 
 ## Bu dosya nasıl çalışılır?
 
@@ -57,6 +57,7 @@ Tek bir KPI’ı en iyi yapmak yeterli değildir. Daha fazla hasta görmek, azal
 - Risk eşiğiyle kontrollü randevu kuralı.
 - Ortak PostgreSQL veritabanı.
 - SimPy ile karşılaştırmalı, olay tabanlı klinik oturumu.
+- Sonuçları grafikler, istatistikler ve hazır cümlelerle açıklayan simülasyon ekranı.
 - Yönetim ekranında KPI, karar, demo SMS ve A/B özeti.
 - Docker Compose ile servisleri birlikte çalıştırma düzeni.
 
@@ -193,7 +194,17 @@ Random Forest’ın eğitim dışı tahminlerinde F1’i en yüksek yapan eşik 
 
 Test kümesinde no-show eşiği 0,30 olduğunda precision 0,331, recall 0,476, F1 0,390; yüksek riskli işaretlenenlerin oranı %26,6’dır. Başka deyişle, bu eşikle işaretlenenlerin yaklaşık üçte biri testte gelmedi; gerçek no-show vakalarının yaklaşık %47,6’sı işaretlendi. Bu bir olasılık tahminidir, kesin hüküm değildir.
 
-Ayrıntılar: [model-comparison.md](model-comparison.md), [eğitim kodu](../ml/evaluate_models.py).
+### Olasılıklar gerçekleşenle uyumlu mu?
+
+AUC yalnızca sıralamayı ölçer. Kural ise olasılığın kendisini %30 ile karşılaştırır. Bu yüzden tahmin edilen olasılıklar gerçekleşen orana yakın olmalıdır. 27 günün tamamında:
+
+- **Ortalama hata:** +0,02 puan; %95 güven aralığı −0,89 ile +0,93 arası. Aralık sıfırı içeriyor.
+- **Kalibrasyon hatası (ECE):** 0,52 puan. Projenin sınırı 2 puandır; bu sınır henüz danışman onayı almadı.
+- **Kalibrasyon eğimi:** 1,03. İdeal değer 1’dir.
+
+Sonuç: Olasılıklar bu veri için kuralda kullanılabilecek kadar doğru. Yerel bir klinik için yeniden kontrol gerekir.
+
+Ayrıntılar: [model-comparison.md](model-comparison.md), [calibration-check.md](calibration-check.md), [eğitim kodu](../ml/evaluate_models.py).
 
 ---
 
@@ -292,6 +303,19 @@ Geçmiş veri gün içi saat içermediğinden slot saatleri sentetiktir. Bu saat
 
 Ekran geçmiş randevu kayıtlarını 50 istekli oturumlara bölebilir. Bu, klinik gerçekten günde 50 yeni talep aldı anlamına gelmez. Bu, senaryo girdisidir.
 
+### Ekranın sekmeleri ve yorum kutuları
+
+| Sekme | Ne gösterir? |
+|---|---|
+| Bir odanın günü | Bir odayı dakika dakika izletir ve aynı günün kuralsız haliyle karşılaştırır |
+| Tüm odalar ve sonuçlar | Bir günün veya 27 günün bütün odalarını kuralsız planla karşılaştırır; 60 dakikadan uzun bekleyen hastaları sayar |
+| İstatistiksel veriler | Ortalama tahmin hatasını ve güven aralığını, günlük gelmeme oranının kontrol grafiğini ve kuralın 500 eşli gündeki etkisini verir |
+| Model Kalibrasyon Kontrolü | Tahmin edilen riski gerçekleşen oranla karşılaştırır |
+
+**Replikasyon testi** düğmesi 27 günün tamamını yeni rastgele sayılarla tekrar çalıştırır. Önce 5 pilot tur çalışır, sonra gereken tur sayısı hesaplanır. Varsayılan ayarlarda 14 tur gerekir; test yaklaşık 3 dakika sürer.
+
+**Yorum** kutuları sonuçları Türkçe açıklar. Cümleler hazırdır: program sonuca uyan cümleyi seçer ve o çalıştırmanın sayılarını yerine yazar. Aynı sonuç her zaman aynı yorumu verir. Programda dil modeli (LLM) yoktur; program taşınabilir kalsın diye böyle karar verildi.
+
 ### Sentetik saatlerin DB’ye yazılması
 
 Sadece açıkça kaydedilen simülasyon planı sentetik saatleri `simulation_runs` ve `simulation_appointment_assignments` tablolarında saklar. Tarihsel randevu tarihini, ML özelliğini veya simülasyon dışı hesabı değiştirmez. Sıradan interaktif çalışma kayıtlı plan oluşturmaz.
@@ -383,6 +407,7 @@ Ana sonuç, **20 slot × 12 dakika ve 25 istekli dört saatlik analitik senaryod
 |---|---:|---:|---:|
 | Görülen hasta | 16,00 | 19,13 | +3,13; yaklaşık +%20 |
 | Ortalama bekleme | 1,39 dk | 5,27 dk | +3,88 dk |
+| Oturumdaki en uzun bekleme | 6,48 dk | 15,99 dk | +9,52 dk |
 | Ortalama slot kayması | 1,89 dk | 5,35 dk | +3,45 dk |
 | Oda boş zamanı | 70,91 dk | 40,99 dk | −29,93 dk |
 | Mesai aşımı | 2,23 dk | 5,79 dk | +3,56 dk |
@@ -403,7 +428,25 @@ Bekleme 1,39 dakikadan 5,27 dakikaya çıktı. Görülen hasta sayısı arttı v
 - 60 dakikadan uzun bekleyen hasta: yok (%0,00); en uzun gözlenen bekleme 50,42 dakika.
 - Hiçbir oturumda 60 dakika sınırı aşılmadı.
 
-Ortalama bekleme 5,46 dakika ile 15 dakikanın altındadır ve bu 3000 oturumda hiçbir hasta 60 dakikayı aşmadı. Bu sonuçlar dört saatlik analitik senaryoya aittir. Tam gün ekranı en uzun bireysel beklemeyi ayrıca gösterir. 15 dakikayı aşan beklemeler overbook edilmiş slotlardaki hastalarda daha sıktır (%12,70; diğer hastalarda %9,01).
+Ortalama bekleme 5,46 dakika ile 15 dakikanın altındadır ve bu 3000 oturumda hiçbir hasta 60 dakikayı aşmadı. Bu sonuçlar dört saatlik analitik senaryoya aittir. Tam günde durum farklıdır; sonraki bölüme bakın. 15 dakikayı aşan beklemeler overbook edilmiş slotlardaki hastalarda daha sıktır (%12,70; diğer hastalarda %9,01).
+
+### 60 dakika sınırı
+
+| Kapsam | 60 dakikadan uzun bekleyen | En uzun bekleme |
+|---|---:|---:|
+| Dört saatlik ana deney, 2000 oturum | 38.263 hastada 0 | 51,4 dk |
+| Dört saatlik bekleme dağılımı, 3000 oturum | 57.404 hastada 0 | 50,4 dk |
+| Şablon sayfası, 27 günün kayıtlarından 4.434 dört saatlik oturum | 84.565 hastada 5 | 66,1 dk |
+| Tam gün, 27 günün tamamı | yaklaşık 85.068 hastada ortalama 31,7 (%0,037) | 89,8 dk |
+
+Tam gün satırı 14 turun ortalamasıdır; turlardaki sayı 5 ile 49 arasında değişir. Kural olmadan ortalama 1,1 hasta sınırı aşar.
+
+Uzun beklemelerin iki nedeni vardır:
+
+- **Birikme (30,6 hasta):** Önceki hastalar sırayı geciktirir. Çok önceden alınan randevuların riski daha yüksektir ve bu randevular ilk slotlara yerleşir. Ek randevuların çoğu bu yüzden sabaha düşer ve kuyruk öğleye kadar uzar.
+- **Öğle arası (1,1 hasta):** Hasta sabah randevusuna 12.00’den sonra gelir. Sabahın son hastası da görülmüşse 13.00’ü bekler. Bu durum kural olmadan da olur.
+
+Bu hastalar sonuçtan çıkarılmaz. Hiçbir bekleme kısaltılmaz ve süre öğlen sıfırlanmaz. Proje yöneticisi 17 Aralık 2026’da bu durumların raporlanıp açıklanmasına, yeni kural eklenmemesine karar verdi.
 
 ### Ek bir hasta başına bekleme maliyeti
 
@@ -417,6 +460,7 @@ Ortalama bekleme 5,46 dakika ile 15 dakikanın altındadır ve bu 3000 oturumda 
 - 20/25 dört saatlik ana deney, 40/50 tam gün varsayılan arayüz koşusuyla aynı değildir. Şablon 2 ve 3 de 40 slot × 12 dakika kullanır.
 - Güncel sonuçlar risk havuzu, 12 dakika slot, 10,7 dakika ortalama, 5–15 dakika sınırı, gecikme dağılımı ve talep varsayımına bağlıdır. Önceki sonuç tabloları önceki parametrelerle üretilmiştir.
 - 7,5 dakika muayene süresi varsayımında bekleme farkı +0,86 dakika; 12,5 dakikada +8,36 dakika olmuştur.
+- Oturum sayıları yeterlidir. Farkı %10 hata payıyla ölçmek için deneylerin en çok 347 oturuma ihtiyacı var; hepsi 500 veya daha fazla oturumla çalışır.
 - Bu sayılar belirli bir klinik veya Türkiye geneli için tahmin değildir.
 
 Kaynaklar: [results-summary.md](results-summary.md), [experiment-results.md](experiment-results.md), [waiting-time-distribution.md](waiting-time-distribution.md).
@@ -483,12 +527,12 @@ Ortam hazırlanmış ve çalışıyor ise:
 2. **Web akışını göster:** Hasta ve birim çalışanının farklı görevlerini açıkla.
 3. **Karar akışını anlat:** Boş slot ile dolu slot farkını ve slot kapasitesini göster; günlük sınır olmadığını, öğle öncesi, yan yana slot ve gün sonu kısıtlarını belirt.
 4. **Model raporunu aç:** AUC’nin accuracy olmadığını ve testin tarih sıralı olduğunu söyle.
-5. **Simülasyon ekranını aç:** “Kural yok” ve eşik kuralını aynı koşulda karşılaştır. Varsayılan tam gün ile şablon 2 ve 3, 40/50 ve 12 dakikalık slotlar kullanır. Öğle aralığı 12.00–13.00’tür; aktif muayene ve 12.00’de bekleyen hastalar tamamlanınca hekim molaya çıkar ve 13.00’te döner. “Yeni rastgele örnek” ile farklı bir hasta akışı göster. Beklemeyi hızlıca görmek için “Sonraki beklemeyi göster” düğmesini kullan; muayene alanı ve bekleme kuyruğundaki hastaya ya da çizelgedeki hasta numarasına tıklayarak gözlenen sonucu ve bütün gelmeme olasılığı tahminlerini aç. Acil olay düğme veya simülasyon ayarı değildir: 6 Haziran 2016'yı seç; ekrandaki sentetik veri kaydı 08.16'da 5 dakikalık vakayı başlatır. Bir dakikalık adımlarla veya yavaş oynatmayla muayene kesintisini ve devamını göster. Bu tekil kayıt tüm günler KPI koşusuna girmez. Gün planını kaydedersen olay `simulation_runs.parameters.emergency_event` alanına veri kaydıyla aynı şekilde alınır; tarihsel Kaggle randevusu değiştirilmez.
+5. **Simülasyon ekranını aç:** “Kural yok” ve eşik kuralını aynı koşulda karşılaştır. Varsayılan tam gün ile şablon 2 ve 3, 40/50 ve 12 dakikalık slotlar kullanır. Öğle aralığı 12.00–13.00’tür; aktif muayene ve 12.00’de bekleyen hastalar tamamlanınca hekim molaya çıkar ve 13.00’te döner. “Yeni rastgele örnek” ile farklı bir hasta akışı göster. Beklemeyi hızlıca görmek için “Sonraki beklemeyi göster” düğmesini kullan; muayene alanı ve bekleme kuyruğundaki hastaya ya da çizelgedeki hasta numarasına tıklayarak gözlenen sonucu ve bütün gelmeme olasılığı tahminlerini aç. Acil olay düğme veya simülasyon ayarı değildir: 6 Haziran 2016'yı seç; ekrandaki sentetik veri kaydı 08.16'da 5 dakikalık vakayı başlatır. Bir dakikalık adımlarla veya yavaş oynatmayla muayene kesintisini ve devamını göster. Bu tekil kayıt tüm günler KPI koşusuna girmez. Gün planını kaydedersen olay `simulation_runs.parameters.emergency_event` alanına veri kaydıyla aynı şekilde alınır; tarihsel Kaggle randevusu değiştirilmez. Gün bitince açılan “Yorum” kutusundan sonucu özetle. Replikasyon testini göstereceksen sunumdan önce çalıştır; yaklaşık 3 dakika sürer.
 6. **Bir slotu incele:** Overbook işaretini ve bekleme akışını göster. İki hastanın geldiği bir slottan sonraki “Kayma +N dk” etiketlerini ve gün sonu satırındaki kayma istatistiğini göster. 08.15’in dahil olduğunu belirt.
 7. **Sonuç tablosuna dön:** +3,13 hasta; +3,88 dk ortalama bekleme; −29,93 dk boş zaman; +3,56 dk mesai aşımı.
-8. **Sınırlamayla bitir:** “Bunlar 20/25 dört saatlik senaryo sonuçları. Ortalama bekleme hedefi sağlandı. Ayrı 3000 oturumluk dağılımda en uzun bekleme 50,42 dakikaydı. Danışman senaryoya yüz geçerliği verdi. Yerel ölçümle istatistiksel doğrulama yapılmadı.”
+8. **Sınırlamayla bitir:** “Bunlar 20/25 dört saatlik senaryo sonuçları. Ortalama bekleme hedefi sağlandı. Ayrı 3000 oturumluk dağılımda en uzun bekleme 50,42 dakikaydı. Tam günde hastaların %0,037’si 60 dakikayı aştı. Danışman senaryoya yüz geçerliği verdi. Yerel ölçümle istatistiksel doğrulama yapılmadı.”
 
-Canlı demo takılırsa sonuç uydurmayın; önceden ekran görüntüsü ve sonuç tablosu yedeği tutun. Bu rehber hazırlanırken canlı arayüz başlatılmadı; çalışma durumu yeniden doğrulanmadı.
+Canlı demo takılırsa sonuç uydurmayın; önceden ekran görüntüsü ve sonuç tablosu yedeği tutun. Simülasyon ekranı 22–23 Aralık 2026’da bütün sekmeleriyle denendi. Web uygulaması bu güncellemede yeniden başlatılmadı. İkisini de sunumdan önce sunum bilgisayarında kontrol edin.
 
 ---
 
@@ -520,6 +564,15 @@ Güncel analitik deney ortalaması 1,39’dan 5,27 dakikaya yükseldi. Fark +3,8
 
 ### Ortalama 5,27 ise herkes 15 dakikanın altında mı bekledi?
 Hayır. Ayrı 3000 oturumluk analizde hastaların %10,11’i 15 dakikayı aştı. 60 dakikayı aşan olmadı ve en uzun gözlem 50,42 dakikaydı. Ortalama uç örnekleri gizleyebilir.
+
+### Tam günde 60 dakikayı aşan hasta var mı?
+Evet, çok az. 27 günde yaklaşık 85.068 hastanın ortalama 31,7’si (%0,037) 60 dakikadan uzun bekliyor. En uzun bekleme 89,8 dakika. Bunun nedeni çoğunlukla sabah kuyruğunun öğleye kadar birikmesi. Bu hastaları sayıp açıkladık, onlar için ek kural koymadık.
+
+### Kaç tekrar yaptınız, yeterli mi?
+Ana deneyde 2000 oturum var. Farkı %95 güvenle ve %10 hata payıyla ölçmek için 326 oturum yeterli. Tam gün testinde bir tur 27 günün tamamıdır; gereken tur sayısını program hesaplar, varsayılan ayarlarda 14 tur çıkar.
+
+### Şablonları yarıştırdınız mı?
+Hayır. 12 dakikalık slot bir proje kararıdır; 10,7 dakikalık ortalama muayeneye yakındır. Sonuç sayfası bu şablonu işaretler. Diğer şablonları aynı 25 istekle yanında gösterir, kazanan seçmez.
 
 ### 15 dakika yasal/evrensel sınır mı?
 Hayır. Proje ölçütü ortalama beklemenin 15 dakikanın altında kalması ve tekil beklemenin 60 dakikayı aşmamasıdır. Bunlar evrensel standart veya yerel klinik garantisi değildir.
@@ -557,6 +610,12 @@ Hayır. Demo mesajı DB’de ve yönetim ekranında gösteriliyor; telefon ağı
 ### A/B deneyi SMS’in etkisini kanıtladı mı?
 Hayır. Sistem grupları ve sonuç özetini destekleyen yapıyı içeriyor. Simülasyondaki SMS etkileri varsayımsal; gerçek etki ölçülmüş değil.
 
+### Kontrol grafiği ne gösteriyor?
+Günlük gelmeme oranını izler. Klasik p grafiğinde 27 günün 9’u sınırların dışında, çünkü günler birbirinden binom modelinin beklediğinden daha çok ayrılıyor. Laney p′ grafiği bu farkı sınırlara katar ve hiçbir gün dışarıda kalmaz. İki grafikte de oran mayıs sonunda düşüyor.
+
+### Ekrandaki yorumlar nasıl oluşuyor?
+Program hazır cümlelerden sonuca uyanı seçer ve sayıları yerine yazar. Aynı sonuç her zaman aynı yorumu verir. Programda dil modeli yoktur, bu yüzden internet bağlantısı da gerekmez.
+
 ### Simülasyon doğrulaması kliniği doğruluyor mu?
 Tek başına hayır. Elle hesaplanabilir örneklerde mekanik kuralları kontrol ediyor. Danışman senaryoya yüz geçerliği verdi; gerçek klinik davranışı için yerel ölçüm gerekir.
 
@@ -577,7 +636,7 @@ Prototip ve deney altyapısı var. Yerel doğrulama, kurum/danışman onayı, en
 |---|---|
 | “Model %72,9 doğrulukla tahmin ediyor.” | “Test ROC-AUC 0,729; doğruluk ölçüsü değil.” |
 | “Overbooking beklemeyi azalttı.” | “Bekleme ortalaması +3,88 dk arttı. Boş zaman düştü.” |
-| “Kimse 60 dakikadan fazla beklemiyor.” | “Dört saatlik 3000 oturumda 60 dakikayı aşan olmadı (en uzun 50,42 dk). Tam gün ekranında en uzun bekleme ayrıca izlenir.” |
+| “Kimse 60 dakikadan fazla beklemiyor.” | “Dört saatlik 3000 oturumda 60 dakikayı aşan olmadı (en uzun 50,42 dk). Tam günde hastaların %0,037’si aştı (en uzun 89,8 dk).” |
 | “SMS no-show oranını düşürdü.” | “Gerçek SMS yok; etki senaryosu varsayımsal.” |
 | “Bu Türkiye’deki kliniği temsil ediyor.” | “Yerel veriyle doğrulanmamış senaryo.” |
 | “Randevu saatleri Kaggle’dan.” | “Veride saat yok; saatler sentetik.” |
@@ -620,6 +679,13 @@ Bu görüşme senaryoya yüz geçerliği sağlar; yerel ölçümle istatistiksel
 
 Bu kararlar, her bloğun son üç slotunu kapatan 15 Aralık 2026 tarihli kuralın ve önceki süre dağılımının yerine geçti. Eski deney sonuçları önceki kurallara ve önceki süre dağılımına aittir.
 
+Proje yöneticisinin 15–22 Aralık 2026 kararları (sonuçların gösterimi):
+
+1. Kontrol grafiği dersteki klasik p grafiğiyle açılır; Laney p′ ikinci düğmededir (#115).
+2. Şablon bir karardır. Sonuç sayfaları kararlaştırılan şablonu işaretler, kazanan seçmez (#120).
+3. 60 dakikayı aşan beklemeler raporlanır ve açıklanır; onlar için yeni kural eklenmez (#115).
+4. Programda dil modeli yoktur. Ekran, sonuçları hazır cümlelerle yorumlar.
+
 ### Paylaşılan IEN iş listesiyle kaynakta görünen durum
 
 Takım duyurusundaki #79, #80 ve #81 işleri 2 Aralık 2026'da PR #87 ile kapatıldı. GitHub'daki güncel durumlar bu güncellemede kontrol edildi.
@@ -639,6 +705,7 @@ Takım duyurusundaki #79, #80 ve #81 işleri 2 Aralık 2026'da PR #87 ile kapat�
 - [ ] Ortalama ile tekil bekleme dağılımını ayırdım.
 - [ ] Slot kaymasını iki hastanın geldiği bir slotta ve gün sonu satırında gösterdim.
 - [ ] Ortalama hedefin <15 dakika, tekil bekleme tavanının 60 dakika olduğunu söyledim.
+- [ ] Tam günde 60 dakikayı aşan hastaların sayısını ve nedenini söyledim.
 - [ ] 15 dakikanın evrensel standart olmadığını söyledim.
 - [ ] Gerçek SMS gönderilmediğini belirttim.
 - [ ] Sentetik saatlerin tarihsel veriyi değiştirmediğini anlattım.
@@ -648,6 +715,7 @@ Takım duyurusundaki #79, #80 ve #81 işleri 2 Aralık 2026'da PR #87 ile kapat�
 - [ ] 12.00’deki aktif muayene ve bekleyen hastalar bitmeden hekim molaya çıkmıyor; 13.00’te dönüyor ve öğleden sonra slotları 13.00’te başlıyor.
 - [ ] Acil vaka demosu için 6 Haziran 2016'yı seçtim; 08.16 sentetik olayını, kesintiyi ve devam akışını gösterdim.
 - [ ] Gösterilecek tarih, kural ve risk kaynağı belli.
+- [ ] Replikasyon testini göstereceksem önceden çalıştırdım.
 - [ ] Sonuç tablosu/ekran görüntüsü yedeği hazır.
 - [ ] Ekranda secret veya özel veri yok.
 
@@ -663,8 +731,10 @@ README’deki docker compose down -v komutu yerel veritabanı volume’unu siler
 | Model özellikleri ve SMS dışlama nedeni | [features.md](features.md) |
 | Ekip kararları | [decision-list.md](decision-list.md), [decisions.json](decisions.json) |
 | Model metrikleri ve eşik | [model-comparison.md](model-comparison.md) |
+| Olasılıkların gerçekleşenle uyumu | [calibration-check.md](calibration-check.md) |
 | Ana simülasyon sonuçları | [results-summary.md](results-summary.md), [experiment-results.md](experiment-results.md) |
-| Tekil bekleme dağılımı | [waiting-time-distribution.md](waiting-time-distribution.md) |
+| Tekil bekleme dağılımı ve 60 dakika sınırı | [waiting-time-distribution.md](waiting-time-distribution.md) |
+| Güven aralıkları, tur sayısı ve kontrol grafiği | [statistics.md](formulas/statistics.md), [probability.md](formulas/probability.md), [quality-control.md](formulas/quality-control.md) |
 | Mekanik doğrulama ve yüz geçerliği | [simulation-validation.md](simulation-validation.md) |
 | Zaman sızıntısı kontrolü | [temporal-leakage-check.md](temporal-leakage-check.md) |
 | KPI | [kpi-definitions.md](kpi-definitions.md) |
