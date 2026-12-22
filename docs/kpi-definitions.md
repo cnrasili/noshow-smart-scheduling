@@ -1,6 +1,6 @@
 # KPI Definitions
 
-**Status:** KPI definitions were agreed on the IEN side on 17 October 2026 (PR #62). The advisor reviewed the scenario for face validity on 6 December 2026, answered the waiting-time and lunch questions on 9 December 2026 (#101), and approved the slot rules, the consultation time and the slot shift on 16 December 2026. Session values below are simulation scenarios, not measured characteristics of a specific clinic.
+**Status:** KPI definitions were agreed on the IEN side on 17 October 2026 (PR #62). The advisor reviewed the scenario for face validity on 6 December 2026, answered the waiting-time and lunch questions on 9 December 2026 (#101), and approved the slot rules, the consultation time and the slot shift on 16 December 2026. Since 23 December 2026 no setting awaits the advisor's approval ([decision list](decision-list.md#1-current-decisions)). Session values below are simulation scenarios, not measured characteristics of a specific clinic.
 
 The simulation and the KPI screen of the admin service use the same KPI definitions. Only the simulation reports the slot shift, because the application does not record when a consultation starts.
 

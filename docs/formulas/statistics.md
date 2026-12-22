@@ -112,7 +112,7 @@ The ideal values are $a=0$ and $b=1$; $b<1$ means that the predictions are too e
 | Calibration recommended | $2<ECE\le 5$ points, or $b$ outside 0.8–1.2 |
 | Calibration urgent | $ECE>5$ points |
 
-These limits are the project's choice, tied to the 0.30 threshold: a mean error of 2 points moves the effective threshold to about 0.28–0.32, one of 5 points to 0.25–0.35. They await the advisor's approval.
+These limits are the project's choice, tied to the 0.30 threshold: a mean error of 2 points moves the effective threshold to about 0.28–0.32, one of 5 points to 0.25–0.35. They are final ([decision list](../decision-list.md#1-current-decisions)).
 
 **Result** for the random forest on the screen, all 27 days: $ECE=0.52$ points, $a=0.001$, $b=1.03$, Brier score 0.144, verdict "suitable". The screen shows the risks of the delivered model, so $a$ and $b$ agree with [`calibration-check.md`](../calibration-check.md).
 

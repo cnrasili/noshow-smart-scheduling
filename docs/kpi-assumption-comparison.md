@@ -28,7 +28,7 @@ The definitions follow `docs/kpi-definitions.md` and are the same on both sides.
 | Threshold 30%, no daily limit, max 2 patients per slot | **Decision** (team; no daily limit since 14 Dec 2026) | `docs/decisions.json` | Same rule in the analytical sessions and the full-day screen |
 | Slot rules: no extra booking right before lunch or next to an overbooked slot, at most one overbooked slot in the last three of the day | **Decision** (approved by the advisor, 16 Dec 2026) | `docs/decisions.json` | Same rules in the service, the analytical sessions and the full-day screen |
 | Mean wait below 15 min; individual wait no more than 60 min | **Decision** (advisor, 9 Dec 2026, #101) | `decisions.json` | Mean and individual limits are checked separately |
-| Slots of 12 min, 20 slots (4 hours) | **Decision** (team; advisor reviewed the scenario) | `docs/decisions.json` | Full-day default is 40 slots × 12 min; not a Turkey-wide standard |
+| Slots of 12 min, 20 slots (4 hours) | **Decision** (project manager, 14 Dec 2026; final since 23 Dec 2026) | `docs/decisions.json` | Full-day default is 40 slots × 12 min; not a Turkey-wide standard |
 | Consultation variability 0.43 before the truncation (SD 4.64 min) | **Decision** (approved by the advisor, 16 Dec 2026) | `docs/decisions.json` | The survey's value; the truncation leaves a variability of 0.24 |
 | Lateness deviation 4 min | Assumption | `SessionConfig` | The dataset has no arrival times; it cannot be measured |
 | Demand: 25% more requests than slots (25 for 20 analytical slots; 50 for 40 full-day slots) | Assumption | `SessionConfig` | The data has no times, so the daily demand cannot be related to the slots |
