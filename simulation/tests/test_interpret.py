@@ -744,6 +744,9 @@ CLEAR = {  # difference per room and day, half of its interval, mean with the ru
     "mean_wait": (4.97, 0.39, 6.33, 12),
     "idle": (-77.18, 2.65, 60.0, 23),
     "overtime": (0.54, 0.2, 0.9, 400),
+    "long_waits": (26.2, 9.5, 28.3, 60),
+    "long_waits_noon": (0.1, 0.2, 2.2, 90),
+    "long_share": (0.031, 0.01, 0.0333, 60),
 }
 
 
@@ -758,10 +761,11 @@ def replication(
     metrics = [
         {
             "key": key,
-            "primary": key != "overtime",
+            "primary": key in ("seen", "mean_wait", "idle"),
             "diff": diff,
             "lo": diff - half,
             "hi": diff + half,
+            "base_mean": mean - diff,
             "rule_mean": mean,
             "need_R": need,
             "pilot": pilot if key == "seen" else (99.0,),
@@ -781,6 +785,17 @@ PASSES = [
 ]
 
 
+def long_waits(queue: str, noon: str) -> str:
+    causes = [say("rep_long_queue", x=queue)] if queue else []
+    return say("rep_long_why", parts=", ".join([*causes, say("rep_long_noon", x=noon)]))
+
+
+LIMIT = [
+    say("rep_long", lim=60, g=27, n="28,3", p="%0,033", b="2,1"),
+    long_waits(queue="26,1", noon="2,2"),
+]
+
+
 def test_replication_test_explains_its_passes_and_the_differences() -> None:
     assert replication() == [
         *PASSES,
@@ -788,8 +803,20 @@ def test_replication_test_explains_its_passes_and_the_differences() -> None:
         say("rep_idle", d="77,18", dir="az", r="74,53–79,83"),
         say("rep_wait_up", d="4,97", r="4,58–5,36", w="6,33", lim=15, where="altında"),
         say("sig_all", conf="%98,3"),
+        *LIMIT,
     ]
-    assert replication(alpha_used=0.05)[-1] == say("sig_all", conf="%95,0")
+    assert say("sig_all", conf="%95,0") in replication(alpha_used=0.05)
+
+
+def test_replication_test_explains_the_waits_above_the_limit() -> None:
+    nobody = {key: (0.0, 0.0, 0.0, None) for key in ("long_waits", "long_waits_noon", "long_share")}
+    assert replication(changes=nobody)[-1] == say("rep_long_none", lim=60)
+    # new with the rule, rare, and all of them through lunch
+    rare = {key: (0.04, 0.05, 0.04, 9) for key in ("long_waits", "long_waits_noon")}
+    assert replication(changes=rare)[-2:] == [
+        say("rep_long", lim=60, g=27, n="0,04", p="%0,033", b="0"),
+        long_waits(queue="", noon="0,04"),
+    ]
 
 
 def test_replication_test_in_the_other_direction() -> None:
@@ -804,6 +831,7 @@ def test_replication_test_in_the_other_direction() -> None:
         say("rep_idle", d="76,67", dir="çok", r="76,17–77,17"),
         say("rep_wait_down", d="1,27", r="1,24–1,30"),
         say("sig_all", conf="%98,3"),
+        *LIMIT,
     ]
 
 
@@ -832,6 +860,7 @@ def test_replication_test_claims_only_clear_differences() -> None:
         say("rep_wait_up", d="0,012", r="0,002–0,022", w="15,00", lim=15, where="üstünde"),
         say("sig_not", names="görülen hasta"),
         say("sig_same", names="boş oda süresi"),
+        *LIMIT,
     ]
 
 
@@ -847,6 +876,8 @@ def test_replication_test_without_any_difference() -> None:
         say("rep_enough"),
         say("rep_met", n="5", g=27),
         say("sig_same", names="görülen hasta, ortalama bekleme ve boş oda süresi"),
+        say("rep_long", lim=60, g=27, n="1,4", p="%1,400", b="1,4"),
+        long_waits(queue="", noon="1,4"),
     ]
 
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import dataclasses
 import importlib
 import json
 import threading
@@ -391,6 +392,8 @@ def test_room_numbers_come_from_the_rounded_records(app_module) -> None:
 
 def test_session_counts_long_waits_and_the_outcome_of_extra_bookings(app_module) -> None:
     cfg = app_module.session_config({})
+    assert cfg.wait_limit_min == 60
+    cfg = dataclasses.replace(cfg, wait_limit_min=30)
     plan = [[] for _ in range(cfg.n_slots)]
     plan[0] = [0, 1]  # the first patient misses: the second one fills the place
     plan[2] = [2, 3]  # both come
@@ -406,7 +409,7 @@ def test_session_counts_long_waits_and_the_outcome_of_extra_bookings(app_module)
         cfg, app_module.fixed_interval(), draws, detail=True, booked_slots=plan
     )
 
-    counts = app_module.session_counts(session, cfg, wait_limit=30)
+    counts = app_module.session_counts(session, cfg)
 
     assert counts == {
         "long_waits": 3,
@@ -434,8 +437,8 @@ def test_replication_sessions_are_reproducible(app_module, data) -> None:
     again = app_module.replication_sessions(cfg, 5, seed=11)
     other = app_module.replication_sessions(cfg, 5, seed=12)
 
-    assert first.shape == (5, 2 * len(app_module.REP_METRICS))
-    assert list(first["base"].columns) == list(app_module.REP_METRICS)
+    assert first.shape == (5, 2 * len(app_module.SESSION_KPIS))
+    assert list(first["base"].columns) == app_module.SESSION_KPIS
     pd.testing.assert_frame_equal(first, again)
     assert not first.equals(other)
 
@@ -525,6 +528,23 @@ def test_replication_test_rejects_other_targets(app_module, gamma) -> None:
         app_module.start_replication({"cfg": {}, "gamma": gamma})
 
 
+def test_waits_above_the_limit_are_totals_and_a_share_of_all_patients(app_module) -> None:
+    sessions = pd.DataFrame(0.0, index=range(4), columns=app_module.SESSION_KPIS)
+    sessions["seen"] = [10, 20, 30, 20]
+    sessions["long_waits"] = [0, 1, 3, 0]
+    sessions["long_waits_noon"] = [0, 1, 0, 0]
+
+    columns = app_module.pass_columns(sessions)
+
+    assert list(columns) == list(app_module.REP_METRICS)
+    assert columns["long_waits"].mean() == 4
+    assert columns["long_waits_noon"].mean() == 1
+    assert columns["long_share"].mean() == pytest.approx(5)  # 4 of 80 patients, in percent
+    # error of the ratio: residuals long - 0.05 seen, summed to -0.5 and 0.5 on the two days
+    error = app_module.clustered_se([0, 0, 1, 1], columns["long_share"].to_numpy())
+    assert error == pytest.approx(100 * np.sqrt(2 * (0.5**2 + 0.5**2)) / 80)
+
+
 def test_full_data_pass_uses_every_record_once_per_pass(app_module, data) -> None:
     cfg = replication_config(THRESHOLD_RULE, 16)
 
@@ -566,6 +586,13 @@ def test_replication_plan_follows_the_pass_count_formula(app_module) -> None:
         assert row["need_R"] == max(1, int(np.ceil((t * s_sim / (0.10 * h)) ** 2)))
     primary = [r["need_R"] for r in plan["metrics"] if r["primary"]]
     assert plan["R"] == min(max(5, *primary), app_module.REP_PASS_MAX)
+    # the other KPIs do not change the number of passes, however noisy they are
+    others = [1 + i for i, key in enumerate(keys) if key not in app_module.REP_PRIMARY]
+    for one_pass in pilot:
+        one_pass[:, others] += rng.normal(0.0, 50.0)
+    noisy = app_module.replication_plan(pilot, gamma=0.10, alpha_used=0.05)
+    assert noisy["need_R"] == plan["need_R"]
+    assert max(row["need_R"] for row in noisy["metrics"]) > plan["need_R"]
 
 
 def wait_for(app_module, job: int) -> dict:
@@ -603,6 +630,9 @@ def test_replication_test_runs_pilot_then_the_computed_passes(
     for m in result["metrics"]:
         assert len(m["passes"]) == result["R"]
         assert m["lo"] <= m["diff"] <= m["hi"]
+    labels = {m["key"]: m["label"] for m in result["metrics"] if not m["primary"]}
+    assert labels["long_waits"] == "60 dk'dan uzun bekleyen hasta (2 günde)"
+    assert {"max_wait", "long_share", "long_waits_noon"} < set(labels)
     text = app_module.interpret.replication(result, app_module.decisions())
     assert result["interpretation"] == text
     assert "cancel" not in status

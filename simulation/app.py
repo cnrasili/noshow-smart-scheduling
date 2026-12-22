@@ -278,6 +278,7 @@ def session_config(cfg: dict) -> SessionConfig:
         service_mean=float(s.get("service_mean", DEFAULT_SERVICE_MEAN)),
         service_cv=float(s.get("service_cv", DEFAULT_SERVICE_CV)),
         punctuality_sd=float(s.get("lateness_sd", 4)),
+        wait_limit_min=float(decisions()["individual_wait_limit_min"]),
         requests=int(s.get("requests", DEFAULT_REQUESTS)),
     )
 
@@ -326,16 +327,15 @@ def empty_acc():
     }
 
 
-def session_counts(r: dict, cfg: SessionConfig, wait_limit: float) -> dict:
+def session_counts(r: dict, cfg: SessionConfig) -> dict:
     """Waits above the limit and the outcome of the extra bookings of one session."""
     noon = cfg.lunch_break[0] if cfg.lunch_break else 0.0  # a half day has no morning part
-    long = [p for p in r["detail"] if p["start"] - max(p["appointment"], p["arrival"]) > wait_limit]
     extra = set(r["extra_bookings"])
     extra_slots = {p["patient"]: p["slot"] for p in r["detail"] if p["patient"] in extra}
     first_slots = {p["slot"] for p in r["detail"] if p["patient"] not in extra}
     return {
-        "long_waits": len(long),
-        "long_waits_noon": int(sum(p["appointment"] < noon <= p["arrival"] for p in long)),
+        "long_waits": r["long_waits"],
+        "long_waits_noon": r["long_waits_noon"],
         "extra_booked": len(extra),
         "extra_seen": len(extra_slots),
         "extra_filled": len(set(extra_slots.values()) - first_slots),
@@ -424,7 +424,6 @@ def simulate_dates(
         base_cfg, n_slots=BASELINE_N_SLOTS, slot_min=BASELINE_SLOT_MIN
     )  # baseline template: 40 x 12 min across the full clinic day, no rule
     policy = build_policy(cfg.get("rule", {}))
-    wait_limit = decisions()["individual_wait_limit_min"]
     seed0 = int(cfg.get("session", {}).get("seed", 0))
     data = pool()
     per_day, records, emergency_events, tot0, tot1 = [], [], [], empty_acc(), empty_acc()
@@ -485,8 +484,8 @@ def simulate_dates(
                 emergency=session_emergency,
                 **plan_kwargs[1],
             )
-            r0.update(session_counts(r0, c0, wait_limit))
-            r1.update(session_counts(r1, c1, wait_limit))
+            r0.update(session_counts(r0, c0))
+            r1.update(session_counts(r1, c1))
             if room_rejections is not None and detail:
                 room_rejections[s] = {
                     "baseline": r0["rejection_reasons"],
@@ -1149,6 +1148,10 @@ REP_METRICS = {
     "seen": "Görülen hasta",
     "mean_wait": "Ortalama bekleme (dk)",
     "idle": "Boş oda süresi (dk)",
+    "max_wait": "Odada en uzun bekleme (dk)",
+    "long_waits": "{limit} dk'dan uzun bekleyen hasta ({days} günde)",
+    "long_share": "{limit} dk'dan uzun bekleyen hastaların payı (%)",
+    "long_waits_noon": "{limit} dk'yı öğle arası yüzünden aşan hasta ({days} günde)",
     "overtime": "Mesai aşımı (dk)",
     "utilization": "Oda doluluğu",
     "slot_shift_mean": "Ortalama slot kayması (dk)",
@@ -1156,6 +1159,7 @@ REP_METRICS = {
     "deferred": "Yeri olmayan",
 }
 REP_PRIMARY = ["seen", "mean_wait", "idle"]
+SESSION_KPIS = [k for k in REP_METRICS if k != "long_share"]  # results of one session
 _rep_jobs: dict[int, dict] = {}
 _rep_lock = threading.Lock()
 
@@ -1184,7 +1188,7 @@ def replication_sessions(cfg: dict, reps: int, seed: int, job: dict | None = Non
     sched = data["ScheduledDay"].to_numpy()
     risk = data[risk_col].to_numpy()
     shows = data["y"].to_numpy() == 0
-    keys = list(REP_METRICS)
+    keys = SESSION_KPIS
     out = np.empty((reps, 2, len(keys)))
     for i in range(reps):
         if job is not None and job.get("cancel"):
@@ -1305,6 +1309,18 @@ REP_GAMMAS = (0.05, 0.10, 0.20)
 REP_WORKERS = max(1, min(7, (os.cpu_count() or 2) - 1))
 
 
+def pass_columns(sessions: pd.DataFrame) -> pd.DataFrame:
+    """Columns whose mean is the pass's KPI: waits above the limit as totals and as a share.
+
+    The share is linearised around its mean, so the day-clustered error is that of a ratio."""
+    seen, long = sessions["seen"], sessions["long_waits"]
+    share = long.sum() / max(seen.sum(), 1)
+    linear = share + (long - share * seen) / (seen.mean() or 1)
+    out = sessions.assign(long_share=100 * linear)
+    out[["long_waits", "long_waits_noon"]] *= len(out)
+    return out[list(REP_METRICS)]
+
+
 def full_data_pass(cfg: dict, seed: int, index: int, progress=None, cancel=None) -> np.ndarray:
     """One pass over every real date: all of its appointments dealt to sessions in booking order.
 
@@ -1318,11 +1334,10 @@ def full_data_pass(cfg: dict, seed: int, index: int, progress=None, cancel=None)
     base_layout, rule_layout = Layout(), build_layout(cfg.get("template", {}))
     policy = build_policy(cfg.get("rule", {}))
     data = pool()
-    keys = list(REP_METRICS)
     days = sorted(data["AppointmentDay"].unique())
     per_day = data.groupby("AppointmentDay").size()
     total = int(sum(-(-int(n) // rule_cfg.n_requests) for n in per_day))
-    rows = []
+    day_of, base, rule = [], [], []
     for g, date in enumerate(days):
         day = data[data["AppointmentDay"] == date]
         rng = np.random.default_rng([seed, index, g])
@@ -1338,10 +1353,13 @@ def full_data_pass(cfg: dict, seed: int, index: int, progress=None, cancel=None)
             )
             r0 = simulate_session(c0, fixed_interval(), draws, layout=base_layout)
             r1 = simulate_session(c1, policy, draws, layout=rule_layout)
-            rows.append([g] + [r1[k] - r0[k] for k in keys] + [r0[k] for k in keys])
-            if progress is not None and len(rows) % 20 == 0:
-                progress(len(rows) / total)
-    return np.array(rows, dtype=float).round(9)  # rounding noise is no difference
+            day_of.append(g)
+            base.append([r0[k] for k in SESSION_KPIS])
+            rule.append([r1[k] for k in SESSION_KPIS])
+            if progress is not None and len(day_of) % 20 == 0:
+                progress(len(day_of) / total)
+    base, rule = (pass_columns(pd.DataFrame(v, columns=SESSION_KPIS)) for v in (base, rule))
+    return np.column_stack([day_of, rule - base, base]).round(9)  # rounding noise is no difference
 
 
 def _cluster_half(day: np.ndarray, values: np.ndarray, tcrit: float) -> tuple[float, float]:
@@ -1363,7 +1381,7 @@ def replication_plan(pilot: list[np.ndarray], gamma: float, alpha_used: float) -
     avg = np.mean(pilot, axis=0)
     groups = len(np.unique(avg[:, 0]))
     t_data = float(stats.t.ppf(q, groups - 1)) if groups > 1 else float("nan")
-    rows, need = [], k0
+    rows, need, limit = [], k0, decisions()["individual_wait_limit_min"]
     for i, (k, label) in enumerate(REP_METRICS.items()):
         means = [float(p[:, 1 + i].mean()) for p in pilot]
         s_sim = float(np.std(means, ddof=1))
@@ -1376,7 +1394,7 @@ def replication_plan(pilot: list[np.ndarray], gamma: float, alpha_used: float) -
         rows.append(
             {
                 "key": k,
-                "label": label,
+                "label": label.format(limit=limit, days=groups),
                 "primary": k in REP_PRIMARY,
                 "pilot": means,
                 "s_sim": s_sim,

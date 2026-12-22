@@ -717,7 +717,7 @@ init();
 const MAX_FAILS=5,K0=5,PA=0.22,PB=0.235,X0=10,XW=580-118,RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const fmt=(x,d=2)=>x==null||!isFinite(x)?'–':x.toLocaleString('tr-TR',{minimumFractionDigits:d,maximumFractionDigits:d});
 const sg=(x,d=2)=>x==null||!isFinite(x)?'–':(x>0?'+':x<0?'−':'')+fmt(Math.abs(x),d);
-const dig=k=>k==='utilization'||k==='late_rejected'||k==='deferred'?3:2;
+const DIG={utilization:3,late_rejected:3,deferred:3,long_share:3,long_waits:1,long_waits_noon:1},dig=k=>DIG[k]??2;
 const fab=$('repFab'),panel=$('repPanel');
 function toggle(open){panel.hidden=!open;fab.setAttribute('aria-expanded',String(open));}
 fab.onclick=()=>toggle(panel.hidden);$('repClose').onclick=()=>toggle(false);

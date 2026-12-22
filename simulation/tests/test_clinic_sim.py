@@ -126,6 +126,40 @@ def test_patient_ready_after_noon_waits_for_the_1300_return() -> None:
     assert result["lunch_break"] == (240.0, 300.0)
 
 
+def full_day(plan: dict[int, list[int]]) -> tuple[SessionConfig, list[list[int]]]:
+    """Clinic day with a lunch break and the patients of `plan` in their slots."""
+    booked = [plan.get(slot, []) for slot in range(40)]
+    cfg = SessionConfig(n_slots=40, lunch_after_min=240.0, requests=sum(map(len, booked)))
+    return cfg, booked
+
+
+def test_wait_through_lunch_includes_the_break() -> None:
+    cfg, booked = full_day({19: [0, 1]})  # 11:48 appointments, both arrive at 12:02
+    result = simulate_session(
+        cfg, fixed_interval(), draws([0.0] * 2, [10.0] * 2, [14.0] * 2), booked_slots=booked
+    )
+
+    assert result["max_wait"] == 68.0  # 58 minutes of the break and 10 of the first patient
+    assert result["mean_wait"] == 63.0
+    assert (result["long_waits"], result["long_waits_noon"]) == (1, 1)
+
+
+def test_overloaded_morning_is_seen_in_full_and_its_waits_are_not_cut() -> None:
+    # two patients of 10 minutes in every morning slot: the queue grows by 8 minutes per slot
+    cfg, booked = full_day({slot: [2 * slot, 2 * slot + 1] for slot in range(20)})
+    result = simulate_session(
+        cfg, fixed_interval(), draws([0.0] * 40, [10.0] * 40), booked_slots=booked, detail=True
+    )
+
+    assert result["seen"] == len(result["detail"]) == 40  # nobody is dropped
+    waits = [8.0 * slot + extra for slot in range(20) for extra in (0.0, 10.0)]
+    assert [p["start"] - p["appointment"] for p in result["detail"]] == waits
+    assert result["max_wait"] == 162.0
+    assert result["long_waits"] == sum(wait > 60 for wait in waits) == 25
+    assert result["long_waits_noon"] == 0  # everyone was in the queue before noon
+    assert result["lunch_break"] is None  # the last morning patient leaves at 14:40
+
+
 def test_ordinary_priority_only_reorders_waiting_patients() -> None:
     cfg = SessionConfig(n_slots=1, requests=3)
     result = simulate_session(

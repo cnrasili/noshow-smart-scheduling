@@ -198,6 +198,11 @@ TEXT = {
     "rep_idle": "Oda günde {d} dakika daha {dir} boş kalıyor ({r}).",
     "rep_wait_up": "Ortalama bekleme {d} dakika artıyor ({r}) ve {w} dakika oluyor, {lim} dakikalık sınırın {where}.",
     "rep_wait_down": "Ortalama bekleme {d} dakika azalıyor ({r}).",
+    "rep_long": "{lim} dakikadan uzun bekleyen hasta sayısı {g} günde ortalama {n}: görülen hastaların {p} kadarı. Kuralsız durumda bu sayı {b}.",
+    "rep_long_none": "{lim} dakikadan uzun bekleyen hasta hiçbir turda yok.",
+    "rep_long_why": "Bunun nedeni {parts}.",
+    "rep_long_queue": "{x} hastada birikme (önceki slotlardan kalan hastalar sırayı geciktiriyor)",
+    "rep_long_noon": "{x} hastada öğle arası (sabah randevusuna 12:00'den sonra gelen hasta 13:00'ü bekliyor)",
 }
 
 
@@ -903,7 +908,8 @@ def replication(test: dict, decided: dict) -> list[str]:
     main = {m["key"]: m for m in test["metrics"] if m["primary"]}
     diff = {key: diff[key] for key in main}
     out = [*pass_lines(test), *difference_lines(diff, main["mean_wait"]["rule_mean"], decided)]
-    return out + significance(diff, pct(1 - test["alpha_used"]))
+    out += significance(diff, pct(1 - test["alpha_used"]))
+    return out + limit_lines(test, decided)
 
 
 def pass_lines(test: dict) -> list[str]:
@@ -928,6 +934,25 @@ def pass_lines(test: dict) -> list[str]:
     if test["criterion_met"]:
         return [*out, say("rep_met", n=num(test["R"]), g=test["G"])]
     return [*out, say("rep_not_met", n=num(test["R"]))]
+
+
+def limit_lines(test: dict, decided: dict) -> list[str]:
+    """Waits above the individual limit, as an average over the passes, and their two causes."""
+    limit = decided["individual_wait_limit_min"]
+    rows = {m["key"]: m for m in test["metrics"]}
+    count, noon = (rows[key]["rule_mean"] for key in ("long_waits", "long_waits_noon"))
+    if not count:
+        return [say("rep_long_none", lim=limit)]
+    digits = decimals([count, noon], 1)
+    queue = rounded(count, digits) - rounded(noon, digits)  # the parts add up to the count
+    base = rows["long_waits"]["base_mean"]
+    share = "%" + num(rows["long_share"]["rule_mean"], 3)
+    values = {"n": num(count, digits), "p": share}
+    values["b"] = num(base, decimals([base], 1) if base else 0)
+    causes = {"rep_long_queue": queue, "rep_long_noon": rounded(noon, digits)}
+    parts = [say(key, x=num(x, digits)) for key, x in causes.items() if x]
+    why = say("rep_long_why", parts=", ".join(parts))
+    return [say("rep_long", lim=limit, g=test["G"], **values), why]
 
 
 def difference_lines(diff: dict[str, dict], wait: float, decided: dict) -> list[str]:

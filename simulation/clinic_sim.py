@@ -36,6 +36,7 @@ class SessionConfig:
     service_min: float = 5.0  # simulation lower bound (minutes)
     service_max: float = 15.0  # simulation upper bound (minutes; one consultation at most 15)
     arrival_grace_min: float = 15.0  # a patient may arrive up to 15 minutes after the slot start
+    wait_limit_min: float = 60.0  # individual waiting limit; longer waits are counted, not cut
     punctuality_sd: float = 4.0  # sd of arrival offset around the slot start (minutes)
     extra_requests: int = 5  # booking requests beyond the number of slots (25 % demand pressure)
     risk_alpha: float = 2.0  # Beta(a, b) no-show risk of a patient; mean = a / (a + b)
@@ -520,6 +521,10 @@ def simulate_session(
     ]
     delays = [p["start"] - p["appointment"] for p in log]
     shifts = slot_shifts(cfg, log, busy)
+    long_waits = [
+        p for p in log if p["start"] - max(p["appointment"], p["arrival"]) > cfg.wait_limit_min
+    ]
+    noon = lunch[0] if lunch else 0.0  # without a break no slot lies before noon
     result = {
         "booked": sum(len(b) for b in slots),
         "seen": seen,
@@ -540,6 +545,9 @@ def simulate_session(
         "late_rejected": len(late_rejected),
         "mean_wait": float(np.mean(waits)) if waits else 0.0,
         "max_wait": float(np.max(waits)) if waits else 0.0,
+        "long_waits": len(long_waits),
+        # patients of a morning slot who arrived after noon and waited for the end of the break
+        "long_waits_noon": int(sum(p["appointment"] < noon <= p["arrival"] for p in long_waits)),
         "idle": planned_work_min - busy_in_session,
         "overtime": max(0.0, last_end - session_end),
         "utilization": (busy_in_session + busy_after_close) / planned_work_min
