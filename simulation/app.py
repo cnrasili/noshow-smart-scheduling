@@ -934,7 +934,10 @@ def calibration_response(level: str | float = 0.95) -> tuple[int, dict]:
             return 400, {"error": "Güven düzeyi 0.90, 0.95 veya 0.99 olmalıdır."}
         level = min(CALIBRATION_LEVELS, key=lambda allowed: abs(allowed - level))
         if level not in _calibration:
-            _calibration[level] = {**calibration_stats(level=level), "control": control_chart()}
+            result = {**calibration_stats(level=level), "control": control_chart()}
+            texts = interpret.prediction_error(result)
+            result["interpretation"] = {**texts, "control": interpret.control(result["control"])}
+            _calibration[level] = result
         return 200, _calibration[level]
     except Exception as exc:
         return error_response(exc)
@@ -1277,6 +1280,7 @@ def rule_effect(
         },
         "metrics": metrics,
     }
+    result["interpretation"] = interpret.rule_effect(result, decisions())
     if len(_effect_cache) > 20:
         _effect_cache.clear()
     _effect_cache[key] = result

@@ -7,6 +7,7 @@ same result always gives the same text. The limits and the decided setting come 
 from __future__ import annotations
 
 from decimal import ROUND_HALF_UP, Decimal
+from itertools import groupby
 from statistics import NormalDist
 
 CONFIDENCE = (99, 95, 90, 80)  # choices of the statistics card's significance list
@@ -21,6 +22,13 @@ SOURCES = {  # names on the screen
     "paper": "Makale yöntemi (dengelenmiş sınıflandırıcı)",
 }
 LEAD_TIME_SOURCES = ("rf", "lr", "paper")  # risk estimates that use the booking lead time
+RULES = {"threshold": "eşik", "cost": "maliyet", "ev": "havayolu"}
+METRICS = {  # name, decimals and unit of a KPI per room and day
+    "seen": ("görülen hasta", 1, ""),
+    "idle": ("boş oda süresi", 0, " dakika"),
+    "mean_wait": ("ortalama bekleme", 1, " dakika"),
+    "overtime": ("mesai aşımı", 1, " dakika"),
+}
 
 TEXT = {
     # what was simulated
@@ -116,6 +124,35 @@ TEXT = {
     "dist_split": "Gelmeyenlere verilen ortalama risk {n}, gelenlere verilen {s}: model gelmeyenleri daha riskli görüyor.",
     "dist_same": "Gelenlere ve gelmeyenlere aynı ortalama risk verilmiş ({s}): bu kaynak ikisini ayıramıyor.",
     "dist_range": "Tahminlerin ortadaki {conf} bölümü {lo} ile {hi} arasında.",
+    # prediction error of the random forest
+    "err_ok": "{g} günün toplamında model gelmeme oranını doğru tahmin ediyor: ortalama hata {m} puan ve {conf} güven aralığı sıfırı içeriyor.",
+    "err_off": "{g} günün toplamında model gelmeyenleri {dir} tahmin ediyor: ortalama hata {m} puan ve {conf} güven aralığı sıfırı içermiyor.",
+    "err_days_both": "Gün gün bakınca model {u} günde gelmeyenleri az, {o} günde fazla tahmin etmiş. Toplamda bu hatalar birbirini götürüyor.",
+    "err_day_ok": "{d}: tahmin ile gerçek arasındaki fark istatistiksel olarak anlamlı değil (ortalama hata {m} puan, güven aralığı sıfırı içeriyor).",
+    "err_day_off": "{d}: {n} randevuda gelmeyen sayısı, modelin beklediğinden yaklaşık {k} kişi {dir} (ortalama hata {m} puan).",
+    # control chart of the daily no-show rate
+    "cc_classic_out": "Klasik sınırlara göre {n} gün sınır dışında: {u} gün üstte, {d} gün altta.",
+    "cc_laney_in": "Günler arasındaki olağan oynama hesaba katılınca (Laney p′) sınır dışında gün kalmıyor. Yani hiçbir gün tek başına olağan dışı değil.",
+    "cc_sigma": "σz {z}: oranın günden güne oynaması, yalnızca şansla beklenenin {z} katı.",
+    "cc_shift": "Gelmeme oranı {a} arasında hep ortalamanın {sa}, {b} arasında hep {sb}: oran dönem içinde {dir}.",
+    "cc_followup": "Oran zamanla değiştiği için modelin tahminleri düzenli olarak yeniden kontrol edilmeli.",
+    # rule effect
+    "ef_none": "Kural seçili değil; üç kural karşılaştırma için gösteriliyor.",
+    "ef_good": "{rule}yla bir odada günde ortalama {n} hasta daha görülüyor ({nr}), oda {i} dakika daha az boş kalıyor ({ir}).",
+    "ef_cost": "Karşılığında ortalama bekleme {w} dakika ({wr}) ve mesai aşımı {o} dakika ({or_}) artıyor.",
+    "ef_cost_wait": "Karşılığında ortalama bekleme {w} dakika artıyor ({wr}).",
+    "ef_other": "{rule}yla bir odada günlük ortalama fark: {list}.",
+    "ef_zero": "Bu ayarda {rule} hiçbir ölçütü değiştirmiyor.",
+    "ef_tiny": "Bu ayarda {rule} sonucu neredeyse hiç değiştirmiyor: bir odada günde ortalama fark {n} hasta.",
+    "sig_all": "Parantez içindeki {conf} güven aralıklarının hiçbiri sıfırı içermiyor: farklar istatistiksel olarak anlamlı.",
+    "sig_same": "Hiç değişmeyen ölçüt: {names}.",
+    "sig_not": "Güven aralığı sıfırı içerdiği için istatistiksel olarak anlamlı olmayan fark: {names}.",
+    "ef_three": "Üç kural aynı {reps} oda gününde denendi. Görülen hasta farkı: {seen}. Ortalama bekleme farkı (dakika): {wait}.",
+    "ef_tradeoff": "Daha çok hasta gördüren kural, hastaları daha çok bekletiyor.",
+    "ef_best": "En çok hastayı {a}, en uzun beklemeyi {b} getiriyor.",
+    "ef_limit_ok": "Üç kuralda da ortalama bekleme {lim} dakikalık sınırın altında.",
+    "ef_limit_over": "Ortalama beklemesi {lim} dakikalık sınırı aşan kural: {names}.",
+    "ef_source": "Bu grafik rastgele kurulan {reps} oda gününü, “Tüm odalar ve sonuçlar” sekmesi ise bütün randevuları kullanır. Sayılar bu yüzden birebir aynı değildir.",
 }
 
 
@@ -155,6 +192,29 @@ def ratio(part: float, whole: float) -> float:
 def day_name(iso_date: str) -> str:
     _, month, day = (int(v) for v in iso_date.split("-"))
     return f"{day} {MONTHS[month - 1]}"
+
+
+def period(first: str, last: str) -> str:
+    """13–24 Mayıs, or 25 Mayıs – 8 Haziran across months."""
+    start, end = day_name(first), day_name(last)
+    day, month = start.split()
+    return f"{day}–{end}" if month == end.split()[1] else f"{start} – {end}"
+
+
+def decimals(values: list[float], digits: int) -> int:
+    """Up to three decimals so that a small value does not look like 0."""
+    while digits < 3 and any(v != 0 and same(v, 0, digits) for v in values):
+        digits += 1
+    return digits
+
+
+def span(low: float, high: float, digits: int) -> str:
+    """Interval on one side of 0, without its sign."""
+    return "–".join(num(v, digits) for v in sorted((abs(low), abs(high))))
+
+
+def listed(names: list[str]) -> str:
+    return " ve ".join(filter(None, (", ".join(names[:-1]), names[-1])))
 
 
 # --------------------------------------------------------------------------- shared rules
@@ -517,3 +577,126 @@ def statistics(run: dict, setting: dict, confidence: int) -> list[str]:
     values, tail = stats["percentiles"], (100 - confidence) / 200
     cut = round(tail * (len(values) - 1))
     return [*out, say("dist_range", conf=conf, lo=pct(values[cut]), hi=pct(values[-1 - cut]))]
+
+
+# --------------------------------------------------------------------------- statistics tab
+def prediction_error(stats: dict) -> dict:
+    """Sentences for all days together and for every date with an interval."""
+    total, days = stats["overall"], [day for day in stats["days"] if "lo" in day]
+    out = []
+    if "lo" in total:
+        values = {"g": total["days"], "m": signed(total["mean"], 2), "conf": pct(stats["level"], 0)}
+        under, over = (sum(d["lo"] > 0 for d in days), sum(d["hi"] < 0 for d in days))
+        if not total["lo"] <= 0 <= total["hi"]:
+            out.append(say("err_off", dir="az" if total["mean"] > 0 else "fazla", **values))
+        else:
+            out.append(say("err_ok", **values))
+            if under and over:
+                out.append(say("err_days_both", u=under, o=over))
+    return {"all": out, "days": {day["date"]: [error_of_day(day)] for day in days}}
+
+
+def error_of_day(day: dict) -> str:
+    values = {"d": day_name(day["date"]), "m": signed(day["mean"], 2)}
+    if day["lo"] <= 0 <= day["hi"]:
+        return say("err_day_ok", **values)
+    missed, direction = abs(day["mean"]) / 100 * day["n"], "fazla" if day["mean"] > 0 else "az"
+    return say("err_day_off", n=num(day["n"]), k=num(missed), dir=direction, **values)
+
+
+def control(chart: dict) -> list[str]:
+    """Control chart of the daily no-show rate."""
+    days, out = chart["days"], []
+    above, below = (sum(d["p"] > d["p_ucl"] for d in days), sum(d["p"] < d["p_lcl"] for d in days))
+    if above or below:
+        out.append(say("cc_classic_out", n=above + below, u=above, d=below))
+        if all(d["laney_lcl"] <= d["p"] <= d["laney_ucl"] for d in days):
+            out.append(say("cc_laney_in"))
+    if rounded(chart["sigma_z"], 2) > 1:
+        out.append(say("cc_sigma", z=num(chart["sigma_z"], 2)))
+    sides = ((high, list(run)) for high, run in groupby(days, lambda d: d["p"] > chart["p_bar"]))
+    runs = [
+        (high, period(run[0]["date"], run[-1]["date"])) for high, run in sides if run[0]["run8"]
+    ]
+    if len(runs) == 2 and runs[0][0] != runs[1][0]:
+        (falling, first), (_, second) = runs
+        words = ("üstünde", "altında", "düşmüş") if falling else ("altında", "üstünde", "yükselmiş")
+        shift = dict(zip(("sa", "sb", "dir"), words, strict=True))
+        out += [say("cc_shift", a=first, b=second, **shift), say("cc_followup")]
+    return out
+
+
+def rule_effect(effect: dict, decided: dict) -> list[str]:
+    """The selected rule against no rule on the paired room days, then the three rules."""
+    out = [say("ef_none")] if effect["selected"] == "none" else selected_rule(effect)
+    return [*out, *three_rules(effect, decided), say("ef_source", reps=effect["reps"])]
+
+
+def selected_rule(effect: dict) -> list[str]:
+    rule = effect["selected"]
+    name = f"{RULES[rule]} kuralı"
+    title = name[0].upper() + name[1:]
+    diff = {key: effect["metrics"][key][rule]["diff"] for key in METRICS}
+    unchanged = [key for key, d in diff.items() if d["mean"] == d["lo"] == d["hi"] == 0]
+    unsure = [k for k, d in diff.items() if k not in unchanged and d["lo"] <= 0 <= d["hi"]]
+    if len(unchanged) == len(METRICS):
+        return [say("ef_zero", rule=name)]
+    if same(diff["seen"]["mean"], 0) and same(diff["mean_wait"]["mean"], 0):
+        return [say("ef_tiny", rule=name, n=signed(diff["seen"]["mean"], 2))]
+    digits = {key: decimals(list(d.values()), METRICS[key][1]) for key, d in diff.items()}
+    size = {key: num(abs(d["mean"]), digits[key]) for key, d in diff.items()}
+    ranges = {key: span(d["lo"], d["hi"], digits[key]) for key, d in diff.items()}
+    gain, idle, wait, overtime = (diff[key] for key in METRICS)
+    if gain["lo"] > 0 and idle["hi"] < 0 and wait["lo"] > 0 and overtime["hi"] >= 0:
+        values = {"n": size["seen"], "nr": ranges["seen"], "i": size["idle"], "ir": ranges["idle"]}
+        out = [say("ef_good", rule=title, **values)]
+        values = {"w": size["mean_wait"], "wr": ranges["mean_wait"]}
+        if overtime["lo"] > 0:
+            out.append(say("ef_cost", o=size["overtime"], or_=ranges["overtime"], **values))
+        else:
+            out.append(say("ef_cost_wait", **values))
+    else:
+        parts = []
+        for key, d in diff.items():
+            label, _, unit = METRICS[key]
+            mean, low, high = (signed(d[value], digits[key]) for value in ("mean", "lo", "hi"))
+            if key not in unchanged:
+                parts.append(f"{label} {mean}{unit} ({low} … {high})")
+        out = [say("ef_other", rule=title, list="; ".join(parts))]
+    return out + significance(unsure, unchanged, effect["level"])
+
+
+def significance(unsure: list[str], unchanged: list[str], level: float) -> list[str]:
+    def names(keys: list[str]) -> str:
+        return listed([METRICS[key][0] for key in keys])
+
+    out = [say("sig_not", names=names(unsure))] if unsure else [say("sig_all", conf=pct(level, 0))]
+    return [*out, say("sig_same", names=names(unchanged))] if unchanged else out
+
+
+def three_rules(effect: dict, decided: dict) -> list[str]:
+    seen, wait = (
+        {rule: effect["metrics"][key][rule]["diff"]["mean"] for rule in RULES}
+        for key in ("seen", "mean_wait")
+    )
+    if not any(seen.values()):
+        return []
+    order = sorted(RULES, key=seen.get, reverse=True)
+
+    def row(values: dict) -> str:
+        return "; ".join(f"{RULES[rule]} {signed(values[rule], 1)}" for rule in order)
+
+    out = [say("ef_three", reps=effect["reps"], seen=row(seen), wait=row(wait))]
+    # compare only what the rounded numbers show
+    gains, waits = ([rounded(values[rule], 1) for rule in order] for values in (seen, wait))
+    if len(set(gains)) == len(set(waits)) == len(order):
+        slowest = order[waits.index(max(waits))]
+        if waits == sorted(waits, reverse=True):
+            out.append(say("ef_tradeoff"))
+        elif slowest != order[0]:
+            out.append(say("ef_best", a=f"{RULES[order[0]]} kuralı", b=f"{RULES[slowest]} kuralı"))
+    limit = decided["mean_wait_target_min"]
+    over = [RULES[r] for r in order if effect["metrics"]["mean_wait"][r]["mean"] >= limit]
+    if over:
+        return [*out, say("ef_limit_over", lim=limit, names=listed(over))]
+    return [*out, say("ef_limit_ok", lim=limit)]

@@ -300,6 +300,203 @@ def test_days_name_the_extremes_and_the_unchanged_day() -> None:
     assert interpret.days(make_run(days=2, per_day=same), SETTING, DECIDED) == []
 
 
+def error_stats(total: float, *days: float, level: float = 0.95) -> dict:
+    """Prediction error of all days and of one day per value; every interval is ± 1 point."""
+
+    def row(mean: float) -> dict:
+        return {"n": 2000, "mean": mean, "lo": mean - 1, "hi": mean + 1}
+
+    dated = [{"date": f"2016-05-{i + 1:02d}", **row(mean)} for i, mean in enumerate(days)]
+    return {"level": level, "overall": {"days": len(days), **row(total)}, "days": dated}
+
+
+def test_prediction_error_of_all_days_and_of_every_date() -> None:
+    lines = interpret.prediction_error(error_stats(0.02, 0.4, 3.1, -1.92, 1.5, level=0.9))
+
+    assert lines["all"] == [
+        say("err_ok", g=4, m="+0,02", conf="%90"),
+        say("err_days_both", u=2, o=1),
+    ]
+    assert lines["days"] == {
+        "2016-05-01": [say("err_day_ok", d="1 Mayıs", m="+0,40")],
+        "2016-05-02": [say("err_day_off", d="2 Mayıs", n="2.000", k="62", dir="fazla", m="+3,10")],
+        "2016-05-03": [say("err_day_off", d="3 Mayıs", n="2.000", k="38", dir="az", m="−1,92")],
+        "2016-05-04": [say("err_day_off", d="4 Mayıs", n="2.000", k="30", dir="fazla", m="+1,50")],
+    }
+    one_side = interpret.prediction_error(error_stats(0.02, 0.4, 3.1))
+    assert one_side["all"] == [say("err_ok", g=2, m="+0,02", conf="%95")]
+
+
+def test_prediction_error_that_is_off_or_has_no_interval() -> None:
+    # days on both sides do not cancel out when the total is off
+    off = interpret.prediction_error(error_stats(-24.61, -40.0, 5.0))
+    assert off["all"] == [say("err_off", g=2, dir="fazla", m="−24,61", conf="%95")]
+
+    single = {"n": 1, "mean": 40.0}
+    stats = {"level": 0.95, "overall": {"days": 1, **single}, "days": [{"date": "x", **single}]}
+    assert interpret.prediction_error(stats) == {"all": [], "days": {}}
+
+
+def chart(*rates: float, sigma_z: float = 2.23, laney: float = 0.1) -> dict:
+    """Control chart around 20 % with classic limits of ± 3 points, starting on 23 May."""
+    dates = [f"2016-05-{d}" for d in range(23, 32)] + [f"2016-06-{d:02d}" for d in range(1, 20)]
+    high = [rate > 0.2 for rate in rates]
+    days = [
+        {
+            "date": dates[i],
+            "p": rate,
+            "p_lcl": 0.17,
+            "p_ucl": 0.23,
+            "laney_lcl": 0.2 - laney,
+            "laney_ucl": 0.2 + laney,
+            "run8": any(
+                len(set(high[j : j + 8])) == 1 and len(high[j : j + 8]) == 8
+                for j in range(max(0, i - 7), i + 1)
+            ),
+        }
+        for i, rate in enumerate(rates)
+    ]
+    return {"p_bar": 0.2, "sigma_z": sigma_z, "days": days}
+
+
+def test_control_chart_names_the_days_outside_and_the_shift() -> None:
+    falling = interpret.control(chart(*[0.24, 0.21] * 4, *[0.19, 0.16, 0.18, 0.19] * 2))
+
+    assert falling == [
+        say("cc_classic_out", n=6, u=4, d=2),
+        say("cc_laney_in"),
+        say("cc_sigma", z="2,23"),
+        say(
+            "cc_shift",
+            a="23–30 Mayıs",
+            sa="üstünde",
+            b="31 Mayıs – 7 Haziran",
+            sb="altında",
+            dir="düşmüş",
+        ),
+        say("cc_followup"),
+    ]
+    rising = interpret.control(chart(*[0.19] * 8, *[0.21] * 9, sigma_z=1.0))
+    assert rising == [
+        say(
+            "cc_shift",
+            a="23–30 Mayıs",
+            sa="altında",
+            b="31 Mayıs – 8 Haziran",
+            sb="üstünde",
+            dir="yükselmiş",
+        ),
+        say("cc_followup"),
+    ]
+
+
+def test_control_chart_claims_nothing_without_a_clear_shift() -> None:
+    assert interpret.control(chart(*[0.21, 0.19] * 8, sigma_z=0.9)) == []
+    # two long runs on the same side, parted by a short one
+    assert interpret.control(chart(*[0.21] * 8, 0.19, *[0.21] * 8, sigma_z=0.9)) == []
+    outside = interpret.control(chart(0.24, 0.2, sigma_z=0.9, laney=0.03))
+    assert outside == [say("cc_classic_out", n=1, u=1, d=0)]
+
+
+USUAL = {  # difference to no rule per room and day, and half of its interval
+    "threshold": {
+        "seen": (7.9, 0.2),
+        "idle": (-77, 2),
+        "mean_wait": (4.7, 0.2),
+        "overtime": (0.7, 0.2),
+    },
+    "cost": {"seen": (5.6, 0.2), "idle": (-56, 2), "mean_wait": (3.1, 0.2), "overtime": (0.2, 0.3)},
+    "ev": {"seen": (9.5, 0.2), "idle": (-96, 2), "mean_wait": (8.6, 0.3), "overtime": (4.7, 0.7)},
+}
+
+
+def effect(selected: str = "threshold", **changes) -> list[str]:
+    """Sentences of the rule effect; `changes` holds other differences per rule."""
+    rules = {rule: {**diffs, **changes.get(rule, {})} for rule, diffs in USUAL.items()}
+    metrics = {
+        key: {
+            rule: {
+                "mean": 1.4 + diffs[key][0],
+                "diff": {
+                    "mean": diffs[key][0],
+                    "lo": diffs[key][0] - diffs[key][1],
+                    "hi": diffs[key][0] + diffs[key][1],
+                },
+            }
+            for rule, diffs in rules.items()
+        }
+        for key in interpret.METRICS
+    }
+    answer = {"selected": selected, "reps": 500, "level": 0.95, "metrics": metrics}
+    return interpret.rule_effect(answer, DECIDED)
+
+
+SOURCE = say("ef_source", reps=500)
+THREE = [
+    say(
+        "ef_three",
+        reps=500,
+        seen="havayolu +9,5; eşik +7,9; maliyet +5,6",
+        wait="havayolu +8,6; eşik +4,7; maliyet +3,1",
+    ),
+    say("ef_tradeoff"),
+    say("ef_limit_ok", lim=15),
+]
+
+
+def test_rule_effect_names_the_gain_and_its_price() -> None:
+    gain = say("ef_good", rule="Eşik kuralı", n="7,9", nr="7,7–8,1", i="77", ir="75–79")
+    price = say("ef_cost", w="4,7", wr="4,5–4,9", o="0,7", or_="0,5–0,9")
+    assert effect() == [gain, price, say("sig_all", conf="%95"), *THREE, SOURCE]
+
+    # an overtime difference that may be chance is left out of the price
+    gain = say("ef_good", rule="Maliyet kuralı", n="5,6", nr="5,4–5,8", i="56", ir="54–58")
+    price = say("ef_cost_wait", w="3,1", wr="2,9–3,3")
+    unsure = say("sig_not", names="mesai aşımı")
+    assert effect("cost") == [gain, price, unsure, *THREE, SOURCE]
+    # a clear difference never shows an interval that starts at 0
+    price = say("ef_cost", w="4,7", wr="4,5–4,9", o="0,12", or_="0,03–0,21")
+    assert effect(threshold={"overtime": (0.12, 0.09)})[1] == price
+    assert effect("none") == [say("ef_none"), *THREE, SOURCE]
+
+
+def test_rule_effect_in_another_direction_lists_every_difference() -> None:
+    other = {"seen": (-1.1, 0.2), "idle": (0, 2), "overtime": (0, 0)}
+
+    lines = effect(threshold=other)
+
+    listed = "görülen hasta −1,1 (−1,3 … −0,9); boş oda süresi 0 dakika (−2 … +2); "
+    listed += "ortalama bekleme +4,7 dakika (+4,5 … +4,9)"
+    assert lines[:3] == [
+        say("ef_other", rule="Eşik kuralı", list=listed),
+        say("sig_not", names="boş oda süresi"),
+        say("sig_same", names="mesai aşımı"),
+    ]
+
+
+def test_rule_effect_of_a_rule_that_hardly_changes_anything() -> None:
+    nothing = dict.fromkeys(interpret.METRICS, (0, 0))
+    tiny = {**nothing, "seen": (0.01, 0.01)}
+
+    assert effect(threshold=nothing)[0] == say("ef_zero", rule="eşik kuralı")
+    assert effect(threshold=tiny)[0] == say("ef_tiny", rule="eşik kuralı", n="+0,01")
+    unchanged = dict.fromkeys(USUAL, nothing)
+    assert effect(**unchanged) == [say("ef_zero", rule="eşik kuralı"), SOURCE]
+
+
+def test_three_rules_are_compared_by_the_numbers_on_the_screen() -> None:
+    slow = effect(threshold={"mean_wait": (14.0, 0.2)})
+    assert slow[4:6] == [
+        say("ef_best", a="havayolu kuralı", b="eşik kuralı"),
+        say("ef_limit_over", lim=15, names="eşik"),
+    ]
+    both = {rule: {"mean_wait": (wait, 0.2)} for rule, wait in (("threshold", 14), ("ev", 20))}
+    assert effect(**both)[5] == say("ef_limit_over", lim=15, names="havayolu ve eşik")
+    # no order when two rules look the same, or when one rule leads in both and the others swap
+    for change in ({"seen": (9.52, 0.2)}, {"mean_wait": (2.0, 0.2)}):
+        assert effect(threshold=change)[4] == say("ef_limit_ok", lim=15)
+
+
 def test_page_offers_the_levels_and_the_names_of_the_sentences() -> None:
     levels = re.search(r'<select id="alpha">(.*?)</select>', PAGE)[1]
     alphas = [float(value) for value in re.findall(r'value="([\d.]+)"', levels)]

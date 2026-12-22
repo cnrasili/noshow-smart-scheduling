@@ -139,6 +139,12 @@ def test_calibration_level_widens_the_interval_and_rejects_other_levels(
         assert day["hi"] - day["mean"] == pytest.approx(
             stats.t.ppf(1 - (1 - float(level)) / 2, day["df"]) * day["se"]
         )
+        texts = body["interpretation"]
+        assert (
+            texts["all"][0].startswith("2 günün toplamında") and f"%{level[2:]}" in texts["all"][0]
+        )
+        assert list(texts["days"]) == ["2016-01-04"]  # the other day has no interval
+        assert isinstance(texts["control"], list)
     assert widths["0.90"] < widths["0.95"] < widths["0.99"]
     assert app_module.calibration_response("0.80")[0] == 400
 
@@ -316,6 +322,7 @@ def test_rule_effect_ignores_rounding_noise(app_module, data, monkeypatch) -> No
     for metric in result["metrics"].values():
         assert metric["threshold"]["diff"] == {"mean": 0.0, "lo": 0.0, "hi": 0.0}
         assert not any(metric["none"]["density"])
+    assert result["interpretation"][0] == "Bu ayarda eşik kuralı hiçbir ölçütü değiştirmiyor."
 
 
 def test_rule_effect_pairs_each_rule_with_the_same_baseline(app_module, data, monkeypatch) -> None:
@@ -339,6 +346,9 @@ def test_rule_effect_pairs_each_rule_with_the_same_baseline(app_module, data, mo
             assert len(series[kind]["density"]) == 40
             assert min(series[kind]["density"]) >= 0
     assert result["metrics"]["mean_wait"]["grid"][0] == 0.0  # waits cannot be negative
+    gain = f"{result['metrics']['seen']['threshold']['diff']['mean']:.1f}".replace(".", ",")
+    assert any(f"eşik +{gain}" in line for line in result["interpretation"])
+    json.dumps(result)  # the screen receives this as JSON
 
 
 def paired_results(app_module, replications: int = 50) -> pd.DataFrame:
