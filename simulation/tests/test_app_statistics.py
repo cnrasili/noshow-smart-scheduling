@@ -67,6 +67,26 @@ def replication_config(rule: dict, n_slots: int = 40) -> dict:
 THRESHOLD_RULE = {"type": "threshold", "threshold": 0.3, "max_per_slot": 2}
 
 
+def test_random_forest_risks_come_from_the_decided_model(app_module, monkeypatch, tmp_path) -> None:
+    every, decided = tmp_path / "every.csv", tmp_path / "decided.csv"
+    frame = pd.DataFrame({"AppointmentID": [7, 8], "y": [0, 1]})
+    frame[["ScheduledDay", "AppointmentDay"]] = "2016-01-04"
+    frame[app_module.RISK_COLUMNS] = 0.5
+    frame.to_csv(every, index=False)
+    monkeypatch.setattr(app_module, "RISKS", every)
+    monkeypatch.setattr(app_module, "DECIDED_RISKS", decided)
+    monkeypatch.setattr(app_module, "_pool", None)
+
+    with pytest.raises(SystemExit, match="Run ml/apply_decisions.py first"):
+        app_module.pool()
+    pd.DataFrame({"AppointmentID": [8], "p": [0.2]}).to_csv(decided, index=False)
+    with pytest.raises(SystemExit, match="does not cover every appointment"):
+        app_module.pool()
+    pd.DataFrame({"AppointmentID": [8, 7], "p": [0.2, 0.1]}).to_csv(decided, index=False)
+    assert app_module.pool()["p"].tolist() == [0.1, 0.2]
+    assert app_module.pool()["p_lr"].tolist() == [0.5, 0.5]
+
+
 def test_prediction_stats_summarise_every_source(app_module, data) -> None:
     day = data[data["AppointmentDay"] == DAY]
 
