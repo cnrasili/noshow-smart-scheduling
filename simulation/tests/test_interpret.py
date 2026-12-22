@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import re
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -110,7 +111,10 @@ def result(run: dict, **setting) -> tuple[list[str], list[str]]:
 
 def test_numbers_have_the_turkish_format() -> None:
     assert interpret.num(17441) == "17.441"
-    assert interpret.num(5992.25, 1) == "5.992,3"  # halves go up, as on the page
+    # halves go up by the written number (toLocaleString), a Decimal by its binary value (toFixed)
+    assert interpret.num(5992.25, 1) == "5.992,3"
+    assert interpret.num(35.15, 1) == "35,2" and interpret.num(Decimal(35.15), 1) == "35,1"
+    assert interpret.share_of(23, 80) == "%28,8"  # 100 * (23 / 80) is a little less than 28.75
     assert interpret.num(-0.2, 2) == "−0,20"
     assert interpret.num(-0.04, 1) == "0,0"
     assert interpret.signed(0.024, 2) == "+0,02"
@@ -454,6 +458,8 @@ def test_rule_effect_names_the_gain_and_its_price() -> None:
     price = say("ef_cost_wait", w="3,1", wr="2,9–3,3")
     unsure = say("sig_not", names="mesai aşımı")
     assert effect("cost") == [gain, price, unsure, *THREE, SOURCE]
+    # the tiles of the chart show 7.85 as 7,8
+    assert "ortalama 7,8 hasta" in effect(threshold={"seen": (7.85, 0.2)})[0]
     # a clear difference never shows an interval that starts at 0
     price = say("ef_cost", w="4,7", wr="4,5–4,9", o="0,12", or_="0,03–0,21")
     assert effect(threshold={"overtime": (0.12, 0.09)})[1] == price

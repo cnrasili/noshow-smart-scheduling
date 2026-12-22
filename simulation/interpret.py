@@ -161,8 +161,13 @@ def say(key: str, **values) -> str:
 
 
 # --------------------------------------------------------------------------- number formats of the screen
-def rounded(x: float, digits: int) -> Decimal:
-    return Decimal(float(x)).quantize(Decimal(1).scaleb(-digits), ROUND_HALF_UP)
+def rounded(x: float | Decimal, digits: int) -> Decimal:
+    """Half up on the written number, as toLocaleString does on the page.
+
+    A Decimal made from a float keeps the binary value and so rounds as toFixed does.
+    """
+    value = x if isinstance(x, Decimal) else Decimal(repr(float(x)))
+    return value.quantize(Decimal(1).scaleb(-digits), ROUND_HALF_UP)
 
 
 def num(x: float, digits: int = 0) -> str:
@@ -187,6 +192,11 @@ def same(a: float, b: float, digits: int = 1) -> bool:
 
 def ratio(part: float, whole: float) -> float:
     return part / whole if whole else 0.0
+
+
+def share_of(part: float, whole: float) -> str:
+    """Multiplied first, as on the page, so that halves round alike."""
+    return "%" + num(100 * part / whole if whole else 0, 1)
 
 
 def day_name(iso_date: str) -> str:
@@ -391,7 +401,7 @@ def patient_lines(base: dict, rule: dict, who: str, period: str) -> list[str]:
     out = []
     gain, placed = rule["seen"] - base["seen"], base["noslot"] - rule["noslot"]
     if gain:
-        share = pct(ratio(abs(gain), base["seen"]))
+        share = share_of(abs(gain), base["seen"])
         key = "gain_more" if gain > 0 else "gain_fewer"
         out.append(say(key, who=who, period=period, n=num(abs(gain)), p=share))
     if placed > 0 and rule["noslot"]:
@@ -419,7 +429,7 @@ def time_lines(base: dict, rule: dict, decided: dict) -> list[str]:
     if same(old, new):
         out.append(say("idle_same", k=num(new, 1)))
     else:
-        share, direction = pct(ratio(abs(new - old), old)), "azalış" if new < old else "artış"
+        share, direction = share_of(abs(new - old), old), "azalış" if new < old else "artış"
         line = say("idle", b=num(old, 1), k=num(new, 1), p=share, dir=direction)
         out.append(line + per_room("idle_h", 0))
     old, new = base["wait"], rule["wait"]
@@ -532,7 +542,8 @@ def days(run: dict, setting: dict, decided: dict) -> list[str]:
     if len(more) > 1:
         low, high = more[0], more[-1]
         ends = {"hi": day_name(high["iso_date"]), "lo": day_name(low["iso_date"])}
-        out.append(say("days_range", hp=pct(growth(high)), lp=pct(growth(low)), **ends))
+        shares = [share_of(gain(day), day["baseline"]["seen"]) for day in (high, low)]
+        out.append(say("days_range", hp=shares[0], lp=shares[1], **ends))
     top = max(per_day, key=lambda day: day["rule"]["wait"])
     over = sum(day["rule"]["wait"] >= mean_limit for day in per_day)
     worst = {"d": day_name(top["iso_date"]), "w": num(top["rule"]["wait"], 1)}
@@ -626,6 +637,11 @@ def control(chart: dict) -> list[str]:
     return out
 
 
+def paired_diff(effect: dict, key: str, rule: str) -> dict[str, Decimal]:
+    """Difference to no rule; the tiles of this chart round with toFixed."""
+    return {name: Decimal(v) for name, v in effect["metrics"][key][rule]["diff"].items()}
+
+
 def rule_effect(effect: dict, decided: dict) -> list[str]:
     """The selected rule against no rule on the paired room days, then the three rules."""
     out = [say("ef_none")] if effect["selected"] == "none" else selected_rule(effect)
@@ -636,7 +652,7 @@ def selected_rule(effect: dict) -> list[str]:
     rule = effect["selected"]
     name = f"{RULES[rule]} kuralı"
     title = name[0].upper() + name[1:]
-    diff = {key: effect["metrics"][key][rule]["diff"] for key in METRICS}
+    diff = {key: paired_diff(effect, key, rule) for key in METRICS}
     unchanged = [key for key, d in diff.items() if d["mean"] == d["lo"] == d["hi"] == 0]
     unsure = [k for k, d in diff.items() if k not in unchanged and d["lo"] <= 0 <= d["hi"]]
     if len(unchanged) == len(METRICS):
@@ -676,7 +692,7 @@ def significance(unsure: list[str], unchanged: list[str], level: float) -> list[
 
 def three_rules(effect: dict, decided: dict) -> list[str]:
     seen, wait = (
-        {rule: effect["metrics"][key][rule]["diff"]["mean"] for rule in RULES}
+        {rule: paired_diff(effect, key, rule)["mean"] for rule in RULES}
         for key in ("seen", "mean_wait")
     )
     if not any(seen.values()):
