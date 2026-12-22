@@ -206,6 +206,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 <div class="card new-card"><h2 class="new-red">Model Kalibrasyon Kontrolü: tahmin edilen risk ve gerçek gelmeme oranı</h2>
 <div class="st-seg" role="tablist"><button id="kcRF" class="on" type="button">Rastgele orman</button><button id="kcLR" type="button">Lojistik regresyon (karşılaştırma)</button></div>
 <div id="kcKp" class="st-kp"></div>
+<div class="interp" id="inCheck" hidden><h3>Yorum</h3><ul></ul></div>
 <div id="kcChart"></div>
 <div id="kcAlert"></div>
 <div id="kcTable" style="overflow-x:auto"></div>
@@ -357,7 +358,7 @@ async function kcLoad(src){KC.source=src;$('kcRF').classList.toggle('on',src==='
 function kcDraw(D){const pc=v=>'%'+(v*100).toFixed(1).replace('.',','),c2=v=>v.toFixed(2).replace('.',','),Lm=D.limits;
   const cs=getComputedStyle(document.body),ink=cs.getPropertyValue('--ink').trim()||'#12303a',mute=cs.getPropertyValue('--mute').trim()||'#5d7882',line=cs.getPropertyValue('--line').trim()||'#d6e6eb',red=cs.getPropertyValue('--new').trim()||'#dc2626';
   const col=KC.source==='rf'?'#2563eb':'#78716c',G=D.groups;
-  $('kcKp').innerHTML=`<div><small>Ortalama kalibrasyon hatası (ECE)</small><b>${c2(D.ece)} puan</b></div><div><small>Eğim (ideal 1)</small><b>${c2(D.slope)}</b></div><div><small>Sabit terim (ideal 0)</small><b>${(D.intercept>=0?'+':'−')+Math.abs(D.intercept).toFixed(3).replace('.',',')}</b></div><div><small>Brier skoru</small><b>${D.brier.toFixed(4).replace('.',',')}</b></div><div><small>Randevu / grup</small><b>${n0(D.n)} / ${G.length}</b></div>`;
+  $('kcKp').innerHTML=`<div><small>Ortalama kalibrasyon hatası (ECE)</small><b>${c2(D.ece)} puan</b></div><div><small>Eğim (ideal 1)</small><b>${c2(D.slope)}</b></div><div><small>Sabit terim (ideal 0)</small><b>${(D.intercept>=0?'+':'−')+Math.abs(D.intercept).toFixed(3).replace('.',',')}</b></div><div><small>Brier skoru</small><b>${D.brier.toFixed(4).replace('.',',')}</b></div><div><small>Randevu / grup</small><b>${n0(D.n)} / ${G.length}</b></div>`;showLines('inCheck',D.interpretation);
   const top=Math.max(0.45,Math.ceil(Math.max(...G.map(g=>Math.max(g.hi,g.predicted)))*20)/20),W=560,H=460,L=56,Rr=14,T=14,B=48,w=W-L-Rr,h=H-T-B,X=v=>L+v/top*w,Y=v=>T+h-v/top*h;
   let g='';for(let v=0;v<=top+1e-9;v+=0.05){g+=`<line x1="${L}" x2="${W-Rr}" y1="${Y(v)}" y2="${Y(v)}" stroke="${line}"/><line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${T+h}" stroke="${line}" opacity=".5"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="${mute}">%${Math.round(v*100)}</text><text x="${X(v)}" y="${T+h+16}" text-anchor="middle" font-size="11" fill="${mute}">%${Math.round(v*100)}</text>`;}
   g+=`<line x1="${X(0)}" y1="${Y(0)}" x2="${X(top)}" y2="${Y(top)}" stroke="${mute}" stroke-width="1.5" stroke-dasharray="6 4"/>`;
@@ -750,7 +751,7 @@ function step2(P){const top=prim(P).reduce((a,b)=>(b.need_R||0)>(a.need_R||0)?b:
   `<div style="margin-top:4px">Gereken tur sayısı = en büyüğü (en az ${P.k0}) = <b class="rp-red">${n0(P.R)} tur</b>${P.R>P.k0?` (${top.label.toLowerCase()} belirliyor)`:''}.${P.capped?` Hesap ${n0(P.need_R)} tur verdi; üst sınır ${n0(P.R)}.`:''} Pilot turlar sayılır${P.R>P.check?`. Pilot gürültüyü kabaca ölçtüğü için sayı, ${n0(P.check)} turdan sonra bütün turlarla yeniden hesaplanır.`:`; ${n0(Math.max(0,P.R-P.k0))} tur daha çalışır.${P.R>P.k0?' Gürültü yine de hedefin üstünde kalırsa tur eklenir.':''}`}</div></div>`;}
 function step3(R){const conf=100*(1-R.alpha_used),c=R.cfg;
   let h=`<div class="rp-kp">`+prim(R).map(m=>`<div><small>${m.label} farkı</small><b>${sg(m.diff,dig(m.key))}</b><small>%${fmt(conf,1)} GA ${sg(m.lo,dig(m.key))} … ${sg(m.hi,dig(m.key))}</small></div>`).join('')+
-   `<div><small>Kriter: h<sub>MC</sub> ≤ ${fmt(R.gamma,2)} · h<sub>veri</sub></small><b class="${R.criterion_met?'ok':'no'}">${R.criterion_met?'Sağlandı':'Sağlanmadı'}</b><small>${R.criterion_met?`3 ölçütün hepsinde, ${n0(R.R)} turda`:`${n0(R.R)} tur yetmedi; daha büyük γ seçin`}</small></div></div>`;
+   `<div><small>Kriter: h<sub>MC</sub> ≤ ${fmt(R.gamma,2)} · h<sub>veri</sub></small><b class="${R.criterion_met?'ok':'no'}">${R.criterion_met?'Sağlandı':'Sağlanmadı'}</b><small>${R.criterion_met?`3 ölçütün hepsinde, ${n0(R.R)} turda`:`${n0(R.R)} tur yetmedi; daha büyük γ seçin`}</small></div></div><div class="interp" id="inTest" hidden><h3>Yorum</h3><ul></ul></div>`;
   h+=`<div class="rp-tab"><table><thead><tr><th>KPI (seans başına)</th><th>Kural yok</th><th>Kural</th><th>Fark</th><th>%${fmt(conf,1)} GA (${n0(R.G)} gün kümeli)</th><th>Simülasyon gürültüsü h<sub>MC</sub></th><th>h<sub>MC</sub> / h<sub>veri</sub></th></tr></thead><tbody>`+
    R.metrics.map(m=>{const d=dig(m.key);return `<tr><td>${m.primary?'<b>'+m.label+'</b>':m.label}</td><td>${fmt(m.base_mean,d)}</td><td>${fmt(m.rule_mean,d)}</td><td>${sg(m.diff,d)}</td><td>${sg(m.lo,d)} … ${sg(m.hi,d)}</td><td>±${fmt(m.h_mc,3)}</td><td class="${m.primary?(m.ok?'ok':'no'):''}">${m.ratio==null?'–':'%'+fmt(100*m.ratio,1)}</td></tr>`}).join('')+'</tbody></table></div>';
   h+='<div class="rp-charts">'+prim(R).map(chart).join('')+'</div>';
@@ -785,7 +786,7 @@ function steps(now){if(!S)return;
   if(shown<1&&S.plan){shown=1;$('repS1').innerHTML=step1(S.plan);badge(1,'ok');badge(2,'on');}
   if(shown===1){$('repMsg').textContent='Gereken tur sayısı hesaplanıyor…';if(A.p>=PB-0.002){shown=2;$('repS2').innerHTML=step2(S.plan);badge(2,'ok');badge(3,'on');}}
   if(shown===2){$('repMsg').textContent=`Test turları · tur ${Math.min(S.R,S.done+1)} / ${n0(S.R)}${S.R===S.plan.R?'':' · sayı yeniden hesaplandı'}`;
-    if(S.state==='done'&&A.p>=0.995){shown=3;badge(3,'ok');$('repS3').innerHTML=step3(last);busy(false);$('repCsv').hidden=false;
+    if(S.state==='done'&&A.p>=0.995){shown=3;badge(3,'ok');$('repS3').innerHTML=step3(last);showLines('inTest',last.interpretation);busy(false);$('repCsv').hidden=false;
       $('repMsg').textContent=`Tamamlandı · ${n0(last.R)} tur × ${n0(last.sessions)} seans, ${fmt(last.seconds,0)} sn.`;}}}
 const A=(()=>{const L1=13,L2=13,UA=11,FA=11,TORSO=19,HIP0=-27;
  const v=(x,y)=>({x,y}),add=(a,b)=>v(a.x+b.x,a.y+b.y),mul=(a,k)=>v(a.x*k,a.y*k),sub=(a,b)=>v(a.x-b.x,a.y-b.y),P=p=>p.x.toFixed(2)+','+p.y.toFixed(2),at=(id,k,val)=>$(id).setAttribute(k,val);
