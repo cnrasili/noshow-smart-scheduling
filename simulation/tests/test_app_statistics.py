@@ -81,7 +81,10 @@ def test_prediction_stats_summarise_every_source(app_module, data) -> None:
         assert source["sd"] == pytest.approx(day[column].std(ddof=1))
         assert source["auc"] == pytest.approx(roc_auc_score(day["y"], day[column]))
         assert source["diff_mean"] == pytest.approx(day["y"].mean() - day[column].mean())
-        assert source["diff_sd"] == pytest.approx((day["y"] - day[column]).std(ddof=1))
+        assert source["diff_se"] == pytest.approx((day["y"] - day[column]).sem())
+    assert result["days"] == 1
+    assert result["observed_se"] == pytest.approx(day["y"].sem())
+    assert result["critical"][95] == pytest.approx(stats.norm.ppf(0.975))
     assert len(result["bins"]) == 41
     assert sum(result["hist_show"]) == (day["y"] == 0).sum()
     assert sum(result["hist_noshow"]) == (day["y"] == 1).sum()
@@ -94,12 +97,32 @@ def test_prediction_stats_summarise_every_source(app_module, data) -> None:
     assert percentiles[-1] == pytest.approx(day["p_lr"].max())
 
 
+def test_prediction_stats_of_several_days_treat_the_days_as_clusters(app_module, data) -> None:
+    result = app_module.prediction_stats([DAY, SINGLE_DAY], "p")
+
+    assert result["days"] == 2
+    source = result["sources"]["rf"]
+    err = data["y"] - data["p"]
+    assert source["diff_se"] != pytest.approx(err.sem())
+    assert list(result["critical"]) == list(app_module.interpret.CONFIDENCE)
+    for confidence, critical in result["critical"].items():
+        assert critical == pytest.approx(stats.t.ppf(0.5 + confidence / 200, 1))
+        # the statistics tab shows the same interval in percentage points
+        overall = app_module.calibration_stats("p", level=confidence / 100)["overall"]
+        half = critical * source["diff_se"]
+        assert 100 * (source["diff_mean"] - half) == pytest.approx(overall["lo"])
+        assert 100 * (source["diff_mean"] + half) == pytest.approx(overall["hi"])
+    residual = data["y"] - data["y"].mean()
+    by_day = residual.groupby(data["AppointmentDay"]).sum()
+    assert result["observed_se"] == pytest.approx(np.sqrt(2 * (by_day**2).sum()) / len(data))
+
+
 def test_prediction_stats_of_one_appointment_have_no_spread(app_module, data) -> None:
     source = app_module.prediction_stats([SINGLE_DAY], "p")["sources"]["rf"]
 
     assert source["n"] == 1
     assert source["sd"] == 0.0
-    assert source["diff_sd"] == 0.0
+    assert source["diff_se"] == 0.0
     assert source["auc"] is None
 
 

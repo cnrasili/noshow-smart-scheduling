@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from decimal import ROUND_HALF_UP, Decimal
 from itertools import groupby
-from statistics import NormalDist
 
 CONFIDENCE = (99, 95, 90, 80)  # choices of the statistics card's significance list
 MONTHS = "Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık".split()
@@ -317,10 +316,10 @@ def outcome(plan: dict, prefix: str) -> str:
     return ", ".join(say(f"{prefix}_{key}", x=num(n)) for key, n in counts.items() if n)
 
 
-def average_error(source: dict, confidence: int) -> tuple[str, float, float]:
+def average_error(stats: dict, key: str, confidence: int) -> tuple[str, float, float]:
     """Verdict and interval of observed minus predicted, as on the statistics card."""
-    z = NormalDist().inv_cdf(0.5 + confidence / 200)
-    half = z * source["diff_sd"] / source["n"] ** 0.5
+    source = stats["sources"][key]
+    half = stats["critical"][confidence] * source["diff_se"]
     low, high = source["diff_mean"] - half, source["diff_mean"] + half
     return "over" if high < 0 else "under" if low > 0 else "right", low, high
 
@@ -385,7 +384,7 @@ def risk_estimate(run: dict, setting: dict, confidence: int) -> list[str]:
         out.append(
             say("auc", auc=auc, share=pct(risk["auc"])) if useful else say("auc_chance", auc=auc)
         )
-    level, _, _ = average_error(run["stats"]["sources"][setting["risk"]], confidence)
+    level, _, _ = average_error(run["stats"], setting["risk"], confidence)
     predicted, observed = pct(risk["mean_risk"]), pct(risk["no_show_rate"])
     none_reached = rule == "threshold" and not risk["flagged_share"]
     if level != "right":
@@ -616,7 +615,7 @@ def days(run: dict, setting: dict, decided: dict) -> list[str]:
 def statistics(run: dict, setting: dict, confidence: int) -> list[str]:
     stats, conf = run["stats"], f"%{confidence}"
     sources, chosen = stats["sources"], stats["sources"][setting["risk"]]
-    level, low, high = average_error(chosen, confidence)
+    level, low, high = average_error(stats, setting["risk"], confidence)
     # an interval without 0 must not end in 0,00
     digits = 2 if level == "right" else decimals([100 * low, 100 * high], 2)
     points = {"m": chosen["diff_mean"], "lo": low, "hi": high}
@@ -629,7 +628,7 @@ def statistics(run: dict, setting: dict, confidence: int) -> list[str]:
             for key, source in sources.items()
             if chosen["auc"] is not None
             and source["auc"] < chosen["auc"]
-            and average_error(source, confidence)[0] == "right"
+            and average_error(stats, key, confidence)[0] == "right"
         ]
         if worse:
             auc, name = min(worse)

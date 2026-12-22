@@ -71,8 +71,8 @@ WITH_RULE = {
 }
 
 
-def source(auc: float, error: float = 0.0, sd: float = 0.4, n: int = 10_000) -> dict:
-    return {"auc": auc, "diff_mean": error, "diff_sd": sd, "n": n}
+def source(auc: float, error: float = 0.0) -> dict:
+    return {"auc": auc, "diff_mean": error, "diff_se": 0.004}
 
 
 def make_run(rule: dict | None = None, base: dict | None = None, **values) -> dict:
@@ -97,6 +97,7 @@ def make_run(rule: dict | None = None, base: dict | None = None, **values) -> di
                 "r2": source(0.496),
                 "paper": source(0.45, -0.246),
             },
+            "critical": {99: 2.575829, 95: 1.959964, 90: 1.644854, 80: 1.281552},
             "mean_show": 0.181,
             "mean_noshow": 0.282,
             "percentiles": [i / 400 for i in range(401)],

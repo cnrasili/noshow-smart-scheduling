@@ -620,22 +620,17 @@ function renderOverview(){const c=R.cfg,rl=c.rule,tp=c.template;
     document.querySelectorAll('#dtable tr.clk').forEach(tr=>tr.onclick=()=>{$('day').value=tr.dataset.day;run();});}
   else{recSess=-1;page=0;applyFilter();}}
 /* ---------- statistics: confidence intervals and distribution ---------- */
-// Inverse standard normal CDF (Acklam's approximation, relative error < 1.2e-9)
-function normInv(p){const a=[-39.69683028665376,220.9460984245205,-275.9285104469687,138.357751867269,-30.66479806614716,2.506628277459239],b=[-54.47609879822406,161.5858368580409,-155.6989798598866,66.80131188771972,-13.28068155211154],c=[-.007784894002430293,-.3223964580411365,-2.400758277161838,-2.549732539343734,4.374664141464968,2.938163982698783],d=[.007784695709041462,.3224671290700398,2.445134137142996,3.754408661907416],pl=.02425;
-  if(p<pl){const q=Math.sqrt(-2*Math.log(p));return(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);}
-  if(p>1-pl){const q=Math.sqrt(-2*Math.log(1-p));return-(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);}
-  const q=p-.5,r=q*q;return(((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);}
 // Wilson score interval for a proportion
 function wilson(k,n,z){if(!n)return[0,0];const ph=k/n,den=1+z*z/n,mid=(ph+z*z/(2*n))/den,h=z*Math.sqrt(ph*(1-ph)/n+z*z/(4*n*n))/den;return[Math.max(0,mid-h),Math.min(1,mid+h)];}
 const pct=(x,d=1)=>'%'+(x*100).toLocaleString('tr-TR',{minimumFractionDigits:d,maximumFractionDigits:d});
 function pctl(arr,q){if(!arr.length)return 0;const pos=q*(arr.length-1),i=Math.floor(pos),f=pos-i;return i+1<arr.length?arr[i]+(arr[i+1]-arr[i])*f:arr[i];}
 function renderStats(){const S=R.stats;if(!S){$('statsCard').hidden=true;return;}$('statsCard').hidden=false;
-  const alpha=Number($('alpha').value),conf=Math.round((1-alpha)*100),z=normInv(1-alpha/2),sel=R.cfg.risk;
+  const alpha=Number($('alpha').value),conf=Math.round((1-alpha)*100),crit=S.critical[conf],many=S.days>1,sel=R.cfg.risk;
   showLines('inRisk',R.interpretation.risk[conf]);showLines('inStats',R.interpretation.statistics[conf]);
-  const src=S.sources[sel],n=src.n,obs=src.observed/n,obsCI=wilson(src.observed,n,z);
-  // calibration-in-the-large: paired difference d = y - p per appointment, CI = mean(d) ± z·sd(d)/√n
+  const src=S.sources[sel],n=src.n,obs=src.observed/n,obsCI=many?[obs-crit*S.observed_se,obs+crit*S.observed_se]:wilson(src.observed,n,crit);
+  // calibration-in-the-large: paired difference d = y - p per appointment; several days are clusters
   const pp=(x,d=2)=>(x>0?'+':x<0?'−':'')+Math.abs(x*100).toLocaleString('tr-TR',{minimumFractionDigits:d,maximumFractionDigits:d});
-  const rows=Object.keys(RISKIDX).map(k=>{const s=S.sources[k],h=z*s.diff_sd/Math.sqrt(s.n);return{key:k,label:SRC_TR[k],m:s.diff_mean,lo:s.diff_mean-h,hi:s.diff_mean+h,pred:s.mean};});
+  const rows=Object.keys(RISKIDX).map(k=>{const s=S.sources[k],h=crit*s.diff_se;return{key:k,label:SRC_TR[k],m:s.diff_mean,lo:s.diff_mean-h,hi:s.diff_mean+h,pred:s.mean};});
   // x range: around 0 and every interval except the paper-style classifier (trained on rebalanced
   // data, so far off by design) unless it is selected; an interval outside the range is drawn as an arrow at the edge
   const inRange=rows.filter(r=>r.key!=='paper'||r.key===sel);
@@ -654,8 +649,8 @@ function renderStats(){const S=R.stats;if(!S){$('statsCard').hidden=true;return;
     svg+=`<circle cx="${X(r.m)}" cy="${y}" r="5" fill="${col}">${tip}</circle>`;});
   $('ciChart').innerHTML=svg+'</svg>';
   const sRow=rows.find(r=>r.key===sel),covers=sRow.lo<=0&&sRow.hi>=0;
-  $('ciNote').innerHTML=`Ortalamada kalibrasyon (calibration-in-the-large): her randevu için d = gerçek (gelmedi = 1, geldi = 0) − tahmin edilen olasılık; her satır d'nin ortalaması ve %${conf} güven aralığıdır (α = ${String(alpha).replace('.',',')}, z = ${z.toFixed(3).replace('.',',')}; ortalama(d) ± z·s<sub>d</sub>/√n, n = ${n0(n)}). Kesikli çizgi 0: tahmin ve gerçek oran eşit. Gerçek gelmeme oranı ${pct(obs,2)} (Wilson aralığı: ${pct(obsCI[0],2)} – ${pct(obsCI[1],2)}). `+
-    `<b>${SRC_TR[sel]}</b>: tahmin ${pct(sRow.pred,2)}, fark ${pp(sRow.m)} puan [${pp(sRow.lo)} ; ${pp(sRow.hi)}] · ${covers?'aralık 0\'ı kapsıyor, ortalamada kalibre.':'aralık 0\'ı kapsamıyor, ortalamada gelmemeyi '+(sRow.m<0?'fazla':'az')+' tahmin ediyor.'} Aynı hasta birden çok randevuda yer alabildiği için aralık biraz dar olabilir.`;
+  $('ciNote').innerHTML=`Ortalamada kalibrasyon (calibration-in-the-large): her randevu için d = gerçek (gelmedi = 1, geldi = 0) − tahmin edilen olasılık; her satır d'nin ortalaması ve %${conf} güven aralığıdır (α = ${String(alpha).replace('.',',')}, ${many?'t':'z'} = ${crit.toFixed(3).replace('.',',')}; ortalama(d) ± ${many?`t·s, s: her günü bir küme sayan standart hata (CR1), ${S.days} gün`:'z·s<sub>d</sub>/√n'}, n = ${n0(n)}). Kesikli çizgi 0: tahmin ve gerçek oran eşit. Gerçek gelmeme oranı ${pct(obs,2)} (${many?'gün kümeli aralık':'Wilson aralığı'}: ${pct(obsCI[0],2)} – ${pct(obsCI[1],2)}). `+
+    `<b>${SRC_TR[sel]}</b>: tahmin ${pct(sRow.pred,2)}, fark ${pp(sRow.m)} puan [${pp(sRow.lo)} ; ${pp(sRow.hi)}] · ${covers?'aralık 0\'ı kapsıyor, ortalamada kalibre.':'aralık 0\'ı kapsamıyor, ortalamada gelmemeyi '+(sRow.m<0?'fazla':'az')+' tahmin ediyor.'} ${many?'Aralık günden güne oynamayı da içerir: aynı günün randevuları birbirine benzer. Bütün randevuları bağımsız saymak aralığı olduğundan dar gösterirdi.':'Aralık yalnızca seçilen günü anlatır, günden güne oynamayı içermez.'}`;
   // distribution: stacked histogram of the selected source's predictions by outcome
   const e=S.bins,hs=S.hist_show,hn=S.hist_noshow,nb=hs.length;let last=0;for(let i=0;i<nb;i++)if(hs[i]+hn[i]>0)last=i;
   const upTo=Math.min(1,e[Math.min(nb,last+2)]),maxC=Math.max(1,...hs.map((v,i)=>v+hn[i]));

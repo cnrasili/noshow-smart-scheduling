@@ -712,19 +712,41 @@ def risk_stats(dates, risk_col: str, rule: dict):
     return out
 
 
+def clustered_se(day, values: np.ndarray) -> float:
+    """Standard error of the mean with every day as a cluster (CR1); nan for a single day."""
+    _, codes = np.unique(day, return_inverse=True)
+    groups = codes.max() + 1
+    if groups < 2:
+        return float("nan")
+    u = np.bincount(codes, weights=values - values.mean())
+    return float(np.sqrt(groups / (groups - 1) * np.sum(u**2)) / len(values))
+
+
 def prediction_stats(dates, risk_col: str) -> dict:
     """Summaries for the confidence-interval and distribution charts of the Statistics card.
 
     Per source: n, mean and standard deviation of the predicted no-show probability, AUC, the
-    observed no-show count, and the mean and standard deviation of the paired difference
+    observed no-show count, and the mean and standard error of the paired difference
     y - p (observed minus predicted, per appointment). The calibration-in-the-large interval
-    is mean(y - p) +/- z * sd(y - p) / sqrt(n); it covers 0 when the source is calibrated
-    on average. For the selected source also histogram counts and mean by outcome and percentiles,
-    so the screen can draw intervals for any alpha without another run.
+    is mean(y - p) +/- critical value * standard error; it covers 0 when the source is calibrated
+    on average. Several days: day-clustered standard error with t(G-1), as in calibration_stats.
+    One day: sd / sqrt(n) with z. For the selected source also histogram counts and mean by outcome
+    and percentiles, so the screen can draw intervals for every level without another run.
     """
+    from scipy import stats
+
     d = pool()[pool()["AppointmentDay"].isin(dates)]
     y = d["y"].to_numpy()
     many = len(d) > 1
+    day = d["AppointmentDay"].to_numpy()
+    days = len(np.unique(day))
+    quantile = stats.t(days - 1).ppf if days > 1 else stats.norm.ppf
+
+    def standard_error(values: np.ndarray) -> float:
+        if days > 1:
+            return clustered_se(day, values)
+        return float(values.std(ddof=1) / np.sqrt(len(values))) if many else 0.0
+
     sources = {
         k: {
             "n": int(len(d)),
@@ -733,7 +755,7 @@ def prediction_stats(dates, risk_col: str) -> dict:
             "auc": auc(d, col),
             "observed": int(y.sum()),
             "diff_mean": float((y - d[col].to_numpy()).mean()) if len(d) else 0.0,
-            "diff_sd": float((y - d[col].to_numpy()).std(ddof=1)) if many else 0.0,
+            "diff_se": standard_error(y - d[col].to_numpy()),
         }
         for k, (col, _) in SOURCES.items()
     }
@@ -741,6 +763,9 @@ def prediction_stats(dates, risk_col: str) -> dict:
     edges = np.linspace(0.0, 1.0, 41)
     return {
         "sources": sources,
+        "days": days,
+        "observed_se": standard_error(y),
+        "critical": {c: float(quantile(0.5 + c / 200)) for c in interpret.CONFIDENCE},
         "bins": edges.tolist(),
         "hist_show": np.histogram(p[y == 0], bins=edges)[0].tolist(),
         "hist_noshow": np.histogram(p[y == 1], bins=edges)[0].tolist(),
@@ -778,8 +803,7 @@ def calibration_stats(risk_col: str = "p", level: float = 0.95) -> dict:
     mean = float(err.mean())
     overall = {"n": n, "days": groups, "mean": mean}
     if groups > 1:
-        resid = (err - mean).groupby(day).sum()
-        se = float(np.sqrt(groups / (groups - 1) * (resid**2).sum()) / n)
+        se = clustered_se(day, err.to_numpy())
         if se > 0:
             half = float(stats.t.ppf(q, groups - 1)) * se
             overall.update(se=se, df=groups - 1, lo=mean - half, hi=mean + half)
@@ -1310,15 +1334,7 @@ def full_data_pass(cfg: dict, seed: int, index: int, progress=None, cancel=None)
 
 def _cluster_half(day: np.ndarray, values: np.ndarray, tcrit: float) -> tuple[float, float]:
     """Mean and t half width with day-clustered (CR1) standard error."""
-    n = len(values)
-    mean = float(values.mean())
-    _, codes = np.unique(day, return_inverse=True)
-    groups = codes.max() + 1
-    if groups < 2:
-        return mean, float("nan")
-    u = np.bincount(codes, weights=values - mean)
-    se = float(np.sqrt(groups / (groups - 1) * np.sum(u**2)) / n)
-    return mean, tcrit * se
+    return float(values.mean()), tcrit * clustered_se(day, values)
 
 
 def replication_plan(pilot: list[np.ndarray], gamma: float, alpha_used: float) -> dict:
