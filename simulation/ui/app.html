@@ -228,7 +228,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 <p class="hint new-red" id="stNote" style="margin:4px 0 0"></p>
 <div style="border-top:1px solid var(--new);margin:18px 0 0;padding-top:14px">
  <h2 class="new-red" style="margin-top:0">Günlük gelmeme oranı: kontrol grafiği</h2>
- <div class="st-bar" style="margin-top:0"><div class="st-seg"><button id="stLaney" class="on" type="button">Laney p′</button><button id="stClassic" type="button">Klasik p</button></div><span class="hint new-red" style="margin:0">Sınırlar günün randevu sayısına göre değişir; tarih bazlı görünümde seçilen gün halkayla işaretlenir.</span></div>
+ <div class="st-bar" style="margin-top:0"><div class="st-seg"><button id="stClassic" class="on" type="button">Klasik p</button><button id="stLaney" type="button">Laney p′</button></div><span class="hint new-red" style="margin:0">Sınırlar günün randevu sayısına göre değişir; tarih bazlı görünümde seçilen gün halkayla işaretlenir.</span></div>
  <div id="stCtlKp" class="st-kp"></div>
  <div class="interp" id="inControl" hidden><h3>Yorum</h3><ul></ul></div>
  <div id="stCtlChart"></div>
@@ -419,7 +419,7 @@ function efDraw(){const D=EF.data;if(!D)return;const sel=D.selected in EF_NAME&&
 $('efMetric').onchange=efDraw;$('efAll').onchange=efDraw;
 
 /* ---------- statistics tab: random forest calibration intervals (from /api/calibration) ---------- */
-const ST={data:null,map:null,keys:[],months:[],mi:0,sel:null,open:true,dayView:false,laney:true};
+const ST={data:null,map:null,keys:[],months:[],mi:0,sel:null,open:true,dayView:false,laney:false};
 const TR_MONTH=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'],TR_DAY=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
 const stSign=v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(2).replace('.',',');
 const stLabel=k=>{const d=new Date(k+'T00:00');return `${d.getDate()} ${TR_MONTH[d.getMonth()]} ${d.getFullYear()}, ${TR_DAY[d.getDay()]}`;};
@@ -473,7 +473,9 @@ function stControl(){const C=ST.data.control,lan=ST.laney,cs=getComputedStyle(do
     const dt=d.date.slice(8,10)+'.'+d.date.slice(5,7);g+=`<text x="${x}" y="${T+h+14}" text-anchor="end" font-size="10" fill="${mute}" transform="rotate(-55 ${x} ${T+h+14})">${dt}</text>`;});
   $('stCtlChart').innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--mute);margin-bottom:6px"><span>● kontrol altında</span><span style="color:#f47230">▲ sınır dışı</span><span style="color:#2563eb">◆ merkezin aynı yanında 8 ardışık gün</span><span style="color:#16a34a">— merkez p̄</span><span style="color:${red}">- - üst / alt kontrol sınırı</span></div><svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;display:block" role="img" aria-label="${lan?'Laney p′':'Klasik p'} kontrol grafiği: ${up} gün üst, ${dn} gün alt sınır dışında">${g}</svg>`;
   const clip=D.filter(d=>d.hi>y1||d.lo<y0).map(d=>`${d.date.slice(8,10)}.${d.date.slice(5,7)} (n = ${n0(d.n)}, sınırlar ${stPct(d.lo)} … ${stPct(d.hi)})`);
-  $('stCtlNote').textContent=(lan?`Laney p′: sınırlar p̄ ± 3·σᵢ·σz; σᵢ = √(p̄(1−p̄)/nᵢ), σz = ardışık z farklarının ortalaması / 1,128 = ${C.sigma_z.toFixed(2).replace('.',',')}. σz > 1, günler arasında binom modelinin açıklayamadığı ek değişkenlik (aşırı yayılım) olduğunu gösterir.`:`Klasik p: sınırlar p̄ ± 3·√(p̄(1−p̄)/nᵢ). Randevu sayısı büyük olduğu için sınırlar çok dar; günler arası doğal değişkenlik de sınır dışı görünebilir (Laney p′ bunu düzeltir).`)+(clip.length?` Sınırları eksenin dışına taşan gün: ${clip.join('; ')} (▲/▼).`:'');}
+  // the note covers both charts: days outside each pair of limits and the run rule they share
+  const sz=C.sigma_z.toFixed(2).replace('.',','),outside=(lo,hi)=>{const n=C.days.filter(d=>d.p<d[lo]||d.p>d[hi]).length;return n?`${n} gün var`:'gün yok';},classic=outside('p_lcl','p_ucl'),laney=outside('laney_lcl','laney_ucl');
+  $('stCtlNote').textContent=(lan?`Laney p′: sınırlar p̄ ± 3·σᵢ·σz; σᵢ = √(p̄(1−p̄)/nᵢ), σz = ardışık z farklarının ortalaması / 1,128 = ${sz}. σz > 1, günler arasında binom modelinin açıklayamadığı ek değişkenlik (aşırı yayılım) olduğunu gösterir. Bu sınırların dışında ${laney}, klasik p sınırlarının dışında ${classic}.`:`Klasik p: sınırlar p̄ ± 3·√(p̄(1−p̄)/nᵢ). Bu sınırların dışında ${classic}. Randevu sayısı büyük olduğu için sınırlar çok dar ve günden güne oynamayı içermiyor. Laney p′ bu oynamayı da hesaba katar (σz = ${sz}); onun sınırlarının dışında ${laney}.`)+(runs?` 8 ardışık gün kuralı iki grafikte de aynı ${runs} günü işaretler.`:'')+(clip.length?` Sınırları eksenin dışına taşan gün: ${clip.join('; ')} (▲/▼).`:'');}
 function stView(day){ST.dayView=day;$('stAll').classList.toggle('on',!day);$('stDay').classList.toggle('on',day);$('stDayBar').hidden=!day;
   const o=ST.data.overall;stControl();showLines('inControl',ST.data.interpretation.control);
   if(!day){if(o.lo===undefined)stEmpty('Genel güven aralığı hesaplanamadı (en az iki gün gerekir).');else stShow(o,`${o.days} günün geneli`,true);}

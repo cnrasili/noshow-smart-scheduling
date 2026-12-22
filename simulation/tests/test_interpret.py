@@ -855,6 +855,12 @@ def test_page_has_a_box_for_every_list() -> None:
     assert "inRoom" in boxes and boxes <= set(re.findall(r'id="(\w+)"', PAGE))
 
 
+def test_control_chart_opens_with_the_classic_limits() -> None:
+    classic, laney = (PAGE.index(f'<button id="{key}"') for key in ("stClassic", "stLaney"))
+    assert classic < laney
+    assert '<button id="stClassic" class="on"' in PAGE and "laney:false}" in PAGE
+
+
 def test_page_offers_the_levels_and_the_names_of_the_sentences() -> None:
     levels = re.search(r'<select id="alpha">(.*?)</select>', PAGE)[1]
     alphas = [float(value) for value in re.findall(r'value="([\d.]+)"', levels)]
