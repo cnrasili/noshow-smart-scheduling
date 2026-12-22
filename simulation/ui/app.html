@@ -61,6 +61,10 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 .clock{font-size:34px}.ctrl .ctl.sub{margin-top:8px}.pc.big{padding:10px}.empty{padding:16px 4px!important}
 #cmp{overflow-x:auto}#cmp th,#cmp td{padding:4px 5px;font-size:12px}
 [hidden]{display:none!important}
+.ctl label{margin:0}.ctl .speed-label{margin-left:4px}.ctl select,.pager select{width:auto}.ctrl .prog{margin-top:6px}#savePlan{width:100%;margin-top:8px}#autoHint{margin-bottom:6px}
+.strip-title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}.strip-title .hint{margin:0;padding:4px 7px}.strip-title .legend{margin:0}
+.s-planned{background:var(--planned)}.s-waiting{background:var(--waiting)}.s-room{background:var(--room)}.s-done{background:var(--done)}.s-noshow{background:var(--noshow)}.s-paused{background:#7c3aed}.s-ob{background:#fff;border:3px solid var(--ob)}
+#foot{color:var(--mute);margin-top:4px}.feed .none,#pageinfo{color:var(--mute)}#fsearch{width:130px}#allCard>p{color:var(--mute);margin:0 0 8px}.risk-note{color:var(--mute);font-size:12px}.patient-dialog .risk-note{margin:0}
 .stat-h{margin:14px 0 4px;font-size:13px;color:var(--ink)}.chartbox{width:100%;overflow-x:auto}.chartbox svg{display:block;width:100%;height:auto;font-family:inherit}
 .chartbox text{fill:var(--mute);font-size:11px}.chartbox .lab{fill:var(--ink);font-size:12px}.chartbox .sel{fill:var(--acc2);font-weight:700}
 .interp{margin:10px 0;padding:10px 14px;border-left:4px solid var(--acc);border-radius:8px;background:var(--soft);font-size:14px}.interp h3{margin:0 0 4px;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--acc2)}
@@ -82,23 +86,28 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 #repPanel input,#repPanel select{width:100%}#repPanel .rp-row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
 #repPanel .rp-tab{overflow-x:auto}#repPanel table{width:100%;border-collapse:collapse;font-size:11.5px;margin-top:8px}#repPanel th,#repPanel td{padding:4px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}#repPanel th:first-child,#repPanel td:first-child{text-align:left}
 #repPanel .ok{color:var(--good);font-weight:600}#repPanel .no{color:var(--bad);font-weight:600}#repPanel svg{width:100%;height:auto;display:block}#repPanel svg text{font-size:11px;fill:var(--mute)}
-#repPanel .rp-intro{margin:0 0 8px}#repPanel input[type=checkbox]{width:auto;vertical-align:-2px}#repStart{width:auto;margin:0}#repMsg{font-size:12px;color:var(--mute)}#repPanel .rp-gap{margin-top:8px}#repPanel .rp-charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}#repPanel svg text.rp-title{fill:var(--ink);font-weight:600}
-#repPanel .rp-new{color:var(--new)}#repPanel .rp-go{background:var(--new);border-color:var(--new);width:auto;margin:0}#repPanel .rp-go:hover{background:var(--new);filter:brightness(.92)}
-#repPanel .rp-anim{margin-top:8px}#repPanel h3.rp-st{font-size:13px;color:var(--new);margin:12px 0 6px;display:flex;align-items:center;gap:8px}#repPanel h3.rp-st i{font-style:normal;font-size:11px;font-weight:400;padding:2px 8px;border-radius:10px;background:var(--soft);color:var(--mute)}#repPanel h3.rp-st i.on{background:var(--new);color:#fff}#repPanel h3.rp-st i.ok{color:var(--good);font-weight:600}
-#repPanel .rp-ph{font-size:12px;color:var(--mute);padding:8px 10px;border:1px dashed var(--line);border-radius:8px}#repPanel .rp-fm{background:var(--soft);border-radius:8px;padding:8px 10px;font-size:12.5px;line-height:1.7}#repPanel .rp-red{color:var(--new)}#repPanel .rp-kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}#repPanel .rp-kp div{background:var(--soft);border-radius:8px;padding:8px 10px}#repPanel .rp-kp small{display:block;font-size:11px;color:var(--mute)}#repPanel .rp-kp b{font-size:16px}
+#repPanel .rp-intro{margin:0 0 8px;color:var(--acc)}#repPanel input[type=checkbox]{width:auto;vertical-align:-2px}#repStart{width:auto;margin:0}#repMsg{font-size:12px;color:var(--mute)}#repPanel .rp-gap{margin-top:8px}#repPanel .rp-charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}#repPanel svg text.rp-title{fill:var(--ink);font-weight:600}
+#repPanel .rp-go{background:var(--acc);border-color:var(--acc);width:auto;margin:0}#repPanel .rp-go:hover{background:var(--acc);filter:brightness(.92)}
+#repPanel .rp-anim{margin-top:8px}#repPanel h3.rp-st{font-size:13px;color:var(--acc);margin:12px 0 6px;display:flex;align-items:center;gap:8px}#repPanel h3.rp-st i{font-style:normal;font-size:11px;font-weight:400;padding:2px 8px;border-radius:10px;background:var(--soft);color:var(--mute)}#repPanel h3.rp-st i.on{background:var(--acc);color:#fff}#repPanel h3.rp-st i.ok{color:var(--good);font-weight:600}
+#repPanel .rp-ph{font-size:12px;color:var(--mute);padding:8px 10px;border:1px dashed var(--line);border-radius:8px}#repPanel .rp-fm{background:var(--soft);border-radius:8px;padding:8px 10px;font-size:12.5px;line-height:1.7}#repPanel .rp-need{margin-top:4px}#repPanel .rp-acc{color:var(--acc)}#repPanel .rp-kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}#repPanel .rp-kp div{background:var(--soft);border-radius:8px;padding:8px 10px}#repPanel .rp-kp small{display:block;font-size:11px;color:var(--mute)}#repPanel .rp-kp b{font-size:16px}
 @media (max-width:640px){#repPanel .rp-kp{grid-template-columns:repeat(2,minmax(0,1fr))}#repPanel .rp-form{grid-template-columns:1fr 1fr}}
-/* Statistics, calibration and replication parts use the page accent */
-:root{--new:var(--acc);--new-fill:var(--acc)}
 @media (max-width:1100px){.tabs button#tabD,.tabs button#tabO,.tabs button#tabS,.tabs button#tabK{padding:9px 11px;font-size:12.5px;white-space:nowrap}}
-.kc-alert{border-radius:8px;padding:12px 14px;margin-top:12px;border:1px solid;border-left-width:6px}.kc-alert b{font-size:15px}.kc-lim{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px;margin-top:8px;font-size:12px}.kc-lim div{border-radius:6px;padding:6px 8px;border:1px solid var(--line)}
+.kc-alert{border-radius:8px;padding:12px 14px;margin-top:12px;border:1px solid var(--tone);border-left-width:6px}.kc-alert b{font-size:15px;color:var(--tone)}.kc-ok{--tone:var(--good)}.kc-recommended{--tone:#d97706}.kc-urgent{--tone:var(--bad)}.kc-text{font-size:13px;margin-top:4px}.kc-lim{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px;margin-top:8px;font-size:12px}.kc-lim div{border-radius:6px;padding:6px 8px;border:1px solid var(--line)}.kc-lim .on{border:2px solid var(--tone);font-weight:700}
+#kcTable{overflow-x:auto}.kc-table .out{color:var(--acc)}
 .kc-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}.kc-table th,.kc-table td{padding:4px 6px;text-align:right;border-top:1px solid var(--line)}.kc-table th:first-child,.kc-table td:first-child{text-align:left}
-.st-seg{display:inline-flex;border:1.5px solid var(--new);border-radius:8px;overflow:hidden}.st-seg button{border:0;border-radius:0;margin:0;background:transparent;color:var(--new);padding:7px 16px;font-size:13px;font-weight:600}.st-seg button.on{background:var(--new-fill);color:#fff}
-.st-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px}.st-bar button{margin:0}.st-date{border:1.5px solid var(--new)!important;color:var(--new)!important;min-width:230px;display:flex;justify-content:space-between;align-items:center;gap:8px}
-.st-pop{margin-top:8px;width:280px;border:1.5px solid var(--new);border-radius:12px;padding:10px;background:var(--card)}.st-pop-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.st-pop-head b{color:var(--new);font-size:13px}
-.st-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}.st-cal .h{font-size:11px;color:var(--mute);padding:2px 0}.st-cal button{height:30px;padding:0;margin:0;font-size:12px;border-radius:6px;border:1px solid var(--new);color:var(--new);background:transparent}
-.st-cal button:disabled{border-color:transparent;color:var(--mute);opacity:.4;cursor:not-allowed}.st-cal button.sel{background:var(--new-fill);color:#fff}
-@media (max-width:700px){.ef-grid{grid-template-columns:1fr!important}}
-.st-kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0 6px}.st-kp div{background:var(--soft);border-radius:8px;padding:10px 12px}.st-kp small{display:block;font-size:12px;color:var(--mute)}.st-kp b{font-size:18px}
+.st-seg{display:inline-flex;border:1.5px solid var(--acc);border-radius:8px;overflow:hidden}.st-seg button{border:0;border-radius:0;margin:0;background:transparent;color:var(--acc);padding:7px 16px;font-size:13px;font-weight:600}.st-seg button.on{background:var(--acc);color:#fff}
+.st-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px}.st-bar button{margin:0}.st-date{border:1.5px solid var(--acc)!important;color:var(--acc)!important;min-width:230px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.st-pop{margin-top:8px;width:280px;border:1.5px solid var(--acc);border-radius:12px;padding:10px;background:var(--card)}.st-pop-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.st-pop-head b{color:var(--acc);font-size:13px}
+.st-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}.st-cal .h{font-size:11px;color:var(--mute);padding:2px 0}.st-cal button{height:30px;padding:0;margin:0;font-size:12px;border-radius:6px;border:1px solid var(--acc);color:var(--acc);background:transparent}
+.st-cal button:disabled{border-color:transparent;color:var(--mute);opacity:.4;cursor:not-allowed}.st-cal button.sel{background:var(--acc);color:#fff}
+.st-part{border-top:1px solid var(--acc);margin:18px 0 0;padding-top:14px}.st-part .st-bar{margin-top:0}.st-bar .hint{margin:0}
+.st-label{margin-left:12px;font-size:13px;font-weight:600}.st-bar .st-label{margin:0}.st-select{width:auto;margin:0;border:1.5px solid var(--acc);color:var(--acc);border-radius:8px;padding:5px 8px}
+.st-check{display:flex;align-items:center;gap:6px;font-size:13px;margin:0}.st-check input{width:auto;margin:0}#kcNote{margin:8px 0 0}#stNote,#stCtlNote,#efNote{margin:4px 0 0}
+.ef-grid{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:12px;align-items:start}.ef-rule{border:1.5px solid var(--acc);border-radius:8px;padding:10px 12px;font-size:13px}.ef-rule-name{font-weight:600;margin-bottom:6px}#efRuleText{color:var(--mute);line-height:1.5}
+@media (max-width:700px){.ef-grid{grid-template-columns:1fr}}
+#kcChart svg,#stChart svg,#stCtlChart svg,#efChart svg{display:block;max-width:760px}#kcChart svg{max-width:560px}
+.chart-key{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--mute);margin:4px 0 6px}#stCtlChart .chart-key{margin-top:0}.k-acc{color:var(--acc)}.k-rf,.k-run{color:#2563eb}.k-lr{color:#78716c}.k-out{color:#f47230}.k-mean{color:#16a34a}
+.st-kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0 6px}.st-kp div{background:var(--soft);border-radius:8px;padding:10px 12px}.st-kp small{display:block;font-size:12px;color:var(--mute)}.st-kp b{font-size:18px}.is-good{color:var(--good)}.is-bad{color:var(--bad)}.is-mute{color:var(--mute)}
 </style></head><body>
 <div class="top">
 <h1>Akıllı Randevu Simülasyonu</h1>
@@ -112,7 +121,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 <div class="sc">
 <div class="box"><h3>Hazır ayarlar</h3><div id="presets"></div></div>
 <div class="box"><h3>1. Gün</h3><label for="day">Gün</label><select id="day"></select><div class="hint" id="dataHint"></div>
-<button id="savePlan" type="button" style="width:100%;margin-top:8px">Bu günün simülasyon planını DB'ye kaydet</button>
+<button id="savePlan" type="button">Bu günün simülasyon planını DB'ye kaydet</button>
 <div class="hint" id="saveHint">Her kayıt yeni bir simülasyon çalıştırması oluşturur.</div></div>
 <div class="box"><h3>2. Riski kim tahmin ediyor?</h3><select id="risk"></select><div class="hint" id="riskHint"></div></div>
 </div>
@@ -138,7 +147,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 <div class="hint">50 günlük talep / 40 slot, 20 slot / 25 talep olan 4 saatlik varsayımla aynı %25 ek talep baskısını korur. Randevu etiketleri 12 dakikalık sabit slotlardır; hasta geliş gecikmesi ve muayene süresi tohum kontrollü rastgele üretilir. “Yeni rastgele örnek” başka bir geliş/süre örneği üretir. Muayene süreleri 5–15 dk arasında kesilmiş normal dağılımdan üretilir. Ortalama 10,7 dk; kesilmeden önceki normal dağılımın SS değeri 4,64 dk. Konum parametresi, kesilme sonrası ortalamayı 10,7 dk yapmak için ayarlanır. Değişkenlik alanı, kesilmeden önceki SS / hedef ortalama oranıdır. Veride hekim bilgisi, muayene süresi ve geç kalma yoktur. Sistem tek departmandır (General Practice); kapasite muayene odalarıyla temsil edilir ve bir günün hastaları odalara rastgele dağıtılır. Son iki değer simüle edilir.</div></details></div>
 <div class="box"><h3>6. Acil vaka verisi</h3>
 <div class="hint" id="emergencyHint">Acil vaka kaydı yükleniyor...</div></div>
-<div class="hint" style="margin-bottom:6px">Ayarlar değiştikçe simülasyon kendiliğinden yeniden hesaplanır.</div>
+<div class="hint" id="autoHint">Ayarlar değiştikçe simülasyon kendiliğinden yeniden hesaplanır.</div>
 </div>
 </aside>
 </dialog>
@@ -152,12 +161,12 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 <div class="card ctrl">
  <div class="ctl">
   <button class="big" id="play">Simülasyonu başlat</button><button id="step">Tek adım (+1 dk)</button><button id="nextWait">Sonraki beklemeyi göster</button><button id="reshuffle">Yeni rastgele örnek</button><button id="reset">Sıfırla</button>
-  <label style="margin:0 0 0 4px">Hız</label><select id="speed" style="width:auto"><option value="4">Yavaş</option><option value="10" selected>Normal</option><option value="30">Hızlı</option></select>
+  <label for="speed" class="speed-label">Hız</label><select id="speed"><option value="4">Yavaş</option><option value="10" selected>Normal</option><option value="30">Hızlı</option></select>
   <div class="dateinfo"><small>Seçilen gün</small><b id="dayLabel">-</b></div>
   <div class="clock" id="clock">08:00</div></div>
- <div class="prog" style="margin-top:6px"><i id="progbar"></i></div>
+ <div class="prog"><i id="progbar"></i></div>
  <div class="ctl sub"><span class="sum" id="sumLine"></span>
-  <label style="margin:0">Oda</label><select id="room" style="width:auto"></select><button id="rnd">Başka oda</button>
+  <label for="room">Oda</label><select id="room"></select><button id="rnd">Başka oda</button>
   <div class="viewsel">Gösterilen: <button id="vRule" class="on">Seçilen kural</button><button id="vBase">Kural yok</button></div></div>
 </div>
 <div class="counters">
@@ -171,16 +180,16 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
  <div class="counter c-ob"><small>Acil kesintisi</small><b id="cInterruptions">0</b><span>aktif muayene bölünmesi</span></div>
 </div>
 <div class="interp" id="inRoom" hidden><h3>Yorum</h3><ul></ul></div>
-<div class="card"><h2 style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px"><span>Randevu çizelgesi</span><span class="hint" style="margin:0;padding:4px 7px">Öğle arası · 12:00–13:00</span><span class="legend" style="margin:0"><span><i style="background:var(--planned)"></i>bekleniyor</span><span><i style="background:var(--waiting)"></i>bekleme alanında</span><span><i style="background:var(--room)"></i>muayenede</span><span><i style="background:var(--done)"></i>tamamlandı</span><span><i style="background:var(--noshow)"></i>gelmedi</span><span><i style="background:#fff;border:3px solid var(--ob)"></i>overbook</span><span><i style="background:#7c3aed"></i>acil nedeniyle durakladı</span></span></h2>
+<div class="card"><h2 class="strip-title"><span>Randevu çizelgesi</span><span class="hint">Öğle arası · 12:00–13:00</span><span class="legend"><span><i class="s-planned"></i>bekleniyor</span><span><i class="s-waiting"></i>bekleme alanında</span><span><i class="s-room"></i>muayenede</span><span><i class="s-done"></i>tamamlandı</span><span><i class="s-noshow"></i>gelmedi</span><span><i class="s-ob"></i>overbook</span><span><i class="s-paused"></i>acil nedeniyle durakladı</span></span></h2>
  <div class="strip-row"><div class="strip-row-head"><b>Sabah</b><span id="amRange"></span></div><div class="stripwrap"><div class="strip" id="stripAM"></div><div class="nowline" id="nowlineAM"></div></div></div>
  <div class="lunch-gap" id="lunchLabel"></div>
- <div class="strip-row"><div class="strip-row-head"><b>Öğleden sonra</b><span id="pmRange"></span></div><div class="stripwrap"><div class="strip" id="stripPM"></div><div class="nowline" id="nowlinePM" style="display:none"></div></div></div>
- <div class="hint" id="slotMetrics" style="margin-top:6px"></div><div class="hint" id="noslot" style="margin-top:6px"></div><div class="hint">İki satır aynı odanın tam gününü gösterir. 12:00'de bekleyen hastalar öğle arasından önce görülür; sonra gelen hasta 13:00'ü bekler. Öğleden sonraki hasta atamaları alt satırda yer alır. Saatin altındaki “Kayma”, önceki slotların hastaları nedeniyle odanın slot saatinden kaç dakika sonra boşaldığını gösterir.</div></div>
+ <div class="strip-row"><div class="strip-row-head"><b>Öğleden sonra</b><span id="pmRange"></span></div><div class="stripwrap"><div class="strip" id="stripPM"></div><div class="nowline" id="nowlinePM" hidden></div></div></div>
+ <div class="hint" id="slotMetrics"></div><div class="hint" id="noslot"></div><div class="hint">İki satır aynı odanın tam gününü gösterir. 12:00'de bekleyen hastalar öğle arasından önce görülür; sonra gelen hasta 13:00'ü bekler. Öğleden sonraki hasta atamaları alt satırda yer alır. Saatin altındaki “Kayma”, önceki slotların hastaları nedeniyle odanın slot saatinden kaç dakika sonra boşaldığını gösterir.</div></div>
  <div class="d-rooms">
   <div class="card room"><h2>Muayene odası</h2><div id="roomBox"></div></div>
   <div class="card room"><h2>Bekleme alanı</h2><div id="waitBox"></div></div>
  </div>
-<small id="foot" style="color:var(--mute);margin-top:4px">Başlatmaya hazır</small>
+<small id="foot">Başlatmaya hazır</small>
 </section>
 
 <section id="viewO" hidden>
@@ -195,56 +204,56 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
  <h3 class="stat-h">Güven aralığı grafiği</h3><div id="ciChart" class="chartbox"></div><div class="hint" id="ciNote"></div>
  <h3 class="stat-h">Dağılım grafiği</h3><div id="distChart" class="chartbox"></div><div class="hint" id="distNote"></div>
 </div>
-<div class="card" id="allCard" hidden><h2>Gün gün sonuç</h2><p style="color:var(--mute);margin:0 0 8px">Bir güne tıklayın, o günü ayrıntılı çalıştırır.</p><div class="interp" id="inDays"><h3>Yorum</h3><ul></ul></div><div class="scroll"><table id="dtable"></table></div></div>
+<div class="card" id="allCard" hidden><h2>Gün gün sonuç</h2><p>Bir güne tıklayın, o günü ayrıntılı çalıştırır.</p><div class="interp" id="inDays"><h3>Yorum</h3><ul></ul></div><div class="scroll"><table id="dtable"></table></div></div>
 <div class="card" id="recCard" hidden><h2>Günün tüm randevuları</h2>
- <div class="pager"><select id="fstatus" style="width:auto"><option value="all">Tümü</option><option value="seen">Görülenler (kuralla)</option><option value="noshow">Gelmeyenler</option><option value="late">Slot süresi geçtikten sonra gelen</option><option value="deferred">Yeri olmayanlar (kuralla)</option><option value="ob">Overbook edilenler</option></select>
- <input id="fsearch" placeholder="Randevu no" style="width:130px"><button id="prev">&lt;</button><span id="pageinfo" style="color:var(--mute)"></span><button id="next">&gt;</button></div>
+ <div class="pager"><select id="fstatus"><option value="all">Tümü</option><option value="seen">Görülenler (kuralla)</option><option value="noshow">Gelmeyenler</option><option value="late">Slot süresi geçtikten sonra gelen</option><option value="deferred">Yeri olmayanlar (kuralla)</option><option value="ob">Overbook edilenler</option></select>
+ <input id="fsearch" placeholder="Randevu no"><button id="prev">&lt;</button><span id="pageinfo"></span><button id="next">&gt;</button></div>
  <div class="scroll"><table id="rtable"></table></div>
- <p style="color:var(--mute);font-size:12px">Risk sütunları her kaynağın gelmeme olasılığıdır: RF rastgele orman, LR lojistik regresyon, R1 hasta geçmişi, R2 cinsiyet, R3 yaş grubu, R4 birleşik kurallar, Makale: dengelenmiş sınıflandırıcı. Simülasyon, 2. adımda seçtiğinizi kullanır.</p></div>
+ <p class="risk-note">Risk sütunları her kaynağın gelmeme olasılığıdır: RF rastgele orman, LR lojistik regresyon, R1 hasta geçmişi, R2 cinsiyet, R3 yaş grubu, R4 birleşik kurallar, Makale: dengelenmiş sınıflandırıcı. Simülasyon, 2. adımda seçtiğinizi kullanır.</p></div>
 </section>
 
 <section id="viewK" hidden>
-<div class="card new-card"><h2 class="new-red">Model Kalibrasyon Kontrolü: tahmin edilen risk ve gerçek gelmeme oranı</h2>
+<div class="card"><h2>Model Kalibrasyon Kontrolü: tahmin edilen risk ve gerçek gelmeme oranı</h2>
 <div class="st-seg" role="tablist"><button id="kcRF" class="on" type="button">Rastgele orman</button><button id="kcLR" type="button">Lojistik regresyon (karşılaştırma)</button></div>
 <div id="kcKp" class="st-kp"></div>
 <div class="interp" id="inCheck" hidden><h3>Yorum</h3><ul></ul></div>
 <div id="kcChart"></div>
 <div id="kcAlert"></div>
-<div id="kcTable" style="overflow-x:auto"></div>
-<p class="hint new-red" id="kcNote" style="margin:8px 0 0"></p>
+<div id="kcTable"></div>
+<p class="hint" id="kcNote"></p>
 </div>
 </section>
 <section id="viewS" hidden>
-<div class="card new-card"><h2 class="new-red" id="stTitle">Rastgele orman: ortalama tahmin hatası ve <span id="stLvlTitle">%95</span> güven aralığı</h2>
+<div class="card"><h2 id="stTitle">Rastgele orman: ortalama tahmin hatası ve <span id="stLvlTitle">%95</span> güven aralığı</h2>
 <div class="st-seg" role="tablist"><button id="stAll" class="on" type="button" role="tab">27 günün geneli</button><button id="stDay" type="button" role="tab">Tarih bazlı grafik</button></div>
-<label for="stLevel" class="new-red" style="margin-left:12px;font-size:13px;font-weight:600">Güven düzeyi</label> <select id="stLevel" style="width:auto;margin:0;border:1.5px solid var(--new);color:var(--new);border-radius:8px;padding:5px 8px"><option value="0.90">%90</option><option value="0.95" selected>%95</option><option value="0.99">%99</option></select>
+<label for="stLevel" class="st-label">Güven düzeyi</label> <select id="stLevel" class="st-select"><option value="0.90">%90</option><option value="0.95" selected>%95</option><option value="0.99">%99</option></select>
 <div id="stDayBar" hidden>
- <div class="st-bar"><button id="stPrev" type="button" aria-label="Önceki veri günü">‹</button><button id="stDate" class="st-date" type="button" aria-expanded="true"><span id="stDateLab">Tarih seçin</span><span aria-hidden="true">▾</span></button><button id="stNext" type="button" aria-label="Sonraki veri günü">›</button><span class="hint new-red" style="margin:0">Yalnızca güven aralığı hesaplanabilen günler seçilebilir.</span></div>
+ <div class="st-bar"><button id="stPrev" type="button" aria-label="Önceki veri günü">‹</button><button id="stDate" class="st-date" type="button" aria-expanded="true"><span id="stDateLab">Tarih seçin</span><span aria-hidden="true">▾</span></button><button id="stNext" type="button" aria-label="Sonraki veri günü">›</button><span class="hint">Yalnızca güven aralığı hesaplanabilen günler seçilebilir.</span></div>
  <div id="stPop" class="st-pop"><div class="st-pop-head"><button id="stPm" type="button" aria-label="Önceki ay">‹</button><b id="stMonth"></b><button id="stNm" type="button" aria-label="Sonraki ay">›</button></div><div class="st-cal" id="stCal"></div></div>
 </div>
 <div id="stKp" class="st-kp"></div>
 <div class="interp" id="inError" hidden><h3>Yorum</h3><ul></ul></div>
 <div id="stChart"></div>
-<p class="hint new-red" id="stNote" style="margin:4px 0 0"></p>
-<div style="border-top:1px solid var(--new);margin:18px 0 0;padding-top:14px">
- <h2 class="new-red" style="margin-top:0">Günlük gelmeme oranı: kontrol grafiği</h2>
- <div class="st-bar" style="margin-top:0"><div class="st-seg"><button id="stClassic" class="on" type="button">Klasik p</button><button id="stLaney" type="button">Laney p′</button></div><span class="hint new-red" style="margin:0">Sınırlar günün randevu sayısına göre değişir; tarih bazlı görünümde seçilen gün halkayla işaretlenir.</span></div>
+<p class="hint" id="stNote"></p>
+<div class="st-part">
+ <h2>Günlük gelmeme oranı: kontrol grafiği</h2>
+ <div class="st-bar"><div class="st-seg"><button id="stClassic" class="on" type="button">Klasik p</button><button id="stLaney" type="button">Laney p′</button></div><span class="hint">Sınırlar günün randevu sayısına göre değişir; tarih bazlı görünümde seçilen gün halkayla işaretlenir.</span></div>
  <div id="stCtlKp" class="st-kp"></div>
  <div class="interp" id="inControl" hidden><h3>Yorum</h3><ul></ul></div>
  <div id="stCtlChart"></div>
- <p class="hint new-red" id="stCtlNote" style="margin:4px 0 0"></p>
+ <p class="hint" id="stCtlNote"></p>
 </div>
-<div style="border-top:1px solid var(--new);margin:18px 0 0;padding-top:14px">
- <h2 class="new-red" style="margin-top:0">Kuralın etkisi: kurallı ve kuralsız günlerin dağılımı</h2>
- <div class="st-bar" style="margin-top:0"><label for="efMetric" class="new-red" style="font-size:13px;font-weight:600;margin:0">Ölçüt</label> <select id="efMetric" style="width:auto;margin:0;border:1.5px solid var(--new);color:var(--new);border-radius:8px;padding:5px 8px"><option value="seen">Görülen hasta</option><option value="mean_wait">Ortalama bekleme (dk)</option><option value="idle">Boş oda süresi (dk)</option><option value="overtime">Mesai aşımı (dk)</option><option value="utilization">Oda doluluğu</option></select>
- <label class="new-red" style="display:flex;align-items:center;gap:6px;font-size:13px;margin:0"><input type="checkbox" id="efAll" style="width:auto;margin:0">Tüm kuralları göster</label></div>
+<div class="st-part">
+ <h2>Kuralın etkisi: kurallı ve kuralsız günlerin dağılımı</h2>
+ <div class="st-bar"><label for="efMetric" class="st-label">Ölçüt</label> <select id="efMetric" class="st-select"><option value="seen">Görülen hasta</option><option value="mean_wait">Ortalama bekleme (dk)</option><option value="idle">Boş oda süresi (dk)</option><option value="overtime">Mesai aşımı (dk)</option><option value="utilization">Oda doluluğu</option></select>
+ <label class="st-check"><input type="checkbox" id="efAll">Tüm kuralları göster</label></div>
  <div id="efKp" class="st-kp"></div>
  <div class="interp" id="inEffect" hidden><h3>Yorum</h3><ul></ul></div>
- <div style="display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:12px;align-items:start" class="ef-grid">
+ <div class="ef-grid">
   <div id="efChart"></div>
-  <div style="border:1.5px solid var(--new);border-radius:8px;padding:10px 12px;font-size:13px"><div class="new-red" style="font-weight:600;margin-bottom:6px">Geçerli kural: <span id="efRule"></span></div><div id="efRuleText" style="color:var(--mute);line-height:1.5"></div></div>
+  <div class="ef-rule"><div class="ef-rule-name">Geçerli kural: <span id="efRule"></span></div><div id="efRuleText"></div></div>
  </div>
- <p class="hint new-red" id="efNote" style="margin:4px 0 0"></p>
+ <p class="hint" id="efNote"></p>
 </div>
 </div>
 </section>
@@ -252,7 +261,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 <button id="repFab" type="button" aria-expanded="false" aria-controls="repPanel"><span class="dot"></span>Replikasyon testi</button>
 <section id="repPanel" hidden aria-labelledby="repTitle">
  <div class="rp-head"><h2 id="repTitle">Replikasyon testi</h2><button id="repClose" type="button" aria-label="Paneli kapat">Kapat</button></div>
- <div class="hint rp-intro rp-new">Bütün veri çalışır: 27 günün tüm randevuları gerçek sırayla seanslara bölünür; her seans kuralsız (40 × 12 dk) ve ekrandaki kuralla aynı rastgele sayılarla çalışır. Bir tur = bütün veri bir kez. Önce 5 pilot tur çalışır, gereken tur sayısı otomatik hesaplanır, sonra test turları çalışır; simülasyon gürültüsü hedefe inene kadar tur eklenir. Ekrandaki gün seçimi bu testi etkilemez; diğer ayarlar (risk kaynağı, kural, şablon, seans) kullanılır.</div>
+ <div class="hint rp-intro">Bütün veri çalışır: 27 günün tüm randevuları gerçek sırayla seanslara bölünür; her seans kuralsız (40 × 12 dk) ve ekrandaki kuralla aynı rastgele sayılarla çalışır. Bir tur = bütün veri bir kez. Önce 5 pilot tur çalışır, gereken tur sayısı otomatik hesaplanır, sonra test turları çalışır; simülasyon gürültüsü hedefe inene kadar tur eklenir. Ekrandaki gün seçimi bu testi etkilemez; diğer ayarlar (risk kaynağı, kural, şablon, seans) kullanılır.</div>
  <div class="rp-form">
   <div><label for="repGamma">Hedef γ (gürültü / veri belirsizliği)</label><select id="repGamma"><option value="0.05">%5</option><option value="0.10" selected>%10</option><option value="0.20">%20</option></select></div>
   <div><label for="repAlpha">α</label><select id="repAlpha"><option value="0.01">0,01</option><option value="0.05" selected>0,05</option><option value="0.10">0,10</option></select></div>
@@ -261,9 +270,9 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
  <div class="rp-row"><button id="repStart" class="big rp-go" type="button">▶ Replikasyonu başlat</button><button id="repStop" type="button" hidden>Durdur</button><button id="repCsv" type="button" hidden>CSV indir</button><span id="repMsg">Önce 5 pilot tur, sonra gereken tur sayısı otomatik hesaplanır.</span></div>
  <svg id="raSvg" class="rp-anim" viewBox="0 40 600 102" role="img" aria-label="İlerleme çubuğu üzerinde sedye süren doktor animasyonu">
   <rect x="10" y="112" width="580" height="12" rx="6" fill="var(--soft)" stroke="var(--line)" stroke-width="0.5"/>
-  <rect id="raFill" x="10" y="112" width="0" height="12" rx="6" fill="var(--new)"/>
+  <rect id="raFill" x="10" y="112" width="0" height="12" rx="6" fill="var(--acc)"/>
   <line id="raM1" y1="109" y2="127" stroke="var(--mute)" stroke-width="1" stroke-dasharray="2 2"/><line id="raM2" y1="109" y2="127" stroke="var(--mute)" stroke-width="1" stroke-dasharray="2 2"/>
-  <text id="raPct" x="590" y="139" text-anchor="end" font-size="12" font-weight="600" fill="var(--new)">%0</text>
+  <text id="raPct" x="590" y="139" text-anchor="end" font-size="12" font-weight="600" fill="var(--acc)">%0</text>
   <text id="raTur" x="10" y="139" font-size="12" fill="var(--mute)">Hazır</text>
   <g id="raG">
    <path id="raLegB" fill="none" stroke="#3f6fa8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -296,7 +305,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
  <h3 class="rp-st">Adım 2 · Gereken tur sayısının hesabı <i id="repB2">bekliyor</i></h3><div id="repS2"><div class="rp-ph">R = ⌈ ( t · s<sub>sim</sub> / (γ · h<sub>veri</sub>) )² ⌉: simülasyon gürültüsü veri belirsizliğinin en fazla γ katı olsun.</div></div>
  <h3 class="rp-st">Adım 3 · Test <i id="repB3">bekliyor</i></h3><div id="repS3"><div class="rp-ph">Hesaplanan sayıda tur çalışır, simülasyon gürültüsü hedefe inene kadar tur eklenir; sonuçlar 27 güne göre kümelenmiş güven aralığıyla verilir.</div></div>
 </section>
-<dialog id="patientDialog" class="patient-dialog"><div class="dialog-head"><h2 id="patientTitle">Hasta ayrıntısı</h2><form method="dialog"><button>Kapat</button></form></div><div id="patientFacts"></div><h3>Gelmememe olasılığı tahminleri</h3><p style="margin:0;color:var(--mute);font-size:12px">Bunlar model tahminleridir; “Gerçek sonuç” veri kümesindeki gözlemdir.</p><div id="patientRisks"></div></dialog>
+<dialog id="patientDialog" class="patient-dialog"><div class="dialog-head"><h2 id="patientTitle">Hasta ayrıntısı</h2><form method="dialog"><button>Kapat</button></form></div><div id="patientFacts"></div><h3>Gelmememe olasılığı tahminleri</h3><p class="risk-note">Bunlar model tahminleridir; “Gerçek sonuç” veri kümesindeki gözlemdir.</p><div id="patientRisks"></div></dialog>
 <script>
 if(!CanvasRenderingContext2D.prototype.roundRect){CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h){this.rect(x,y,w,h);};}
 const $=id=>document.getElementById(id);
@@ -343,8 +352,8 @@ async function run(savePlan=false){const requestCfg=config(),cfg={...requestCfg}
   }
 
 /* ---------- tabs ---------- */
-let statsOn=false; // the red "İstatistiksel veriler" tab stays open when the simulation re-runs
-let redTab=null; // 'S' = İstatistiksel veriler, 'K' = Model Kalibrasyon Kontrolü (both red, new)
+let statsOn=false; // the "İstatistiksel veriler" tab stays open when the simulation re-runs
+let redTab=null; // 'S' = İstatistiksel veriler, 'K' = Model Kalibrasyon Kontrolü
 function showRed(which){redTab=which||null;statsOn=redTab==='S';
   $('viewS').hidden=redTab!=='S';$('viewK').hidden=redTab!=='K';$('tabS').classList.toggle('on',redTab==='S');$('tabK').classList.toggle('on',redTab==='K');
   if(!redTab)return;$('viewD').hidden=true;$('viewO').hidden=true;$('tabD').classList.remove('on');$('tabO').classList.remove('on');
@@ -359,24 +368,24 @@ async function kcLoad(src){KC.source=src;$('kcRF').classList.toggle('on',src==='
     catch(e){$('kcNote').textContent='Hata: '+e.message;return;}}
   if(KC.source===src)kcDraw(KC.cache[src]);}
 function kcDraw(D){const pc=v=>'%'+(v*100).toFixed(1).replace('.',','),c2=v=>v.toFixed(2).replace('.',','),Lm=D.limits;
-  const cs=getComputedStyle(document.body),ink=cs.getPropertyValue('--ink').trim()||'#12303a',mute=cs.getPropertyValue('--mute').trim()||'#5d7882',line=cs.getPropertyValue('--line').trim()||'#d6e6eb',red=cs.getPropertyValue('--new').trim()||'#dc2626';
+  const cs=getComputedStyle(document.body),ink=cs.getPropertyValue('--ink').trim()||'#12303a',mute=cs.getPropertyValue('--mute').trim()||'#5d7882',line=cs.getPropertyValue('--line').trim()||'#d6e6eb',acc=cs.getPropertyValue('--acc').trim()||'#12788f';
   const col=KC.source==='rf'?'#2563eb':'#78716c',G=D.groups;
   $('kcKp').innerHTML=`<div><small>Ortalama kalibrasyon hatası (ECE)</small><b>${c2(D.ece)} puan</b></div><div><small>Eğim (ideal 1)</small><b>${c2(D.slope)}</b></div><div><small>Sabit terim (ideal 0)</small><b>${(D.intercept>=0?'+':'−')+Math.abs(D.intercept).toFixed(3).replace('.',',')}</b></div><div><small>Brier skoru</small><b>${D.brier.toFixed(4).replace('.',',')}</b></div><div><small>Randevu / grup</small><b>${n0(D.n)} / ${G.length}</b></div>`;showLines('inCheck',D.interpretation);
   const top=Math.max(0.45,Math.ceil(Math.max(...G.map(g=>Math.max(g.hi,g.predicted)))*20)/20),W=560,H=460,L=56,Rr=14,T=14,B=48,w=W-L-Rr,h=H-T-B,X=v=>L+v/top*w,Y=v=>T+h-v/top*h;
   let g='';for(let v=0;v<=top+1e-9;v+=0.05){g+=`<line x1="${L}" x2="${W-Rr}" y1="${Y(v)}" y2="${Y(v)}" stroke="${line}"/><line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${T+h}" stroke="${line}" opacity=".5"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="${mute}">%${Math.round(v*100)}</text><text x="${X(v)}" y="${T+h+16}" text-anchor="middle" font-size="11" fill="${mute}">%${Math.round(v*100)}</text>`;}
   g+=`<line x1="${X(0)}" y1="${Y(0)}" x2="${X(top)}" y2="${Y(top)}" stroke="${mute}" stroke-width="1.5" stroke-dasharray="6 4"/>`;
-  g+=`<line x1="${X(0.3)}" x2="${X(0.3)}" y1="${T}" y2="${T+h}" stroke="${red}" stroke-width="1.5" stroke-dasharray="2 3"/><text x="${X(0.3)+4}" y="${T+12}" font-size="11" fill="${red}">kural eşiği %30</text>`;
+  g+=`<line x1="${X(0.3)}" x2="${X(0.3)}" y1="${T}" y2="${T+h}" stroke="${acc}" stroke-width="1.5" stroke-dasharray="2 3"/><text x="${X(0.3)+4}" y="${T+12}" font-size="11" fill="${acc}">kural eşiği %30</text>`;
   g+=`<path d="${G.map((r,i)=>(i?'L':'M')+X(r.predicted).toFixed(1)+','+Y(r.observed).toFixed(1)).join(' ')}" fill="none" stroke="${col}" stroke-width="1.5"/>`;
   G.forEach(r=>{const x=X(r.predicted),tip=`<title>Grup ${r.group} (risk ${pc(r.p_min)} – ${pc(r.p_max)}): tahmin ${pc(r.predicted)}, gerçek ${pc(r.observed)} (GA ${pc(r.lo)} – ${pc(r.hi)}), n = ${n0(r.n)}</title>`;
     g+=`<line x1="${x}" x2="${x}" y1="${Y(r.lo)}" y2="${Y(r.hi)}" stroke="${col}" stroke-width="2.5"/><circle cx="${x}" cy="${Y(r.observed)}" r="5" fill="${col}" stroke="var(--card)" stroke-width="1.5">${tip}</circle>`;});
   g+=`<text x="${L+w/2}" y="${H-6}" text-anchor="middle" font-size="12" fill="${mute}">Ortalama tahmin edilen gelmeme riski</text><text x="14" y="${T+h/2}" font-size="12" fill="${mute}" transform="rotate(-90 14 ${T+h/2})" text-anchor="middle">Gerçek gelmeme oranı</text>`;
-  $('kcChart').innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--mute);margin:4px 0 6px"><span style="color:${col}">● ondalık grup, dikey çizgi %95 Wilson GA</span><span>- - köşegen: tam kalibrasyon</span><span style="color:${red}">··· kural eşiği %30</span></div><svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;display:block" role="img" aria-label="Kalibrasyon grafiği, ${D.source}: ECE ${c2(D.ece)} puan, eğim ${c2(D.slope)}">${g}</svg>`;
-  const V={ok:['✅ Kalibrasyon uygun','var(--good)',`Ortalama kalibrasyon hatası ${c2(D.ece)} puan (≤ ${c2(Lm.ece_ok)}) ve eğim ${c2(D.slope)} (${c2(Lm.slope[0])}–${c2(Lm.slope[1])}). Ek kalibrasyon gerekmiyor.`],
-    recommended:['⚠️ Kalibrasyon önerilir','#d97706',D.ece>Lm.ece_ok?`Ortalama kalibrasyon hatası ${c2(D.ece)} puan (${c2(Lm.ece_ok)}–${c2(Lm.ece_urgent)} arası). Eşik kararları kaymaya başlıyor; model izlenmeli ve kalibre edilmeli.`:`Ortalama hata düşük (${c2(D.ece)} puan) ama eğim ${c2(D.slope)}, ${c2(Lm.slope[0])}–${c2(Lm.slope[1])} aralığının dışında: yüksek ve düşük riskler bozuk.`],
-    urgent:['⛔ Acil kalibrasyon gerekli','var(--bad)',`Ortalama kalibrasyon hatası ${c2(D.ece)} puan (> ${c2(Lm.ece_urgent)}). Model riskleri belirgin biçimde yanlış tahmin ediyor; kural yanlış hastalara ek randevu yazar.`]}[D.verdict];
-  const cell=(k,txt)=>`<div style="${k===D.verdict?`border:2px solid ${V[1]};font-weight:700`:''}">${txt}</div>`;
-  $('kcAlert').innerHTML=`<div class="kc-alert" role="status" style="border-color:${V[1]}"><b style="color:${V[1]}">${V[0]}</b><div style="font-size:13px;margin-top:4px">${V[2]}</div><div class="kc-lim">${cell('ok',`✅ ECE ≤ ${c2(Lm.ece_ok)} puan ve eğim ${c2(Lm.slope[0])}–${c2(Lm.slope[1])}: uygun`)}${cell('recommended',`⚠️ ECE ${c2(Lm.ece_ok)}–${c2(Lm.ece_urgent)} puan ya da eğim aralık dışı: kalibrasyon önerilir`)}${cell('urgent',`⛔ ECE > ${c2(Lm.ece_urgent)} puan: acil kalibrasyon`)}</div></div>`;
-  $('kcTable').innerHTML=`<table class="kc-table"><tr><th>Grup</th><th>Risk aralığı</th><th>n</th><th>Tahmin</th><th>Gerçek</th><th>%95 GA</th><th>Fark</th></tr>${G.map(r=>{const d=(r.observed-r.predicted)*100,out=r.predicted<r.lo||r.predicted>r.hi;return `<tr><td>${r.group}</td><td>${pc(r.p_min)} – ${pc(r.p_max)}</td><td>${n0(r.n)}</td><td>${pc(r.predicted)}</td><td>${pc(r.observed)}</td><td>${pc(r.lo)} – ${pc(r.hi)}</td><td style="color:${out?red:'inherit'}">${(d>0?'+':d<0?'−':'')+Math.abs(d).toFixed(1).replace('.',',')} puan</td></tr>`;}).join('')}</table>`;
+  $('kcChart').innerHTML=`<div class="chart-key"><span class="k-${KC.source}">● ondalık grup, dikey çizgi %95 Wilson GA</span><span>- - köşegen: tam kalibrasyon</span><span class="k-acc">··· kural eşiği %30</span></div><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Kalibrasyon grafiği, ${D.source}: ECE ${c2(D.ece)} puan, eğim ${c2(D.slope)}">${g}</svg>`;
+  const V={ok:['✅ Kalibrasyon uygun',`Ortalama kalibrasyon hatası ${c2(D.ece)} puan (≤ ${c2(Lm.ece_ok)}) ve eğim ${c2(D.slope)} (${c2(Lm.slope[0])}–${c2(Lm.slope[1])}). Ek kalibrasyon gerekmiyor.`],
+    recommended:['⚠️ Kalibrasyon önerilir',D.ece>Lm.ece_ok?`Ortalama kalibrasyon hatası ${c2(D.ece)} puan (${c2(Lm.ece_ok)}–${c2(Lm.ece_urgent)} arası). Eşik kararları kaymaya başlıyor; model izlenmeli ve kalibre edilmeli.`:`Ortalama hata düşük (${c2(D.ece)} puan) ama eğim ${c2(D.slope)}, ${c2(Lm.slope[0])}–${c2(Lm.slope[1])} aralığının dışında: yüksek ve düşük riskler bozuk.`],
+    urgent:['⛔ Acil kalibrasyon gerekli',`Ortalama kalibrasyon hatası ${c2(D.ece)} puan (> ${c2(Lm.ece_urgent)}). Model riskleri belirgin biçimde yanlış tahmin ediyor; kural yanlış hastalara ek randevu yazar.`]}[D.verdict];
+  const cell=(k,txt)=>`<div${k===D.verdict?' class="on"':''}>${txt}</div>`;
+  $('kcAlert').innerHTML=`<div class="kc-alert kc-${D.verdict}" role="status"><b>${V[0]}</b><div class="kc-text">${V[1]}</div><div class="kc-lim">${cell('ok',`✅ ECE ≤ ${c2(Lm.ece_ok)} puan ve eğim ${c2(Lm.slope[0])}–${c2(Lm.slope[1])}: uygun`)}${cell('recommended',`⚠️ ECE ${c2(Lm.ece_ok)}–${c2(Lm.ece_urgent)} puan ya da eğim aralık dışı: kalibrasyon önerilir`)}${cell('urgent',`⛔ ECE > ${c2(Lm.ece_urgent)} puan: acil kalibrasyon`)}</div></div>`;
+  $('kcTable').innerHTML=`<table class="kc-table"><tr><th>Grup</th><th>Risk aralığı</th><th>n</th><th>Tahmin</th><th>Gerçek</th><th>%95 GA</th><th>Fark</th></tr>${G.map(r=>{const d=(r.observed-r.predicted)*100,out=r.predicted<r.lo||r.predicted>r.hi;return `<tr><td>${r.group}</td><td>${pc(r.p_min)} – ${pc(r.p_max)}</td><td>${n0(r.n)}</td><td>${pc(r.predicted)}</td><td>${pc(r.observed)}</td><td>${pc(r.lo)} – ${pc(r.hi)}</td><td${out?' class="out"':''}>${(d>0?'+':d<0?'−':'')+Math.abs(d).toFixed(1).replace('.',',')} puan</td></tr>`;}).join('')}</table>`;
   $('kcNote').textContent=`Kaynak: ${KC.source==='rf'?'rastgele orman':'lojistik regresyon'}, ml/data/processed/risks_all_days.csv; tahminler modelin o günü görmeden ürettiği tahminlerdir. Randevular tahmin edilen riske göre ${G.length} eşit gruba ayrıldı. ECE = grupların |gerçek − tahmin| farklarının randevu ağırlıklı ortalaması. Sınırlar (${c2(Lm.ece_ok)} ve ${c2(Lm.ece_urgent)} puan, eğim ${c2(Lm.slope[0])}–${c2(Lm.slope[1])}) projenin %30 eşiğine göre seçilmiş pratik sınırlardır, evrensel standart değildir; danışman onayı bekliyor. Renkli fark: tahmin, gerçek oranın %95 aralığının dışında (110 binlik veride küçük sapmalar da aralık dışına çıkar).`;}
 
 /* ---------- statistics tab: rule effect, day-level distributions with and without the rule (/api/rule_effect) ---------- */
@@ -398,8 +407,8 @@ function efDraw(){const D=EF.data;if(!D)return;const sel=D.selected in EF_NAME&&
   const lv='%'+Math.round(D.level*100),b=M.none;
   let kp=`<div><small>Kuralsız ortalama (${lv} GA)</small><b>${f(b.mean)}</b><small>${f(b.lo)} … ${f(b.hi)}</small></div>`;
   if(sel){const s=M[sel],d=s.diff,sig=d.lo!=null&&(d.lo>0||d.hi<0);
-    kp+=`<div><small>${EF_NAME[sel]} ortalama (${lv} GA)</small><b style="color:${EF_COL[sel]}">${f(s.mean)}</b><small>${f(s.lo)} … ${f(s.hi)}</small></div><div><small>Eşleştirilmiş fark (${lv} GA)</small><b>${fd(d.mean)}</b><small>${fd(d.lo)} … ${fd(d.hi)}</small></div><div><small>Fark anlamlı mı?</small><b style="color:${sig?'var(--good)':'var(--mute)'}">${sig?'Evet':'Hayır'}</b><small>${sig?'0 aralığın dışında':'0 aralığın içinde'}</small></div>`;}
-  $('efKp').innerHTML=kp;showLines('inEffect',D.interpretation);
+    kp+=`<div><small>${EF_NAME[sel]} ortalama (${lv} GA)</small><b class="ef-mean">${f(s.mean)}</b><small>${f(s.lo)} … ${f(s.hi)}</small></div><div><small>Eşleştirilmiş fark (${lv} GA)</small><b>${fd(d.mean)}</b><small>${fd(d.lo)} … ${fd(d.hi)}</small></div><div><small>Fark anlamlı mı?</small><b class="${sig?'is-good':'is-mute'}">${sig?'Evet':'Hayır'}</b><small>${sig?'0 aralığın dışında':'0 aralığın içinde'}</small></div>`;}
+  $('efKp').innerHTML=kp;if(sel)$('efKp').querySelector('.ef-mean').style.color=EF_COL[sel];showLines('inEffect',D.interpretation);
   const show=($('efAll').checked||!sel)?['none','threshold','cost','ev']:['none',sel];
   const cs=getComputedStyle(document.body),ink=cs.getPropertyValue('--ink').trim()||'#12303a',mute=cs.getPropertyValue('--mute').trim()||'#5d7882',line=cs.getPropertyValue('--line').trim()||'#d6e6eb';
   const dark=document.documentElement.dataset.theme==='dark'||(document.documentElement.dataset.theme!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches),col=q=>q==='none'&&dark?'#c9cdf0':EF_COL[q];
@@ -413,7 +422,7 @@ function efDraw(){const D=EF.data;if(!D)return;const sel=D.selected in EF_NAME&&
     g+=`<line x1="${X(e.mean)}" x2="${X(e.mean)}" y1="${T}" y2="${Y(0)}" stroke="${c}" stroke-dasharray="4 3" opacity="${main?.9:.5}"><title>${EF_NAME[q]} ortalama ${f(e.mean)}</title></line>`;
     if(e.lo!=null){const yb=Y(0)+28+j*7;g+=`<line x1="${X(e.lo)}" x2="${Math.max(X(e.hi),X(e.lo)+2)}" y1="${yb}" y2="${yb}" stroke="${c}" stroke-width="5" stroke-linecap="round"><title>${EF_NAME[q]}: ${lv} GA ${f(e.lo)} … ${f(e.hi)}</title></line>`;}});
   show.forEach((q,j)=>{const y=T+4+j*20;g+=`<rect x="${W-Rm-122}" y="${y}" width="14" height="14" rx="2" fill="${col(q)}"/><text x="${W-Rm-102}" y="${y+11}" font-size="12" fill="${ink}">= ${EF_NAME[q]}</text>`;});
-  $('efChart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;display:block" role="img" aria-label="${lab}: kuralsız ortalama ${f(b.mean)}${sel?', '+EF_NAME[sel]+' '+f(M[sel].mean):''}">${g}</svg>`;
+  $('efChart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${lab}: kuralsız ortalama ${f(b.mean)}${sel?', '+EF_NAME[sel]+' '+f(M[sel].mean):''}">${g}</svg>`;
   const skew=Math.max(...show.map(q=>Math.abs(M[q].skew)));
   $('efNote').textContent=`Eğriler, ${D.reps} eşleştirilmiş günde ölçütün gerçek dağılımı (çekirdek yoğunluk tahmini; normal dağılım varsayılmadı${k==='mean_wait'||k==='overtime'?'; değerler 0\'ın altına inemez':''}${skew>1?'; dağılım çarpık, en büyük çarpıklık '+skew.toFixed(1).replace('.',','):''}). Kesikli çizgi: ortalama; eksen altındaki kalın çubuk: ortalamanın ${lv} güven aralığı. Her kural kuralsız durumla aynı rastgele sayılarla çalıştırıldı; anlamlılık eşleştirilmiş farkın aralığından okunur. Ayarlar: simülasyondaki gün, şablon ve oturum ayarları.`;}
 $('efMetric').onchange=efDraw;$('efAll').onchange=efDraw;
@@ -425,7 +434,7 @@ const stSign=v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(2).replace('.',',');
 const stLabel=k=>{const d=new Date(k+'T00:00');return `${d.getDate()} ${TR_MONTH[d.getMonth()]} ${d.getFullYear()}, ${TR_DAY[d.getDay()]}`;};
 function stLgamma(x){const c=[76.18009172947146,-86.50532032941677,24.01409824083091,-1.231739572450155,0.1208650973866179e-2,-0.5395239384953e-5];let y=x,t=x+5.5;t-=(x+0.5)*Math.log(t);let s=1.000000000190015;for(const v of c)s+=v/++y;return -t+Math.log(2.5066282746310005*s/x);}
 function stPdf(z,df){if(df>300)return Math.exp(-z*z/2)/Math.sqrt(2*Math.PI);return Math.exp(stLgamma((df+1)/2)-stLgamma(df/2)-0.5*Math.log(df*Math.PI)-(df+1)/2*Math.log(1+z*z/df));}
-function stCurve(r){const cs=getComputedStyle(document.body),ink=cs.getPropertyValue('--ink').trim()||'#12303a',mute=cs.getPropertyValue('--mute').trim()||'#5d7882',line=cs.getPropertyValue('--line').trim()||'#d6e6eb',red=cs.getPropertyValue('--new').trim()||'#dc2626';
+function stCurve(r){const cs=getComputedStyle(document.body),ink=cs.getPropertyValue('--ink').trim()||'#12303a',mute=cs.getPropertyValue('--mute').trim()||'#5d7882',line=cs.getPropertyValue('--line').trim()||'#d6e6eb',acc=cs.getPropertyValue('--acc').trim()||'#12788f';
   const{mean:m,se,df,lo,hi}=r,W=760,H=240,pl=12,pr=12,pt=26,pb=46,w=W-pl-pr,h=H-pt-pb,xmin=m-4.5*se,xmax=m+4.5*se;
   const X=v=>pl+(v-xmin)/(xmax-xmin)*w,f=v=>stPdf((v-m)/se,df)/se,pk=f(m),Y=p=>pt+h-p/pk*h,pts=[];
   for(let i=0;i<=200;i++){const v=xmin+(xmax-xmin)*i/200;pts.push([v,f(v)]);}
@@ -434,11 +443,11 @@ function stCurve(r){const cs=getComputedStyle(document.body),ink=cs.getPropertyV
   g+=`<path d="${pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ')}" fill="none" stroke="${ink}" stroke-width="1.3"/><line x1="${pl}" x2="${W-pr}" y1="${Y(0)}" y2="${Y(0)}" stroke="${line}"/>`;
   g+=`<line x1="${X(m)}" x2="${X(m)}" y1="${Y(pk)}" y2="${Y(0)}" stroke="${ink}" stroke-width="1.6"/><text x="${X(m)}" y="${Y(pk)-8}" text-anchor="middle" font-size="13" font-weight="600" fill="${ink}">ortalama ${stSign(m)}</text>`;
   [lo,hi].forEach((v,i)=>{g+=`<line x1="${X(v)}" x2="${X(v)}" y1="${Y(f(v))}" y2="${Y(0)+5}" stroke="${mute}" stroke-dasharray="2 2"/><text x="${X(v)}" y="${Y(0)+18}" text-anchor="middle" font-size="12" fill="${mute}">${i?'üst':'alt'} ${stSign(v)}</text>`;});
-  if(0>=xmin&&0<=xmax)g+=`<line x1="${X(0)}" x2="${X(0)}" y1="${pt}" y2="${Y(0)}" stroke="${red}" stroke-width="1.6" stroke-dasharray="5 3"/><text x="${X(0)}" y="${H-8}" text-anchor="middle" font-size="12" fill="${red}">0 (hatasız)</text>`;
-  else{const L=0<xmin;g+=`<text x="${L?pl:W-pr}" y="${H-8}" text-anchor="${L?'start':'end'}" font-size="12" fill="${red}">${L?'← 0 (hatasız)':'0 (hatasız) →'} · ortalamaya ${Math.abs(m/se).toFixed(1).replace('.',',')} standart hata uzakta</text>`;}
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;display:block" role="img" aria-label="Çan eğrisi: ortalama hata ${stSign(m)}, ${stLvl()} güven aralığı ${stSign(lo)} ile ${stSign(hi)}">${g}</svg>`;}
+  if(0>=xmin&&0<=xmax)g+=`<line x1="${X(0)}" x2="${X(0)}" y1="${pt}" y2="${Y(0)}" stroke="${acc}" stroke-width="1.6" stroke-dasharray="5 3"/><text x="${X(0)}" y="${H-8}" text-anchor="middle" font-size="12" fill="${acc}">0 (hatasız)</text>`;
+  else{const L=0<xmin;g+=`<text x="${L?pl:W-pr}" y="${H-8}" text-anchor="${L?'start':'end'}" font-size="12" fill="${acc}">${L?'← 0 (hatasız)':'0 (hatasız) →'} · ortalamaya ${Math.abs(m/se).toFixed(1).replace('.',',')} standart hata uzakta</text>`;}
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Çan eğrisi: ortalama hata ${stSign(m)}, ${stLvl()} güven aralığı ${stSign(lo)} ile ${stSign(hi)}">${g}</svg>`;}
 function stShow(r,title,clustered){const inc=r.lo<=0&&r.hi>=0;
-  $('stKp').innerHTML=`<div><small>${title}</small><b>n = ${n0(r.n)}</b></div><div><small>Ortalama hata</small><b>${stSign(r.mean)} puan</b></div><div><small>${stLvl()} güven aralığı</small><b>${stSign(r.lo)} … ${stSign(r.hi)}</b></div><div><small>Sıfır aralıkta mı?</small><b style="color:${inc?'var(--good)':'var(--bad)'}">${inc?'Evet':'Hayır'}</b></div>`;
+  $('stKp').innerHTML=`<div><small>${title}</small><b>n = ${n0(r.n)}</b></div><div><small>Ortalama hata</small><b>${stSign(r.mean)} puan</b></div><div><small>${stLvl()} güven aralığı</small><b>${stSign(r.lo)} … ${stSign(r.hi)}</b></div><div><small>Sıfır aralıkta mı?</small><b class="${inc?'is-good':'is-bad'}">${inc?'Evet':'Hayır'}</b></div>`;
   $('stChart').innerHTML=stCurve(r);const I=ST.data.interpretation;showLines('inError',r.date?I.days[r.date]:I.all);
   $('stNote').textContent=`Hata = gerçek gelmeme (0/1) − modelin tahmini, yüzde puan. Yeşil: merkezi ${stLvl()} bölge; turuncu: alt ve üst ${stTail()} kuyruk. `+(clustered?`Aralık: günler küme sayılarak (${r.days} gün) sağlam standart hata, t dağılımı, serbestlik derecesi ${r.df}.`:`Aralık: ortalama ± t × standart sapma / √n (t dağılımı, serbestlik derecesi ${n0(r.df)}).`)+` Tahminler, o günü görmeden eğitilen modelden gelir.`;}
 function stEmpty(msg){$('stKp').innerHTML='';$('stChart').innerHTML='';showLines('inError',[]);$('stNote').textContent=msg;}
@@ -453,7 +462,7 @@ function stCalendar(){$('stPop').hidden=!ST.open;$('stDate').setAttribute('aria-
 function stPick(k){ST.sel=k;const d=new Date(k+'T00:00');ST.mi=ST.months.findIndex(([y,m])=>y===d.getFullYear()&&m===d.getMonth());ST.open=false;
   $('stDateLab').textContent=stLabel(k);stCalendar();stShow(ST.map.get(k),stLabel(k),false);stControl();}
 const stPct=v=>'%'+(v*100).toFixed(2).replace('.',',');
-function stControl(){const C=ST.data.control,lan=ST.laney,cs=getComputedStyle(document.body),ink=cs.getPropertyValue('--ink').trim()||'#12303a',mute=cs.getPropertyValue('--mute').trim()||'#5d7882',line=cs.getPropertyValue('--line').trim()||'#d6e6eb',red=cs.getPropertyValue('--new').trim()||'#dc2626';
+function stControl(){const C=ST.data.control,lan=ST.laney,cs=getComputedStyle(document.body),ink=cs.getPropertyValue('--ink').trim()||'#12303a',mute=cs.getPropertyValue('--mute').trim()||'#5d7882',line=cs.getPropertyValue('--line').trim()||'#d6e6eb',acc=cs.getPropertyValue('--acc').trim()||'#12788f';
   const D=C.days.map(d=>{const lo=lan?d.laney_lcl:d.p_lcl,hi=lan?d.laney_ucl:d.p_ucl;return{...d,lo,hi,out:d.p<lo||d.p>hi};});
   const up=D.filter(d=>d.p>d.hi).length,dn=D.filter(d=>d.p<d.lo).length,runs=D.filter(d=>d.run8).length;
   $('stCtlKp').innerHTML=`<div><small>Merkez çizgisi p̄</small><b>${stPct(C.p_bar)}</b></div><div><small>Gün / randevu</small><b>${C.days.length} / ${n0(C.n)}</b></div><div><small>Üst sınır dışı</small><b>${up} gün</b></div><div><small>Alt sınır dışı</small><b>${dn} gün</b></div><div><small>8 ardışık gün kuralı</small><b>${runs?runs+' gün':'Yok'}</b></div>`+(lan?`<div><small>Laney σz</small><b>${C.sigma_z.toFixed(2).replace('.',',')}</b></div>`:'');
@@ -463,15 +472,15 @@ function stControl(){const C=ST.data.control,lan=ST.laney,cs=getComputedStyle(do
   const W=760,H=330,L=48,R=10,T=14,B=56,w=W-L-R,h=H-T-B,step=w/D.length,X=i=>L+step*(i+0.5),Y=v=>T+h-(Math.min(Math.max(v,y0),y1)-y0)/(y1-y0)*h;
   let g='';const tk=(y1-y0)>0.06?0.02:0.01;for(let v=Math.ceil(y0/tk)*tk;v<=y1;v+=tk)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${line}"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="${mute}">%${Math.round(v*100)}</text>`;
   const stepPath=k=>D.map((d,i)=>`${i?'L':'M'}${(L+step*i).toFixed(1)},${Y(d[k]).toFixed(1)} L${(L+step*(i+1)).toFixed(1)},${Y(d[k]).toFixed(1)}`).join(' ');
-  g+=`<path d="${stepPath('hi')}" fill="none" stroke="${red}" stroke-width="1.5" stroke-dasharray="5 4"/><path d="${stepPath('lo')}" fill="none" stroke="${red}" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  g+=`<path d="${stepPath('hi')}" fill="none" stroke="${acc}" stroke-width="1.5" stroke-dasharray="5 4"/><path d="${stepPath('lo')}" fill="none" stroke="${acc}" stroke-width="1.5" stroke-dasharray="5 4"/>`;
   g+=`<line x1="${L}" x2="${W-R}" y1="${Y(C.p_bar)}" y2="${Y(C.p_bar)}" stroke="#16a34a" stroke-width="1.6"/>`;
-  D.forEach((d,i)=>{if(d.hi>y1)g+=`<text x="${X(i)}" y="${T+9}" text-anchor="middle" font-size="10" fill="${red}">▲</text>`;if(d.lo<y0)g+=`<text x="${X(i)}" y="${T+h-2}" text-anchor="middle" font-size="10" fill="${red}">▼</text>`;});
+  D.forEach((d,i)=>{if(d.hi>y1)g+=`<text x="${X(i)}" y="${T+9}" text-anchor="middle" font-size="10" fill="${acc}">▲</text>`;if(d.lo<y0)g+=`<text x="${X(i)}" y="${T+h-2}" text-anchor="middle" font-size="10" fill="${acc}">▼</text>`;});
   g+=`<path d="${D.map((d,i)=>(i?'L':'M')+X(i).toFixed(1)+','+Y(d.p).toFixed(1)).join(' ')}" fill="none" stroke="${mute}" stroke-width="1.3"/>`;
   D.forEach((d,i)=>{const x=X(i),y=Y(d.p),tip=`<title>${stLabel(d.date)}: ${stPct(d.p)} (${n0(d.no_show)}/${n0(d.n)}); sınırlar ${stPct(d.lo)} … ${stPct(d.hi)}; ${d.out?'sınır dışı':d.run8?'8 ardışık gün kuralı':'kontrol altında'}</title>`;
     g+=d.out?`<path d="M${x},${y-6} L${x+6},${y+5} L${x-6},${y+5}Z" fill="#f47230">${tip}</path>`:d.run8?`<rect x="${x-4}" y="${y-4}" width="8" height="8" transform="rotate(45 ${x} ${y})" fill="#2563eb">${tip}</rect>`:`<circle cx="${x}" cy="${y}" r="4" fill="${mute}">${tip}</circle>`;
-    if(ST.dayView&&d.date===ST.sel)g+=`<circle cx="${x}" cy="${y}" r="10" fill="none" stroke="${red}" stroke-width="2"/>`;
+    if(ST.dayView&&d.date===ST.sel)g+=`<circle cx="${x}" cy="${y}" r="10" fill="none" stroke="${acc}" stroke-width="2"/>`;
     const dt=d.date.slice(8,10)+'.'+d.date.slice(5,7);g+=`<text x="${x}" y="${T+h+14}" text-anchor="end" font-size="10" fill="${mute}" transform="rotate(-55 ${x} ${T+h+14})">${dt}</text>`;});
-  $('stCtlChart').innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--mute);margin-bottom:6px"><span>● kontrol altında</span><span style="color:#f47230">▲ sınır dışı</span><span style="color:#2563eb">◆ merkezin aynı yanında 8 ardışık gün</span><span style="color:#16a34a">— merkez p̄</span><span style="color:${red}">- - üst / alt kontrol sınırı</span></div><svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;display:block" role="img" aria-label="${lan?'Laney p′':'Klasik p'} kontrol grafiği: ${up} gün üst, ${dn} gün alt sınır dışında">${g}</svg>`;
+  $('stCtlChart').innerHTML=`<div class="chart-key"><span>● kontrol altında</span><span class="k-out">▲ sınır dışı</span><span class="k-run">◆ merkezin aynı yanında 8 ardışık gün</span><span class="k-mean">— merkez p̄</span><span class="k-acc">- - üst / alt kontrol sınırı</span></div><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${lan?'Laney p′':'Klasik p'} kontrol grafiği: ${up} gün üst, ${dn} gün alt sınır dışında">${g}</svg>`;
   const clip=D.filter(d=>d.hi>y1||d.lo<y0).map(d=>`${d.date.slice(8,10)}.${d.date.slice(5,7)} (n = ${n0(d.n)}, sınırlar ${stPct(d.lo)} … ${stPct(d.hi)})`);
   // the note covers both charts: days outside each pair of limits and the run rule they share
   const sz=C.sigma_z.toFixed(2).replace('.',','),outside=(lo,hi)=>{const n=C.days.filter(d=>d.p<d[lo]||d.p>d[hi]).length;return n?`${n} gün var`:'gün yok';},classic=outside('p_lcl','p_ucl'),laney=outside('laney_lcl','laney_ucl');
@@ -557,13 +566,14 @@ function setTimelineLine(line,strip,progress){const slots=strip.children;if(!slo
   const position=Math.max(0,Math.min(1,progress))*slots.length,index=Math.min(Math.floor(position),slots.length-1),within=position-index;
   const current=slots[index].getBoundingClientRect(),next=slots[index+1]?.getBoundingClientRect(),wrap=line.parentElement.getBoundingClientRect(),end=next?next.left:current.right;
   line.style.left=(current.left-wrap.left+(end-current.left)*within)+'px';}
+const roomBar=share=>{$('roomBox').querySelector('.bar2 i').style.width=Math.min(100,100*share)+'%';};
 function update(force){const v=sd[ver],T=v.T;const mi=Math.floor(t);if(force||mi!==lastMin)showLines('inRoom',t>=v.tEnd?v.lines:[]);$('nextWait').disabled=!v.seen.some(p=>p.start>p.ready);
   $('clock').textContent=fm(t);$('progbar').style.width=Math.min(100,100*t/v.tEnd)+'%';
   const amLine=$('nowlineAM'),pmLine=$('nowlinePM'),amStrip=$('stripAM'),pmStrip=$('stripPM');
-  if(v.lunchAfter===null){const frac=Math.max(0,Math.min(1,t/v.T));setTimelineLine(amLine,amStrip,frac);amLine.style.display='';pmLine.style.display='none';}
-  else if(t<v.lunchAfter){const frac=t<v.lunchNominalStart?Math.max(0,Math.min(1,t/v.lunchNominalStart)):1;setTimelineLine(amLine,amStrip,frac);amLine.style.display='';pmLine.style.display='none';}
-  else if(t<v.lunchEnd){amLine.style.display='none';pmLine.style.display='none';}
-  else{const frac=Math.max(0,Math.min(1,(t-v.lunchEnd)/(v.T-v.lunchEnd)));setTimelineLine(pmLine,pmStrip,frac);pmLine.style.display='';amLine.style.display='none';}
+  if(v.lunchAfter===null){const frac=Math.max(0,Math.min(1,t/v.T));setTimelineLine(amLine,amStrip,frac);amLine.hidden=false;pmLine.hidden=true;}
+  else if(t<v.lunchAfter){const frac=t<v.lunchNominalStart?Math.max(0,Math.min(1,t/v.lunchNominalStart)):1;setTimelineLine(amLine,amStrip,frac);amLine.hidden=false;pmLine.hidden=true;}
+  else if(t<v.lunchEnd){amLine.hidden=true;pmLine.hidden=true;}
+  else{const frac=Math.max(0,Math.min(1,(t-v.lunchEnd)/(v.T-v.lunchEnd)));setTimelineLine(pmLine,pmStrip,frac);pmLine.hidden=false;amLine.hidden=true;}
   if(v.lunchAfter!==null&&v.lunchEnd!==null){$('lunchLabel').textContent=v.lunchSkipped?'Öğle arasında muayene sürdü; hekim hasta bitene kadar çalıştı.':`Öğle arası · ${fm(v.lunchAfter)}–${fm(v.lunchEnd)}`;}
   let done=0,wait=[],paused=[],room=null,no=0,lateCount=0,started=0,wsum=0,maxStartedWait=0;
   const activeEmergency=v.emergency&&v.emergency.start!=null&&t>=v.emergency.start&&t<v.emergency.end;
@@ -581,11 +591,11 @@ function update(force){const v=sd[ver],T=v.T;const mi=Math.floor(t);if(force||mi
   for(const [s,e] of busyIntervals)for(const [a,z] of work)busy+=Math.max(0,Math.min(e,z,limit)-Math.max(s,a));
   const lunchPassed=v.lunchAfter!==null&&v.lunchEnd!==null?Math.max(0,Math.min(limit,v.lunchEnd)-v.lunchAfter):0,idle=Math.max(0,Math.min(v.planned,limit-lunchPassed)-busy);$('cIdle').textContent=n0(tidy(idle));
   if(force||mi!==lastMin){lastMin=mi;
-    if(activeEmergency){$('roomBox').innerHTML=`<div class="pc big"><div class="av" style="background:var(--noshow)">!</div><div class="meta"><b>Sentetik acil vaka</b><small>Hayatı tehdit eden · ${fm(v.emergency.arrival)} geliş · ${n0(Math.max(0,v.emergency.end-t))} dk kaldı</small><div class="bar2"><i style="width:${Math.min(100,100*(t-v.emergency.start)/(v.emergency.end-v.emergency.start))}%"></i></div><small>${v.emergency.interruption_count} muayene kesintisi</small></div></div>`;}
-    else if(room){const active=room.segments.find(([a,b])=>t>=a&&t<b),completed=room.segments.filter(([,b])=>b<=t).reduce((sum,[a,b])=>sum+b-a,0),total=room.segments.reduce((sum,[a,b])=>sum+b-a,0),remaining=room.segments.reduce((sum,[a,b])=>sum+Math.max(0,b-Math.max(t,a)),0),progress=total?(completed+t-active[0])/total:0;$('roomBox').innerHTML=`<div class="pc big" role="button" tabindex="0" onclick="showPatient(${room.n})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showPatient(${room.n})}"><div class="av" style="background:var(--room)">${room.n}</div><div class="meta"><b>Hasta ${room.n}${room.ob?'<span class="tag">overbook</span>':''}</b><small>${room.age} yaşında · gelmeme riski %${Math.round(room.risk*100)} · randevuya ${room.lead} gün önce yazılmış · ayrıntılar için tıklayın</small><div class="bar2"><i style="width:${Math.min(100,100*progress)}%"></i></div><small>${n0(remaining)} dk muayene kaldı</small></div></div>`;}
+    if(activeEmergency){$('roomBox').innerHTML=`<div class="pc big"><div class="av s-noshow">!</div><div class="meta"><b>Sentetik acil vaka</b><small>Hayatı tehdit eden · ${fm(v.emergency.arrival)} geliş · ${n0(Math.max(0,v.emergency.end-t))} dk kaldı</small><div class="bar2"><i></i></div><small>${v.emergency.interruption_count} muayene kesintisi</small></div></div>`;roomBar((t-v.emergency.start)/(v.emergency.end-v.emergency.start));}
+    else if(room){const active=room.segments.find(([a,b])=>t>=a&&t<b),completed=room.segments.filter(([,b])=>b<=t).reduce((sum,[a,b])=>sum+b-a,0),total=room.segments.reduce((sum,[a,b])=>sum+b-a,0),remaining=room.segments.reduce((sum,[a,b])=>sum+Math.max(0,b-Math.max(t,a)),0),progress=total?(completed+t-active[0])/total:0;$('roomBox').innerHTML=`<div class="pc big" role="button" tabindex="0" data-patient="${room.n}"><div class="av s-room">${room.n}</div><div class="meta"><b>Hasta ${room.n}${room.ob?'<span class="tag">overbook</span>':''}</b><small>${room.age} yaşında · gelmeme riski %${Math.round(room.risk*100)} · randevuya ${room.lead} gün önce yazılmış · ayrıntılar için tıklayın</small><div class="bar2"><i></i></div><small>${n0(remaining)} dk muayene kaldı</small></div></div>`;roomBar(progress);}
     else $('roomBox').innerHTML=`<div class="empty">${t>=T&&done>=v.m.seen?'Mesai bitti, tüm hastalar görüldü.':(t>=T?'Mesai saati doldu.':'Oda yeni hastayı bekliyor.')}</div>`;
-    const waitingCards=wait.sort((a,b)=>a.ready-b.ready).map(p=>`<div class="pc" role="button" tabindex="0" onclick="showPatient(${p.n})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showPatient(${p.n})}"><div class="av" style="background:var(--waiting)">${p.n}</div><div class="meta"><b>Hasta ${p.n}${p.ob?'<span class="tag">overbook</span>':''}</b><small>${p.age} yaşında · risk %${Math.round(p.risk*100)} · ayrıntılar için tıklayın</small></div><div class="t">${n0(t-p.ready)} dk</div></div>`),pausedCards=paused.map(p=>`<div class="pc" role="button" tabindex="0" onclick="showPatient(${p.n})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();showPatient(${p.n})}"><div class="av" style="background:#7c3aed">${p.n}</div><div class="meta"><b>Hasta ${p.n} · muayene durakladı</b><small>Acil vaka bitince kalan muayenesine devam edecek. Ayrıntılar için tıklayın.</small></div></div>`),cards=waitingCards.concat(pausedCards);$('waitBox').innerHTML=cards.length?cards.join(''):'<div class="empty">Bekleyen hasta yok.</div>';
-    const evs=v.ev.filter(e=>e[0]<=t).slice(-9).reverse();$('feed').innerHTML=evs.length?evs.map(e=>`<div><time>${fm(e[0])}</time>${e[1]}</div>`).join(''):'<div style="color:var(--mute)">Henüz bir şey olmadı.</div>';
+    const waitingCards=wait.sort((a,b)=>a.ready-b.ready).map(p=>`<div class="pc" role="button" tabindex="0" data-patient="${p.n}"><div class="av s-waiting">${p.n}</div><div class="meta"><b>Hasta ${p.n}${p.ob?'<span class="tag">overbook</span>':''}</b><small>${p.age} yaşında · risk %${Math.round(p.risk*100)} · ayrıntılar için tıklayın</small></div><div class="t">${n0(t-p.ready)} dk</div></div>`),pausedCards=paused.map(p=>`<div class="pc" role="button" tabindex="0" data-patient="${p.n}"><div class="av s-paused">${p.n}</div><div class="meta"><b>Hasta ${p.n} · muayene durakladı</b><small>Acil vaka bitince kalan muayenesine devam edecek. Ayrıntılar için tıklayın.</small></div></div>`),cards=waitingCards.concat(pausedCards);$('waitBox').innerHTML=cards.length?cards.join(''):'<div class="empty">Bekleyen hasta yok.</div>';
+    const evs=v.ev.filter(e=>e[0]<=t).slice(-9).reverse();$('feed').innerHTML=evs.length?evs.map(e=>`<div><time>${fm(e[0])}</time>${e[1]}</div>`).join(''):'<div class="none">Henüz bir şey olmadı.</div>';
     $('foot').textContent=t<=0?'Başlatmaya hazır':(t>=v.tEnd?'Gün bitti.':(playing?'Simülasyon çalışıyor...':'Duraklatıldı.'));}}
 function jumpToNextWait(){const v=sd[ver],waiting=v.seen.filter(p=>p.start>p.ready).sort((a,b)=>a.ready-b.ready);if(!waiting.length){$('foot').textContent='Bu odada bekleme kuyruğu oluşmadı.';return;}const p=waiting.find(x=>x.ready<=t&&t<x.start)||waiting.find(x=>x.ready>=t)||waiting[0];if(!(p.ready<=t&&t<p.start))t=p.ready;playing=false;last=null;lastMin=-1;$('play').textContent=t>0?'Devam et':'Simülasyonu başlat';update(true);}
 function cmpTable(){const b=sd.b.m,r=sd.r.m;const rows=[['Görülen hasta',b.seen,r.seen,0,1],['Gelmeyen hasta',b.noshow,r.noshow,0,0],['Slot süresini aşan',b.late_rejected,r.late_rejected,0,0],['Yeri bulunamayan',b.noslot,r.noslot,0,-1],['İki hastanın görüldüğü slot',b.both,r.both,0,0],['Kayan slot',b.shiftedSlots,r.shiftedSlots,0,-1],['Ort. slot kayması (dk)',b.slotShiftMean,r.slotShiftMean,1,-1],['En uzun slot kayması (dk)',b.slotShiftMax,r.slotShiftMax,1,-1],['Ort. bekleme (dk)',b.wait,r.wait,1,-1],['En uzun bireysel bekleme (dk)',b.maxWait,r.maxWait,1,-1],['Oda boşta (dk)',b.idle,r.idle,0,-1],['Mesai aşımı (dk)',b.ot,r.ot,0,-1]];
@@ -706,6 +716,9 @@ async function init(){META=await (await fetch('/api/meta')).json();if(META.error
   $('room').onchange=()=>{sess=Number($('room').value);load();};$('rnd').onclick=()=>{sess=Math.floor(Math.random()*R.baseline.sessions);$('room').value=sess;load();};
   $('vRule').onclick=()=>{ver='r';$('vRule').classList.add('on');$('vBase').classList.remove('on');load();};$('vBase').onclick=()=>{ver='b';$('vBase').classList.add('on');$('vRule').classList.remove('on');load();};
   $('alpha').onchange=()=>{if(R)renderStats();};
+  // Patient cards open the details with a click, Enter or the space bar
+  ['roomBox','waitBox'].forEach(id=>['click','keydown'].forEach(type=>$(id).addEventListener(type,e=>{const card=e.target.closest('[data-patient]');
+    if(!card||(type==='keydown'&&e.key!=='Enter'&&e.key!==' '))return;e.preventDefault();showPatient(card.dataset.patient);})));
   $('fstatus').onchange=applyFilter;$('fsearch').oninput=applyFilter;$('prev').onclick=()=>{page=Math.max(0,page-1);renderRows();};$('next').onclick=()=>{page++;renderRows();};
   $('day').addEventListener('change',syncEmergencyInfo);syncSavePlanButton();syncEmergencyInfo();
   apply(PRESETS[1][1]);requestAnimationFrame(frame);run();}
@@ -748,7 +761,7 @@ function step1(P){return `<div class="rp-tab"><table><thead><tr><th>Ölçüt</th
 function step2(P){const top=prim(P).reduce((a,b)=>(b.need_R||0)>(a.need_R||0)?b:a);
   return `<div class="rp-fm"><div>R = ⌈ ( t<sub>${fmt(1-P.alpha_used/2,3)}; ${P.k0-1}</sub> · s<sub>sim</sub> / (γ · h<sub>veri</sub>) )² ⌉, t = ${fmt(P.t_pilot,3)}, γ = ${fmt(P.gamma,2)}</div>`+
   prim(P).map(m=>`<div>${m.label}: ⌈ (${fmt(P.t_pilot,3)} × ${fmt(m.s_sim,4)} / (${fmt(P.gamma,2)} × ${fmt(m.h_data,4)}))² ⌉ = ⌈ ${fmt((P.t_pilot*m.s_sim/(P.gamma*m.h_data))**2,2)} ⌉ = <b>${m.need_R==null?'–':n0(m.need_R)}</b></div>`).join('')+
-  `<div style="margin-top:4px">Gereken tur sayısı = en büyüğü (en az ${P.k0}) = <b class="rp-red">${n0(P.R)} tur</b>${P.R>P.k0?` (${top.label.toLowerCase()} belirliyor)`:''}.${P.capped?` Hesap ${n0(P.need_R)} tur verdi; üst sınır ${n0(P.R)}.`:''} Pilot turlar sayılır${P.R>P.check?`. Pilot gürültüyü kabaca ölçtüğü için sayı, ${n0(P.check)} turdan sonra bütün turlarla yeniden hesaplanır.`:`; ${n0(Math.max(0,P.R-P.k0))} tur daha çalışır.${P.R>P.k0?' Gürültü yine de hedefin üstünde kalırsa tur eklenir.':''}`}</div></div>`;}
+  `<div class="rp-need">Gereken tur sayısı = en büyüğü (en az ${P.k0}) = <b class="rp-acc">${n0(P.R)} tur</b>${P.R>P.k0?` (${top.label.toLowerCase()} belirliyor)`:''}.${P.capped?` Hesap ${n0(P.need_R)} tur verdi; üst sınır ${n0(P.R)}.`:''} Pilot turlar sayılır${P.R>P.check?`. Pilot gürültüyü kabaca ölçtüğü için sayı, ${n0(P.check)} turdan sonra bütün turlarla yeniden hesaplanır.`:`; ${n0(Math.max(0,P.R-P.k0))} tur daha çalışır.${P.R>P.k0?' Gürültü yine de hedefin üstünde kalırsa tur eklenir.':''}`}</div></div>`;}
 function step3(R){const conf=100*(1-R.alpha_used),c=R.cfg;
   let h=`<div class="rp-kp">`+prim(R).map(m=>`<div><small>${m.label} farkı</small><b>${sg(m.diff,dig(m.key))}</b><small>%${fmt(conf,1)} GA ${sg(m.lo,dig(m.key))} … ${sg(m.hi,dig(m.key))}</small></div>`).join('')+
    `<div><small>Kriter: h<sub>MC</sub> ≤ ${fmt(R.gamma,2)} · h<sub>veri</sub></small><b class="${R.criterion_met?'ok':'no'}">${R.criterion_met?'Sağlandı':'Sağlanmadı'}</b><small>${R.criterion_met?`3 ölçütün hepsinde, ${n0(R.R)} turda`:`${n0(R.R)} tur yetmedi; daha büyük γ seçin`}</small></div></div><div class="interp" id="inTest" hidden><h3>Yorum</h3><ul></ul></div>`;

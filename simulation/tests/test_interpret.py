@@ -892,6 +892,11 @@ def test_control_chart_opens_with_the_classic_limits() -> None:
     assert '<button id="stClassic" class="on"' in PAGE and "laney:false}" in PAGE
 
 
+def test_page_has_no_inline_styles_or_handlers() -> None:
+    assert "style=" not in PAGE
+    assert not re.findall(r"\son[a-z]+\s*=\s*[\"'`{]", PAGE)
+
+
 def test_page_offers_the_levels_and_the_names_of_the_sentences() -> None:
     levels = re.search(r'<select id="alpha">(.*?)</select>', PAGE)[1]
     alphas = [float(value) for value in re.findall(r'value="([\d.]+)"', levels)]
