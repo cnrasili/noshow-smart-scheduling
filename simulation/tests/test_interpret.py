@@ -278,6 +278,11 @@ def test_statistics_follow_the_chosen_confidence_level() -> None:
     ]
     assert narrow[0] == say("ci_off", m="+0,60", conf="%80", lo="+0,09", hi="+1,11", dir="az")
     assert interpret.risk_estimate(run, SETTING, 80)[1].endswith(say("level_off_rule", dir="az"))
+    # an interval that just misses 0 shows it with a third decimal
+    run["stats"]["sources"]["rf"] = source(0.728, -0.007846)
+    values = {"m": "−0,785", "lo": "−1,569", "hi": "−0,001"}
+    line = say("ci_off", conf="%95", dir="fazla", **values)
+    assert interpret.statistics(run, SETTING, 95)[0] == line
 
 
 def test_days_name_the_extremes_and_the_unchanged_day() -> None:

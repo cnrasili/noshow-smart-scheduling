@@ -582,8 +582,10 @@ def statistics(run: dict, setting: dict, confidence: int) -> list[str]:
     stats, conf = run["stats"], f"%{confidence}"
     sources, chosen = stats["sources"], stats["sources"][setting["risk"]]
     level, low, high = average_error(chosen, confidence)
+    # an interval without 0 must not end in 0,00
+    digits = 2 if level == "right" else decimals([100 * low, 100 * high], 2)
     points = {"m": chosen["diff_mean"], "lo": low, "hi": high}
-    points = {key: signed(100 * value, 2) for key, value in points.items()}
+    points = {key: signed(100 * value, digits) for key, value in points.items()}
     if level == "right":
         out = [say("ci_ok", conf=conf, **points)]
         # another source that is right on average but ranks the patients worse
