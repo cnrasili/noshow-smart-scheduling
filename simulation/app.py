@@ -1065,9 +1065,10 @@ _rep_lock = threading.Lock()
 def replication_sessions(cfg: dict, reps: int, seed: int, job: dict | None = None) -> pd.DataFrame:
     """`reps` independent sessions with the screen's settings, each run without and with the rule.
 
-    A session is a random sample of `requests` real appointments of the selected day(s), in booking
-    order, with fresh random service times and lateness; both policies see the same session
-    (common random numbers), so the per-session differences are paired.
+    A session is a random sample of `requests` real appointments of one date, in booking order,
+    with fresh random service times and lateness. With all days selected, each session first draws
+    its date, weighted by the appointments per date. Both policies see the same session (common
+    random numbers), so the per-session differences are paired.
     """
     risk_col = SOURCES[cfg.get("risk", "rf")][0]
     rule_cfg = session_config(cfg)
@@ -1078,11 +1079,10 @@ def replication_sessions(cfg: dict, reps: int, seed: int, job: dict | None = Non
     day = cfg.get("day", "all")
     if day != "all":
         data = data[data["AppointmentDay"] == pd.Timestamp(day)]
-    n = min(rule_cfg.n_requests, len(data))
-    if n == 0:
+    if min(rule_cfg.n_requests, len(data)) == 0:
         raise ScreenError("Seçilen günde randevu yok.")
-    c0 = dataclasses.replace(base_cfg, requests=n)
-    c1 = dataclasses.replace(rule_cfg, requests=n)
+    dates = data["AppointmentDay"].to_numpy()
+    rows_of = {date: np.flatnonzero(dates == date) for date in np.unique(dates)}
     sched = data["ScheduledDay"].to_numpy()
     risk = data[risk_col].to_numpy()
     shows = data["y"].to_numpy() == 0
@@ -1092,7 +1092,11 @@ def replication_sessions(cfg: dict, reps: int, seed: int, job: dict | None = Non
         if job is not None and job.get("cancel"):
             raise ScreenError("Test durduruldu.")
         rng = np.random.default_rng([seed, i])
-        idx = rng.choice(len(data), n, replace=False)
+        date = dates[rng.integers(len(dates))] if len(rows_of) > 1 else dates[0]
+        n = min(rule_cfg.n_requests, len(rows_of[date]))
+        c0 = dataclasses.replace(base_cfg, requests=n)
+        c1 = dataclasses.replace(rule_cfg, requests=n)
+        idx = rng.choice(rows_of[date], n, replace=False)
         idx = idx[np.argsort(sched[idx], kind="stable")]
         draws = dataclasses.replace(draw_session(c0, rng, None), risk=risk[idx], shows=shows[idx])
         r0 = simulate_session(c0, fixed_interval(), draws, layout=base_layout)

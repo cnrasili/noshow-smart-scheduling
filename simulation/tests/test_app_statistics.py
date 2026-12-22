@@ -277,6 +277,32 @@ def test_replication_without_a_rule_repeats_the_baseline(app_module, data) -> No
     pd.testing.assert_frame_equal(result["base"], result["rule"])
 
 
+def test_a_session_takes_its_patients_from_one_date(app_module, data, monkeypatch) -> None:
+    sessions = []
+
+    def record(cfg, policy, draws, layout) -> dict:
+        sessions.append((cfg.requests, *np.unique(draws.risk)))
+        return dict.fromkeys(app_module.REP_METRICS, 0.0)
+
+    monkeypatch.setattr(app_module, "simulate_session", record)
+    data["p"] = data["AppointmentDay"].dt.day  # the risk tells the date
+
+    cfg = {**replication_config(THRESHOLD_RULE), "day": "all"}
+    app_module.replication_sessions(cfg, 1000, seed=1)
+
+    assert set(sessions) == {(50, 4), (1, 5)}
+    # dates are weighted by their appointments: 60 and 1
+    assert sessions.count((1, 5)) / len(sessions) == pytest.approx(1 / 61, abs=0.01)
+
+
+def test_rule_effect_needs_a_booking_request(app_module, data) -> None:
+    cfg = replication_config(THRESHOLD_RULE)
+    cfg["session"] = {**cfg["session"], "requests": 0}
+
+    with pytest.raises(app_module.ScreenError):
+        app_module.rule_effect(cfg)
+
+
 def test_rule_effect_pairs_each_rule_with_the_same_baseline(app_module, data, monkeypatch) -> None:
     monkeypatch.setattr(app_module, "_effect_cache", {})
     rule = {"type": "threshold", "threshold": 0.3, "r": 0.5, "max_per_slot": 2}
