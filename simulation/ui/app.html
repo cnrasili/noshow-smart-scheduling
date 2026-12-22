@@ -221,12 +221,14 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
  <div id="stPop" class="st-pop"><div class="st-pop-head"><button id="stPm" type="button" aria-label="Önceki ay">‹</button><b id="stMonth"></b><button id="stNm" type="button" aria-label="Sonraki ay">›</button></div><div class="st-cal" id="stCal"></div></div>
 </div>
 <div id="stKp" class="st-kp"></div>
+<div class="interp" id="inError" hidden><h3>Yorum</h3><ul></ul></div>
 <div id="stChart"></div>
 <p class="hint new-red" id="stNote" style="margin:4px 0 0"></p>
 <div style="border-top:1px solid var(--new);margin:18px 0 0;padding-top:14px">
  <h2 class="new-red" style="margin-top:0">Günlük gelmeme oranı: kontrol grafiği</h2>
  <div class="st-bar" style="margin-top:0"><div class="st-seg"><button id="stLaney" class="on" type="button">Laney p′</button><button id="stClassic" type="button">Klasik p</button></div><span class="hint new-red" style="margin:0">Sınırlar günün randevu sayısına göre değişir; tarih bazlı görünümde seçilen gün halkayla işaretlenir.</span></div>
  <div id="stCtlKp" class="st-kp"></div>
+ <div class="interp" id="inControl" hidden><h3>Yorum</h3><ul></ul></div>
  <div id="stCtlChart"></div>
  <p class="hint new-red" id="stCtlNote" style="margin:4px 0 0"></p>
 </div>
@@ -235,6 +237,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
  <div class="st-bar" style="margin-top:0"><label for="efMetric" class="new-red" style="font-size:13px;font-weight:600;margin:0">Ölçüt</label> <select id="efMetric" style="width:auto;margin:0;border:1.5px solid var(--new);color:var(--new);border-radius:8px;padding:5px 8px"><option value="seen">Görülen hasta</option><option value="mean_wait">Ortalama bekleme (dk)</option><option value="idle">Boş oda süresi (dk)</option><option value="overtime">Mesai aşımı (dk)</option><option value="utilization">Oda doluluğu</option></select>
  <label class="new-red" style="display:flex;align-items:center;gap:6px;font-size:13px;margin:0"><input type="checkbox" id="efAll" style="width:auto;margin:0">Tüm kuralları göster</label></div>
  <div id="efKp" class="st-kp"></div>
+ <div class="interp" id="inEffect" hidden><h3>Yorum</h3><ul></ul></div>
  <div style="display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:12px;align-items:start" class="ef-grid">
   <div id="efChart"></div>
   <div style="border:1.5px solid var(--new);border-radius:8px;padding:10px 12px;font-size:13px"><div class="new-red" style="font-weight:600;margin-bottom:6px">Geçerli kural: <span id="efRule"></span></div><div id="efRuleText" style="color:var(--mute);line-height:1.5"></div></div>
@@ -382,7 +385,7 @@ function efRuleText(sel,p){const lim=`Slot başına en fazla ${p.max_per_slot} h
   if(sel==='ev')return `Slota gelmesi beklenen hasta sayısı 1'in altındaysa hasta eklenir. `+lim;
   return 'Simülasyonda kural seçili değil; karşılaştırma için üç kural da ayarlardaki eşik, r ve slot sınırıyla gösteriliyor.';}
 async function efLoad(){const cfg=config(),key=JSON.stringify(cfg);if(EF.key===key&&EF.data){efDraw();return;}if(EF.busy)return;
-  EF.busy=true;EF.key=key;$('efKp').innerHTML='';$('efChart').innerHTML='';$('efNote').textContent=`Hesaplanıyor: 3 kural × ${500} eşleştirilmiş gün...`;
+  EF.busy=true;EF.key=key;$('efKp').innerHTML='';$('efChart').innerHTML='';showLines('inEffect',[]);$('efNote').textContent=`Hesaplanıyor: 3 kural × ${500} eşleştirilmiş gün...`;
   try{const res=await fetch('/api/rule_effect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cfg)});const j=await res.json();if(j.error)throw new Error(j.error);EF.data=j;efDraw();}
   catch(e){EF.key=null;$('efNote').textContent='Hata: '+e.message;}finally{EF.busy=false;if(statsOn&&EF.key!==JSON.stringify(config()))efLoad();}}
 function efDraw(){const D=EF.data;if(!D)return;const sel=D.selected in EF_NAME&&D.selected!=='none'?D.selected:null,k=$('efMetric').value,M=D.metrics[k],[lab,u,dp]=EF_METRIC[k],pc=k==='utilization';
@@ -392,7 +395,7 @@ function efDraw(){const D=EF.data;if(!D)return;const sel=D.selected in EF_NAME&&
   let kp=`<div><small>Kuralsız ortalama (${lv} GA)</small><b>${f(b.mean)}</b><small>${f(b.lo)} … ${f(b.hi)}</small></div>`;
   if(sel){const s=M[sel],d=s.diff,sig=d.lo!=null&&(d.lo>0||d.hi<0);
     kp+=`<div><small>${EF_NAME[sel]} ortalama (${lv} GA)</small><b style="color:${EF_COL[sel]}">${f(s.mean)}</b><small>${f(s.lo)} … ${f(s.hi)}</small></div><div><small>Eşleştirilmiş fark (${lv} GA)</small><b>${fd(d.mean)}</b><small>${fd(d.lo)} … ${fd(d.hi)}</small></div><div><small>Fark anlamlı mı?</small><b style="color:${sig?'var(--good)':'var(--mute)'}">${sig?'Evet':'Hayır'}</b><small>${sig?'0 aralığın dışında':'0 aralığın içinde'}</small></div>`;}
-  $('efKp').innerHTML=kp;
+  $('efKp').innerHTML=kp;showLines('inEffect',D.interpretation);
   const show=($('efAll').checked||!sel)?['none','threshold','cost','ev']:['none',sel];
   const cs=getComputedStyle(document.body),ink=cs.getPropertyValue('--ink').trim()||'#12303a',mute=cs.getPropertyValue('--mute').trim()||'#5d7882',line=cs.getPropertyValue('--line').trim()||'#d6e6eb';
   const dark=document.documentElement.dataset.theme==='dark'||(document.documentElement.dataset.theme!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches),col=q=>q==='none'&&dark?'#c9cdf0':EF_COL[q];
@@ -432,9 +435,9 @@ function stCurve(r){const cs=getComputedStyle(document.body),ink=cs.getPropertyV
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;display:block" role="img" aria-label="Çan eğrisi: ortalama hata ${stSign(m)}, ${stLvl()} güven aralığı ${stSign(lo)} ile ${stSign(hi)}">${g}</svg>`;}
 function stShow(r,title,clustered){const inc=r.lo<=0&&r.hi>=0;
   $('stKp').innerHTML=`<div><small>${title}</small><b>n = ${n0(r.n)}</b></div><div><small>Ortalama hata</small><b>${stSign(r.mean)} puan</b></div><div><small>${stLvl()} güven aralığı</small><b>${stSign(r.lo)} … ${stSign(r.hi)}</b></div><div><small>Sıfır aralıkta mı?</small><b style="color:${inc?'var(--good)':'var(--bad)'}">${inc?'Evet':'Hayır'}</b></div>`;
-  $('stChart').innerHTML=stCurve(r);
+  $('stChart').innerHTML=stCurve(r);const I=ST.data.interpretation;showLines('inError',r.date?I.days[r.date]:I.all);
   $('stNote').textContent=`Hata = gerçek gelmeme (0/1) − modelin tahmini, yüzde puan. Yeşil: merkezi ${stLvl()} bölge; turuncu: alt ve üst ${stTail()} kuyruk. `+(clustered?`Aralık: günler küme sayılarak (${r.days} gün) sağlam standart hata, t dağılımı, serbestlik derecesi ${r.df}.`:`Aralık: ortalama ± t × standart sapma / √n (t dağılımı, serbestlik derecesi ${n0(r.df)}).`)+` Tahminler, o günü görmeden eğitilen modelden gelir.`;}
-function stEmpty(msg){$('stKp').innerHTML='';$('stChart').innerHTML='';$('stNote').textContent=msg;}
+function stEmpty(msg){$('stKp').innerHTML='';$('stChart').innerHTML='';showLines('inError',[]);$('stNote').textContent=msg;}
 function stCalendar(){$('stPop').hidden=!ST.open;$('stDate').setAttribute('aria-expanded',ST.open);
   const[y,m]=ST.months[ST.mi];$('stMonth').textContent=`${TR_MONTH[m]} ${y}`;$('stPm').disabled=ST.mi===0;$('stNm').disabled=ST.mi===ST.months.length-1;
   const off=(new Date(y,m,1).getDay()+6)%7,last=new Date(y,m+1,0).getDate();
@@ -468,7 +471,7 @@ function stControl(){const C=ST.data.control,lan=ST.laney,cs=getComputedStyle(do
   const clip=D.filter(d=>d.hi>y1||d.lo<y0).map(d=>`${d.date.slice(8,10)}.${d.date.slice(5,7)} (n = ${n0(d.n)}, sınırlar ${stPct(d.lo)} … ${stPct(d.hi)})`);
   $('stCtlNote').textContent=(lan?`Laney p′: sınırlar p̄ ± 3·σᵢ·σz; σᵢ = √(p̄(1−p̄)/nᵢ), σz = ardışık z farklarının ortalaması / 1,128 = ${C.sigma_z.toFixed(2).replace('.',',')}. σz > 1, günler arasında binom modelinin açıklayamadığı ek değişkenlik (aşırı yayılım) olduğunu gösterir.`:`Klasik p: sınırlar p̄ ± 3·√(p̄(1−p̄)/nᵢ). Randevu sayısı büyük olduğu için sınırlar çok dar; günler arası doğal değişkenlik de sınır dışı görünebilir (Laney p′ bunu düzeltir).`)+(clip.length?` Sınırları eksenin dışına taşan gün: ${clip.join('; ')} (▲/▼).`:'');}
 function stView(day){ST.dayView=day;$('stAll').classList.toggle('on',!day);$('stDay').classList.toggle('on',day);$('stDayBar').hidden=!day;
-  const o=ST.data.overall;stControl();
+  const o=ST.data.overall;stControl();showLines('inControl',ST.data.interpretation.control);
   if(!day){if(o.lo===undefined)stEmpty('Genel güven aralığı hesaplanamadı (en az iki gün gerekir).');else stShow(o,`${o.days} günün geneli`,true);}
   else if(!ST.months.length)stEmpty('Güven aralığı hesaplanabilen gün yok.');
   else if(ST.sel)stShow(ST.map.get(ST.sel),stLabel(ST.sel),false);else{ST.open=true;stCalendar();stEmpty('Grafik için takvimden bir gün seçin.');}}
