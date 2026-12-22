@@ -19,8 +19,8 @@ Contracts, decisions, results and checks of the project. A generated document na
 | Document | Content | Script |
 |---|---|---|
 | [`results-summary.md`](results-summary.md) | Decided setting against fixed intervals | `ml/apply_decisions.py` |
-| [`experiment-results.md`](experiment-results.md) | Comparison of rules, thresholds and templates, sensitivity analysis, reminder scenario | `simulation/experiments.py` |
-| [`waiting-time-distribution.md`](waiting-time-distribution.md) | Waiting times of single patients and the 60-minute limit | `simulation/wait_distribution.py` |
+| [`experiment-results.md`](experiment-results.md) | Comparison of rules, thresholds and templates, sensitivity analysis, reminder scenario, waits above 60 minutes, number of sessions needed | `simulation/experiments.py` |
+| [`waiting-time-distribution.md`](waiting-time-distribution.md) | Waiting times of single patients, cost of an extra patient, and the 60-minute limit in four-hour sessions and on full days | `simulation/wait_distribution.py` |
 | [`model-comparison.md`](model-comparison.md) | Random forest, decision tree, logistic regression and rule R4 | `ml/evaluate_models.py` |
 
 ## Checks
