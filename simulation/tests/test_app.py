@@ -125,6 +125,8 @@ def test_run_uses_the_date_event_without_a_ui_control(app_module, monkeypatch) -
     assert result["records"][0][24] == [[0.0, 2.0], [5.0, 13.0]]
     assert result["records"][0][25] == 1
     assert result["records"][0][26] == 1
+    for lines in result["interpretation"]["rooms"][0].values():
+        assert lines[-1].startswith("Saat 08:02: örnek acil vaka geldi. Süren muayene durdu")
 
 
 def test_all_date_run_excludes_the_single_day_emergency_fixture(app_module, monkeypatch) -> None:

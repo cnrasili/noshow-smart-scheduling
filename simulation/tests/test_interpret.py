@@ -309,6 +309,191 @@ def test_days_name_the_extremes_and_the_unchanged_day() -> None:
     assert interpret.days(make_run(days=2, per_day=same), SETTING, DECIDED) == []
 
 
+ROOM = {  # end of the day in one room without a rule
+    "seen": 3,
+    "noslot": 2,
+    "waits": [0.0, 1.0, 2.0],
+    "extra_booked": 0,
+    "extra_seen": 0,
+    "extra_filled": 0,
+    "idle": 152.4,
+    "overtime": 0.0,
+    "close": 540,
+    "lunch": (240, 240, 300),
+    "emergency": None,
+    "rejection_reasons": {"policy": 2, "lunch": 2},
+}
+ROOM_RULE = {
+    "seen": 5,
+    "noslot": 0,
+    "waits": [0.0, 4.5, 8.9, 0.0, 6.6],
+    "extra_booked": 4,
+    "extra_seen": 3,
+    "extra_filled": 1,
+    "idle": 97.5,
+    "overtime": 7.6,
+    "lunch": (240, 242.1, 300),
+}
+
+
+def room(changes: dict | None = None, **setting) -> tuple[list[str], list[str]]:
+    """Sentences of the only room of a day in both views; `changes` apply to the shown setting."""
+    numbers = {"rule": {**ROOM, **ROOM_RULE, **(changes or {})}, "baseline": ROOM}
+    (lines,) = interpret.rooms(make_run(), [numbers], {**SETTING, **setting}, DECIDED)
+    return lines["rule"], lines["baseline"]
+
+
+def test_room_summary_follows_the_shown_plan() -> None:
+    with_rule, without = room()
+
+    assert with_rule == [
+        "Bu odada kuralla 5 hasta görüldü, kuralsız 3 hasta görülürdü.",
+        "Kural 4 ek randevu verdi: 1 hasta gelmeyenin yerini doldurdu, "
+        "2 hasta slotu başka bir hastayla paylaştı, 1 hasta muayene olmadı.",
+        "Hastalar ortalama 4,0 dakika bekledi, 15 dakikalık sınırın altında.",
+        "En uzun bekleyen hasta 8,9 dakika bekledi, 60 dakikalık üst sınır aşılmadı.",
+        "Oda gün boyunca 98 dakika boş kaldı.",
+        "Son muayene, mesai bitiminden (17:00) 8 dakika sonra bitti.",
+        "12:00 olduğunda içeride ya da sırada olan hastalar önce görüldü, "
+        "öğle arası 2 dakika geç başladı.",
+    ]
+    assert without == [
+        "Bu odada kuralsız 3 hasta görüldü, kuralla 5 hasta görülürdü.",
+        "Hastalar ortalama 1,0 dakika bekledi, 15 dakikalık sınırın altında.",
+        "En uzun bekleyen hasta 2,0 dakika bekledi, 60 dakikalık üst sınır aşılmadı.",
+        "Oda gün boyunca 152 dakika boş kaldı.",
+        "Muayeneler mesai bitmeden (17:00) tamamlandı.",
+    ]
+
+
+def test_room_with_the_most_waiting_is_named_in_each_view() -> None:
+    def day(rule: list[float], base: list[float]) -> dict:
+        return {"rule": {**ROOM, "waits": rule}, "baseline": {**ROOM, "waits": base}}
+
+    # equal in tenths of a minute, apart in the last bits of the sum
+    numbers = [
+        day([0.1, 0.2], [0.0, 5.0]),
+        day([0.3, 0.0], [0.0, 1.0]),
+        day([0.2, 0.0], [0.0, 5.0]),
+    ]
+    rooms = interpret.rooms(make_run(), numbers, SETTING, DECIDED)
+    top, usual = say("rm_top", avg="6,5"), say("rm_avg", avg="6,5")
+    assert [lines["rule"][0] for lines in rooms] == [top, top, usual]
+    top, usual = say("rm_top", avg="1,4"), say("rm_avg", avg="1,4")
+    assert [lines["baseline"][0] for lines in rooms] == [top, usual, top]
+
+    nobody = interpret.rooms(make_run(), [day([0.0], [0.0])] * 2, SETTING, DECIDED)
+    assert {lines["rule"][0] for lines in nobody} == {say("rm_avg", avg="6,5")}
+
+
+@pytest.mark.parametrize(
+    ("rule", "setting", "expected"),
+    [
+        ({"extra_booked": 0}, {}, [say("rm_fits")]),
+        ({"extra_booked": 0, "noslot": 2}, {}, [say("rm_noone")]),
+        ({"extra_booked": 0, "noslot": 2}, {"max_per_slot": 1}, [say("rm_noone")]),
+        (
+            {
+                "extra_booked": 0,
+                "noslot": 2,
+                "rejection_reasons": {"template": 2, "policy": 2, "lunch": 2},
+            },
+            {"zone": True},
+            [say("rm_blocked", why="kuralın koşulu, slot kuralları ya da şablon")],
+        ),
+        ({"extra_booked": 0, "noslot": 2, "rejection_reasons": None}, {}, [say("rm_noone")]),
+        ({}, {"rule": "none"}, []),
+        (
+            {"extra_booked": 2, "extra_seen": 2, "extra_filled": 0},
+            {},
+            [say("rm_extra", n=2, parts=say("rm_extra_shared", x=2))],
+        ),
+    ],
+)
+def test_room_extra_bookings_are_explained(rule, setting, expected) -> None:
+    with_rule, without = room(rule, **setting)
+    extra = [line for line in with_rule if "ek randevu" in line]
+
+    assert extra == expected
+    assert not any("ek randevu" in line for line in without)
+
+
+def test_room_names_what_is_compared() -> None:
+    seen = {"seen": 3}
+    assert (
+        room(seen)[0][0] == room(seen)[1][0] == "Bu odada kuralla da kuralsız da 3 hasta görüldü."
+    )
+    assert room(seen, rule="none")[0][0] == room(seen, rule="none")[1][0]
+    assert room(seen, rule="none")[0][0] == "Bu odada 3 hasta görüldü."
+    # another template counts as a plan of its own, with and without a rule
+    expected = "Bu odada bu ayarla 5 hasta görüldü, kuralsız 3 hasta görülürdü."
+    assert room(n_slots=32, slot_min=15.0)[0][0] == expected
+    with_template, without = room(rule="none", n_slots=32, slot_min=15.0)
+    assert with_template[0] == "Bu odada bu şablonla 5 hasta görüldü, kuralsız 3 hasta görülürdü."
+    assert without[0] == "Bu odada kuralsız 3 hasta görüldü, bu şablonla 5 hasta görülürdü."
+    assert with_template[1].startswith("Hastalar ortalama")
+
+
+@pytest.mark.parametrize(
+    ("waits", "expected"),
+    [
+        ([], []),
+        ([0.0, 0.0], [say("rm_no_wait")]),
+        ([0.0, 0.0, 0.1], ["0,03", "altında", "0,1"]),  # does not look like 0
+        ([0.0, 0.1, 0.2, 2.3], ["0,7", "altında", "2,3"]),  # 0.65 without rounding noise
+        ([14.9, 15.0], ["14,95", "altında", "15,0"]),  # does not look like the limit
+        ([15.0, 15.0], ["15,0", "altında değil", "15,0"]),
+        ([15.0, 15.0, 15.1], ["15,03", "üstünde", "15,1"]),
+        ([0.3, 60.0], ["30,2", "üstünde", "60,0"]),  # 30.15 goes up, 60 minutes are allowed
+        ([60.1, 70.0, 5.0], ["45,0", "üstünde", "70,0", 2]),
+    ],
+)
+def test_room_waits_are_compared_with_both_limits(waits, expected) -> None:
+    lines = [line for line in room({"waits": waits})[0] if "bekle" in line]
+    if len(expected) > 1:
+        mean, side, longest, *over = expected
+        wait = say("rm_wait", w=mean, lim=15, where=side)
+        key = "rm_long_over" if over else "rm_long_ok"
+        expected = [wait, say(key, m=longest, lim=60, n=over[0] if over else 0)]
+    assert lines == expected
+
+
+@pytest.mark.parametrize(
+    ("day", "expected"),
+    [
+        ({"overtime": 0.4}, say("rm_ot", t="17:00", o="0,4")),
+        ({"overtime": 0.5}, say("rm_ot", t="17:00", o="1")),
+        ({"overtime": 0.0, "close": 510}, say("rm_ot_none", t="16:30")),
+        ({"overtime": 0.0, "waits": []}, None),  # nobody was seen
+    ],
+)
+def test_room_tells_when_the_day_ended(day, expected) -> None:
+    lines = [line for line in room(day)[0] if "uayene" in line and "mesai" in line]
+    assert lines == ([expected] if expected else [])
+
+
+@pytest.mark.parametrize(
+    ("lunch", "expected"),
+    [
+        (None, []),  # half day
+        ((240, 240.4, 300), []),  # the clock on the page still shows 12:00
+        ((240, 240.5, 300), [say("rm_lunch_late", l="1")]),
+        ((240, 299.4, 300), [say("rm_lunch_late", l="59")]),
+        ((240, 299.5, 300), [say("rm_lunch_none")]),
+        ((240, 300, 300), [say("rm_lunch_none")]),
+    ],
+)
+def test_room_lunch_break_follows_the_clock(lunch, expected) -> None:
+    assert [line for line in room({"lunch": lunch})[0] if "öğle arası" in line] == expected
+
+
+@pytest.mark.parametrize(("count", "key"), [(0, "rm_emergency"), (1, "rm_emergency_cut")])
+def test_room_names_the_emergency_case(count, key) -> None:
+    event = {"arrival": 16.0, "duration": 5.0, "interruption_count": count}
+    assert room({"emergency": event})[0][-1] == say(key, t="08:16", d="5")
+    assert not any("acil" in line for line in room({"emergency": event})[1])
+
+
 def error_stats(total: float, *days: float, level: float = 0.95) -> dict:
     """Prediction error of all days and of one day per value; every interval is ± 1 point."""
 

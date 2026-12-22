@@ -237,6 +237,115 @@ def test_run_interprets_its_own_numbers(app_module, data) -> None:
     assert every_day["interpretation"]["days"][0].startswith("2 günün 1 tanesinde")
 
 
+def test_run_interprets_every_room_of_a_single_day(app_module, data, monkeypatch) -> None:
+    numbers = []
+    rooms_of = app_module.room_days
+    monkeypatch.setattr(app_module, "room_days", lambda *a: numbers.extend(rooms_of(*a)) or numbers)
+    result = app_module.run(replication_config(THRESHOLD_RULE))
+    rooms = result["interpretation"]["rooms"]
+
+    assert len(rooms) == len(numbers) == result["rule"]["sessions"] == 2
+    for plan in ("rule", "baseline"):
+        for key in ("seen", "noslot", "extra_booked", "extra_seen", "extra_filled"):
+            assert sum(room[plan][key] for room in numbers) == result[plan][key]
+        waits = [wait for room in numbers for wait in room[plan]["waits"]]
+        assert np.mean(waits) == pytest.approx(result[plan]["wait"], abs=0.1)
+        assert sum(room[plan]["idle"] for room in numbers) / 60 == pytest.approx(
+            result[plan]["idle_h"], abs=0.05
+        )
+        assert sum(room[plan]["overtime"] for room in numbers) / 60 == pytest.approx(
+            result[plan]["ot_h"], abs=0.01
+        )
+    first, second = rooms
+    seen, before = numbers[0]["rule"]["seen"], numbers[0]["baseline"]["seen"]
+    assert seen > before
+    assert f"kuralla {seen} hasta görüldü, kuralsız {before} hasta görülürdü" in first["rule"][1]
+    assert f"kuralsız {before} hasta görüldü, kuralla {seen} hasta" in first["baseline"][1]
+    # ten appointments in the second room: everyone has a place
+    seen = numbers[1]["rule"]["seen"]
+    assert second["rule"][1:3] == [
+        f"Bu odada kuralla da kuralsız da {seen} hasta görüldü.",
+        "Bu odada ek randevu yok, çünkü herkese yer vardı.",
+    ]
+    every_day = app_module.run({**replication_config(THRESHOLD_RULE), "day": "all"})
+    assert "rooms" not in every_day["interpretation"]
+
+
+def test_rooms_follow_their_own_template_reasons_and_event(app_module, data, monkeypatch) -> None:
+    event = {
+        "event_id": "SIM-TEST-002",
+        "date": "2016-01-04",
+        "kind": "life_threatening",
+        "time": "08:16",
+        "arrival": 16.0,
+        "duration": 5.0,
+        "session_index": 0,
+        "synthetic": True,
+    }
+    monkeypatch.setattr(app_module, "emergency_for_date", lambda _: event)
+    config = replication_config(THRESHOLD_RULE)
+    # extra bookings only in the slot before lunch, where the slot rules forbid them
+    config["template"] = {"n_slots": 30, "slot_min": 13, "zone_start": 18, "zone_end": 18}
+    first, second = app_module.run(config)["interpretation"]["rooms"]
+
+    assert (
+        "Bu odada ek randevu yok, çünkü slot kuralları ya da şablon ikinci hastaya izin vermedi."
+        in first["rule"]
+    )
+    for plan, close in (("rule", "(15:30)"), ("baseline", "(17:00)")):
+        assert sum(close in line for line in first[plan]) == 1
+        assert first[plan][-1].startswith("Saat 08:16")
+        assert not any("acil" in line for line in second[plan])
+
+
+def test_room_numbers_come_from_the_rounded_records(app_module) -> None:
+    cfg = app_module.session_config({})
+
+    def record(slot, ready=None, start=None, end=None, extra=0, parts=()) -> list:
+        """Record with the plan under test in the columns of the rule."""
+        row = [0] * 29
+        row[13:18], row[18:23] = [-1, None, None, None, 0], [slot, ready, start, end, extra]
+        row[23], row[24] = [], list(parts)
+        return row
+
+    rows = [
+        record(0, 0.0, 0.2, 16.0, parts=[[0.2, 16.0]]),
+        record(0, 0.0, 21.0, 30.0, extra=1, parts=[[21.0, 30.0]]),
+        record(5),  # did not come: the extra patient fills the place
+        record(5, 60.0, 60.0, 70.0, extra=1, parts=[[60.0, 70.0]]),
+        record(6, extra=1),
+        record(19, 228.0, 236.0, 246.5, parts=[[236.0, 246.5]]),
+        record(18, 231.1, 246.5, 250.4, parts=[[246.5, 250.4]]),
+        record(39, 528.0, 535.0, 545.3, parts=[[535.0, 545.3]]),
+        record(-1),
+    ]
+    event = {"start": 16.0, "end": 21.0}
+    day = app_module.room_numbers(rows, "rule", cfg, event)
+
+    assert day == {
+        "seen": 6,
+        "noslot": 1,
+        "waits": [0.2, 21.0, 0.0, 8.0, 15.4, 7.0],
+        "extra_booked": 3,
+        "extra_seen": 2,
+        "extra_filled": 1,
+        "idle": 431.2,  # open for 250.4 + 240 minutes, in use for 59.2
+        "overtime": 5.3,
+        "close": 540.0,
+        "lunch": (240.0, 250.4, 300.0),
+        "emergency": event,
+    }
+    nobody = app_module.room_numbers(rows, "baseline", cfg, None)
+    assert (nobody["seen"], nobody["noslot"], nobody["waits"]) == (0, 9, [])
+    assert (nobody["idle"], nobody["overtime"], nobody["lunch"]) == (480, 0, (240.0, 240.0, 300.0))
+    # the morning lasts until the end of the break: no break, and its time counts as work
+    long = [record(19, 228.0, 239.0, 310.0, parts=[[239.0, 310.0]])]
+    day = app_module.room_numbers(long, "rule", cfg, None)
+    assert (day["idle"], day["lunch"]) == (469.0, (240.0, 300.0, 300.0))
+    half = app_module.session_config({"template": {"n_slots": 20, "slot_min": 12}})
+    assert app_module.room_numbers(rows[:2], "rule", half, None)["lunch"] is None
+
+
 def test_session_counts_long_waits_and_the_outcome_of_extra_bookings(app_module) -> None:
     cfg = app_module.session_config({})
     plan = [[] for _ in range(cfg.n_slots)]

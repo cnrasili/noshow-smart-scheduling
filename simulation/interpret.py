@@ -116,6 +116,30 @@ TEXT = {
     "days_wait_ok": "Ortalama bekleme hiçbir günde {lim} dakikaya ulaşmadı. En yüksek gün {d}: {w} dakika.",
     "days_wait_over": "Ortalama bekleme {n} günde {lim} dakikalık sınırı aştı. En yüksek gün {d}: {w} dakika.",
     "days_long": "{lim} dakikadan uzun bekleyen hasta {k} günde var (kuralsız {b} günde).",
+    # day view: end of the day in one room
+    "rm_top": "Bu, o gün hastaların toplam en çok beklediği oda. Bütün odalarda ortalama bekleme {avg} dakika.",
+    "rm_avg": "O gün bütün odalarda ortalama bekleme {avg} dakika.",
+    "rm_seen": "Bu odada {n} hasta görüldü.",
+    "rm_seen_diff": "Bu odada {who} {n} hasta görüldü, {other} {m} hasta görülürdü.",
+    "rm_seen_same": "Bu odada {who} da kuralsız da {n} hasta görüldü.",
+    "rm_extra": "Kural {n} ek randevu verdi: {parts}.",
+    "rm_extra_filled": "{x} hasta gelmeyenin yerini doldurdu",
+    "rm_extra_shared": "{x} hasta slotu başka bir hastayla paylaştı",
+    "rm_extra_unseen": "{x} hasta muayene olmadı",
+    "rm_fits": "Bu odada ek randevu yok, çünkü herkese yer vardı.",
+    "rm_noone": "Bu odada ek randevu yok, çünkü kuralın koşulunu sağlayan slot yoktu.",
+    "rm_blocked": "Bu odada ek randevu yok, çünkü {why} ikinci hastaya izin vermedi.",
+    "rm_no_wait": "Hiçbir hasta beklemedi.",
+    "rm_wait": "Hastalar ortalama {w} dakika bekledi, {lim} dakikalık sınırın {where}.",
+    "rm_long_ok": "En uzun bekleyen hasta {m} dakika bekledi, {lim} dakikalık üst sınır aşılmadı.",
+    "rm_long_over": "En uzun bekleyen hasta {m} dakika bekledi, {lim} dakikalık üst sınırı {n} hasta aştı.",
+    "rm_idle": "Oda gün boyunca {i} dakika boş kaldı.",
+    "rm_ot": "Son muayene, mesai bitiminden ({t}) {o} dakika sonra bitti.",
+    "rm_ot_none": "Muayeneler mesai bitmeden ({t}) tamamlandı.",
+    "rm_lunch_late": "12:00 olduğunda içeride ya da sırada olan hastalar önce görüldü, öğle arası {l} dakika geç başladı.",
+    "rm_lunch_none": "Sabah hastaları 13:00 olmadan bitmediği için öğle arası yapılamadı.",
+    "rm_emergency_cut": "Saat {t}: örnek acil vaka geldi. Süren muayene durdu, acil hasta {d} dakika görüldü, sonra muayene kaldığı yerden devam etti.",
+    "rm_emergency": "Saat {t}: örnek acil vaka geldi ve hemen görüldü ({d} dakika). O sırada süren muayene yoktu.",
     # statistics card
     "ci_ok": "Gerçek oran ile tahmin arasındaki fark {m} puan. {conf} güven aralığı ({lo} … {hi}) sıfırı içeriyor: seçili kaynak ortalamada doğru.",
     "ci_off": "Gerçek oran ile tahmin arasındaki fark {m} puan. {conf} güven aralığı ({lo} … {hi}) sıfırı içermiyor: seçili kaynak gelmemeyi ortalamada {dir} tahmin ediyor.",
@@ -226,6 +250,12 @@ def day_name(iso_date: str) -> str:
     return f"{day} {MONTHS[month - 1]}"
 
 
+def clock(minute: float) -> str:
+    """Time of day of a minute after 08:00."""
+    hour, rest = divmod(int(rounded(480 + minute, 0)), 60)
+    return f"{hour:02d}:{rest:02d}"
+
+
 def period(first: str, last: str) -> str:
     """13–24 Mayıs, or 25 Mayıs – 8 Haziran across months."""
     start, end = day_name(first), day_name(last)
@@ -278,6 +308,13 @@ def blockers(rule: dict) -> str:
     reasons = set(rule["rejection_reasons"] or {})
     found = [name for name, keys in names.items() if keys & reasons]
     return " ya da ".join(filter(None, (", ".join(found[:-1]), *found[-1:])))
+
+
+def outcome(plan: dict, prefix: str) -> str:
+    """What became of the extra bookings, with the texts of the tab."""
+    booked, seen, filled = plan["extra_booked"], plan["extra_seen"], plan["extra_filled"]
+    counts = {"filled": filled, "shared": seen - filled, "unseen": booked - seen}
+    return ", ".join(say(f"{prefix}_{key}", x=num(n)) for key, n in counts.items() if n)
 
 
 def average_error(source: dict, confidence: int) -> tuple[str, float, float]:
@@ -517,10 +554,8 @@ def detail_lines(run: dict, setting: dict, decided: dict) -> list[str]:
 
 def extra_lines(rule: dict, setting: dict) -> list[str]:
     """What became of the extra bookings and why some requests are left over."""
-    booked, seen, filled = rule["extra_booked"], rule["extra_seen"], rule["extra_filled"]
-    parts = {"extra_filled": filled, "extra_shared": seen - filled, "extra_unseen": booked - seen}
-    text = ", ".join(say(key, x=num(count)) for key, count in parts.items() if count)
-    out = [say("extra_split", n=num(booked), parts=text)]
+    booked = rule["extra_booked"]
+    out = [say("extra_split", n=num(booked), parts=outcome(rule, "extra"))]
     if (
         2 * rule["extra_morning"] > booked
         and setting["rule"] != "ev"
@@ -612,6 +647,82 @@ def statistics(run: dict, setting: dict, confidence: int) -> list[str]:
     values, tail = stats["percentiles"], (100 - confidence) / 200
     cut = round(tail * (len(values) - 1))
     return [*out, say("dist_range", conf=conf, lo=pct(values[cut]), hi=pct(values[-1 - cut]))]
+
+
+# --------------------------------------------------------------------------- day view
+def rooms(run: dict, numbers: list[dict], setting: dict, decided: dict) -> list[dict]:
+    """End-of-day summary of every room, with the rule and without it."""
+    out: list[dict] = [{} for _ in numbers]
+    for plan in ("rule", "baseline"):
+        waited = [round(sum(room[plan]["waits"]), 1) for room in numbers]
+        average = num(run[plan]["wait"], 1)
+        for lines, room, total in zip(out, numbers, waited, strict=True):
+            key = "rm_top" if total and total == max(waited) else "rm_avg"
+            lines[plan] = [say(key, avg=average)] if len(numbers) > 1 else []
+            lines[plan] += room_patients(run, room, plan, setting)
+            lines[plan] += room_times(room[plan], decided)
+    return out
+
+
+def room_patients(run: dict, room: dict, plan: str, setting: dict) -> list[str]:
+    """Patients seen, compared with the other plan, and the extra bookings."""
+    base, rule, who = room["baseline"], room["rule"], lower(subject(run, setting))
+    if setting["rule"] == "none" and template_kind(run, setting) == "same":
+        return [say("rm_seen", n=num(base["seen"]))]
+    if rule["seen"] == base["seen"]:
+        out = [say("rm_seen_same", who=who, n=num(base["seen"]))]
+    else:
+        shown, other = (who, rule["seen"]), ("kuralsız", base["seen"])
+        if plan == "baseline":
+            shown, other = other, shown
+        counts = {"n": num(shown[1]), "m": num(other[1])}
+        out = [say("rm_seen_diff", who=shown[0], other=other[0], **counts)]
+    if plan == "baseline" or setting["rule"] == "none":
+        return out
+    if rule["extra_booked"]:
+        booked = num(rule["extra_booked"])
+        return [*out, say("rm_extra", n=booked, parts=outcome(rule, "rm_extra"))]
+    if not rule["noslot"]:
+        return [*out, say("rm_fits")]
+    why = blockers(rule) if setting["zone"] else ""
+    return [*out, say("rm_blocked", why=why) if why else say("rm_noone")]
+
+
+def room_times(day: dict, decided: dict) -> list[str]:
+    """Waiting, idle room, closing time, lunch break and emergency case."""
+    mean_limit, limit = decided["mean_wait_target_min"], decided["individual_wait_limit_min"]
+    waits, out = day["waits"], []
+    if any(waits):
+        mean = round(sum(waits) / len(waits), 9)
+        side = (
+            "altında" if mean < mean_limit else "üstünde" if mean > mean_limit else "altında değil"
+        )
+        digits = decimals([mean], 1)
+        while mean != mean_limit and same(mean, mean_limit, digits):
+            digits += 1  # does not look like the limit itself
+        out.append(say("rm_wait", w=num(mean, digits), lim=mean_limit, where=side))
+        over, longest = sum(wait > limit for wait in waits), num(max(waits), 1)
+        out.append(say("rm_long_over" if over else "rm_long_ok", m=longest, lim=limit, n=num(over)))
+    elif waits:
+        out.append(say("rm_no_wait"))
+    idle, overtime = day["idle"], day["overtime"]
+    out.append(say("rm_idle", i=num(idle, decimals([idle], 0))))
+    if overtime:
+        late = num(overtime, decimals([overtime], 0))
+        out.append(say("rm_ot", t=clock(day["close"]), o=late))
+    elif waits:
+        out.append(say("rm_ot_none", t=clock(day["close"])))
+    if day["lunch"]:
+        noon, start, end = day["lunch"]
+        if clock(start) == clock(end):
+            out.append(say("rm_lunch_none"))
+        elif clock(start) != clock(noon):
+            out.append(say("rm_lunch_late", l=num(start - noon)))
+    if day["emergency"]:
+        event = day["emergency"]
+        key = "rm_emergency_cut" if event["interruption_count"] else "rm_emergency"
+        out.append(say(key, t=clock(event["arrival"]), d=num(event["duration"])))
+    return out
 
 
 # --------------------------------------------------------------------------- statistics tab

@@ -30,6 +30,7 @@ import webbrowser
 from datetime import datetime, timedelta
 from datetime import time as time_of_day
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from itertools import groupby
 from pathlib import Path
 from urllib.parse import parse_qs
 
@@ -44,6 +45,7 @@ from clinic_sim import (
     draw_session,
     expected_value_rule,
     fixed_interval,
+    lunch_break_after_noon_work,
     simulate_session,
     threshold_rule,
 )
@@ -70,6 +72,9 @@ RISK_COLUMNS = ["p", "p_lr", "p_r1", "p_r2", "p_r3", "p_r4", "p_paper"]
 BASELINE_N_SLOTS, BASELINE_SLOT_MIN = 40, 12.0
 DEFAULT_REQUESTS = 50
 DEFAULT_SERVICE_MEAN, DEFAULT_SERVICE_CV = 10.7, 4.64 / 10.7
+# Columns of a day record: the room, then per plan the slot (+ ready, start, end, extra booking)
+# and the consultation times
+ROOM, ROOM_COLUMNS = 12, {"baseline": (13, 23), "rule": (18, 24)}
 SESSION_COUNTS = (
     "long_waits",
     "long_waits_noon",
@@ -972,6 +977,50 @@ def run_setting(cfg: dict, rule_cfg: SessionConfig) -> dict:
     }
 
 
+def room_numbers(rows: list[list], plan: str, cfg: SessionConfig, emergency: dict | None) -> dict:
+    """End of the day in one room, from the rounded times of its records as on the page."""
+    first, times = ROOM_COLUMNS[plan]
+    slot, ready, start, _, extra = range(first, first + 5)
+    seen = [row for row in rows if row[start] is not None]
+    busy = [(begin, end) for row in seen for begin, end in row[times]]
+    if emergency:
+        busy.append((emergency["start"], emergency["end"]))
+    noon, close = cfg.lunch_break, cfg.session_wall_min
+    lunch = lunch_break_after_noon_work(busy, noon)
+    hours = [(0, lunch[0]), (lunch[1], close)] if lunch else [(0, close)]
+    used = [max(0, min(end, b) - max(begin, a)) for begin, end in busy for a, b in hours]
+    regular = {row[slot] for row in seen if not row[extra]}
+    return {
+        "seen": len(seen),
+        "noslot": sum(row[slot] < 0 for row in rows),
+        "waits": [round(row[start] - row[ready], 1) for row in seen],
+        "extra_booked": sum(row[extra] for row in rows),
+        "extra_seen": sum(row[extra] for row in seen),
+        "extra_filled": len({row[slot] for row in seen if row[extra]} - regular),
+        "idle": round(max(0, sum(b - a for a, b in hours) - sum(used)), 9),
+        "overtime": round(max([close, *(end for _, end in busy)]) - close, 9),
+        "close": close,
+        "lunch": noon and (noon[0], lunch[0] if lunch else noon[1], noon[1]),
+        "emergency": emergency,
+    }
+
+
+def room_days(run: dict, configs: dict[str, SessionConfig]) -> list[dict]:
+    """Numbers of every room and plan for the interpretation of the day view."""
+    events = {event["session"]: event for event in run["emergency"]["events"]}
+    rooms = []
+    for s, group in groupby(run["records"], key=lambda row: row[ROOM]):
+        rows, reasons = list(group), run["room_rejections"][s]
+        rooms.append(
+            {
+                plan: room_numbers(rows, plan, cfg, events.get(s, {}).get(plan))
+                | {"rejection_reasons": reasons[plan]}
+                for plan, cfg in configs.items()
+            }
+        )
+    return rooms
+
+
 def run(cfg: dict) -> dict:
     started = time.time()
     data = pool()
@@ -1029,7 +1078,11 @@ def run(cfg: dict) -> dict:
             "events": emergency_events,
         },
     }
-    result["interpretation"] = interpret.overview(result, run_setting(cfg, rule_cfg), decisions())
+    setting, decided = run_setting(cfg, rule_cfg), decisions()
+    result["interpretation"] = interpret.overview(result, setting, decided)
+    if detail:
+        rooms = room_days(result, {"rule": rule_cfg, "baseline": base_cfg})
+        result["interpretation"]["rooms"] = interpret.rooms(result, rooms, setting, decided)
     result["seconds"] = round(time.time() - started, 1)
     return result
 
