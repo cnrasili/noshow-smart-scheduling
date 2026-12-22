@@ -90,7 +90,7 @@ def real(p: dict) -> str:
     return f", age {p['age']}, booked {p['lead']} days ahead" if "age" in p else ""
 
 
-def print_trace(name: str, day: dict) -> None:
+def print_trace(name: str, day: dict, slot_min: float) -> None:
     events = []
     for p in day["patients"]:
         events += [
@@ -106,7 +106,7 @@ def print_trace(name: str, day: dict) -> None:
         ]
     events += [
         (
-            n["slot"] * 15.0,
+            n["slot"] * slot_min,
             f"patient {n['id']:>2} does NOT show up (slot {n['slot'] + 1}, risk {n['risk']:.2f}{real(n)})",
         )
         for n in day["noshows"]
@@ -274,8 +274,8 @@ def main() -> None:
             else "synthetic",
         )
         print("Simulated, not in the data: consultation length, lateness")
-        print_trace("Fixed interval", d["fixed"])
-        print_trace(f"Overbooking, threshold {args.threshold:.2f}", d["policy_b"])
+        print_trace("Fixed interval", d["fixed"], cfg.slot_min)
+        print_trace(f"Overbooking, threshold {args.threshold:.2f}", d["policy_b"], cfg.slot_min)
     data = {"days": days}
     meta = {
         "n_slots": cfg.n_slots,
