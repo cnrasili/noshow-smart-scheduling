@@ -32,7 +32,7 @@ pip install -r requirements.txt
 ```bash
 python app.py                           # INTERACTIVE simulation in its own window (no tabs, closes with the window): pick a day, risk source, rule and template, press Run
 python app.py --browser                 # same, in a normal browser tab (http://127.0.0.1:8770)
-python main.py                          # all result pages in one go (a few minutes), then opens output/index.html
+python main.py                          # all result pages in one go (about a minute), then opens output/index.html
 python main.py --quick                  # fast preview
 python live_day.py --trace              # animated clinic day + SimPy event log in the terminal
 python real_days.py                     # every real appointment record of each test day (output/whole_day.html)
@@ -53,7 +53,24 @@ The decided results come from `experiments.py` ([`docs/experiment-results.md`](.
 - All policies see the same booking requests, show-ups, arrival offsets and service times in each replication, so differences are paired.
 - `book` in `clinic_sim.py` keeps three slot rules for every policy and template: no extra booking in the slot right before lunch, none next to an overbooked slot, and at most one overbooked slot in the last three of the day (approved by the advisor on 16 December 2026, `overbooking_constraints` in [`docs/decisions.json`](../docs/decisions.json)). The experiments, the interactive screen and the pages of `main.py` all use it. A four-hour session counts as the morning, so its last slot is the one right before lunch.
 - `slot_shifts` in `clinic_sim.py` follows the slot shift: how many minutes the room is still busy with earlier patients after a slot's planned start ([definition](../docs/kpi-definitions.md#slot-shift)). The screen writes it under the slot's time ("Kayma +N dk") at the moment the room becomes free. The line at the end of the day, the comparison with the plan without a rule, the results of all rooms and the replication test report its statistics; `experiments.py` reports the mean.
+- `simulate_session` counts the patients who wait longer than 60 minutes (`long_waits`) and, among them, those who wait through the lunch break (`long_waits_noon`). No wait is cut, and no rule is added for these patients. The numbers are in [`docs/waiting-time-distribution.md`](../docs/waiting-time-distribution.md#3-individual-limit-on-full-days).
+- The template is a decision (`docs/decisions.json`), not the outcome of a contest. The template page of `main.py` marks the decided template; the other rows show what a different template or rule would change. Every row gets the same 25 requests per session and is compared with 20 slots of 12 minutes without a rule.
 - `clinic_sim.py` single-session defaults (20 slots of 12 min; 25 booking requests; no daily overbook limit) remain useful for the four-hour analytical examples. The interactive daily plan defaults to 40 slots of 12 min and 50 requests without a daily overbook limit, spanning 08:00–17:00 with a fixed 12:00–13:00 lunch; it has 20 morning and 20 afternoon slots. This scales the 25% excess-demand ratio across a full day. Both are **assumptions**, not measured clinic values. Other defaults are a normal service time truncated to 5–15 min (one consultation at most 15 min) with a mean of 10.7 min and an SD of 4.64 min before the truncation (Turkish family-practice survey: mean 10.7 min, SD 4.64, range 3–30); arrival SD 4 min; 15-minute late-arrival grace; Beta(2, 8) risks. Until 14 December 2026 the defaults were 15-minute slots and a 7.5-minute consultation (16 / 20 per session, 32 / 40 per day); until the decisions of 16 December 2026 the consultation time was log-normal with mean 10 min and CV 0.43, bounded to 3–15 min.
+
+### Interactive screen
+
+`app.py` reads two files in `ml/data/processed/`: `risks_decision_model.csv` with the risks of the decided random forest (written by `ml/apply_decisions.py`) and `risks_all_days.csv` with the other risk sources (written by `ml/build_reports.py`). When one is missing, the program stops and names the script to run.
+
+| Tab | Content |
+|---|---|
+| Bir odanın günü | One clinic room minute by minute, compared with the same day without a rule |
+| Tüm odalar ve sonuçlar | All rooms of one day or of the 27 days against the plan without a rule, with the number of patients who wait longer than 60 minutes |
+| İstatistiksel veriler | Mean prediction error with its interval, control chart of the daily no-show rate (it opens with the classic p chart; the second button draws Laney p′), and the effect of the rule on 500 paired room days |
+| Model Kalibrasyon Kontrolü | Predicted risks against the observed no-show rates, for the random forest and the logistic regression |
+
+The button **Replikasyon testi** repeats the 27 days with new random numbers until the simulation noise is small enough ([formula](../docs/formulas/probability.md#2-confidence-intervals)). The default settings need 14 passes, about three minutes.
+
+The boxes titled **Yorum** explain the results in Turkish. [`interpret.py`](interpret.py) chooses ready sentences by the results and fills in the numbers of the run, so the same result always gives the same text. The program contains no language model ([decision list](../docs/decision-list.md#1-current-decisions)).
 
 ### Synthetic life-threatening emergency data
 
