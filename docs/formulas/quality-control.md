@@ -88,7 +88,7 @@ Interpretation:
 
 ### 5.2 Classic and Laney chart on all 27 days
 
-The simulation screen draws both charts for the 27 days together (110,521 appointments, $\bar{p}=0.2019$):
+The simulation screen draws both charts for the 27 days together (110,521 appointments, $\bar{p}=0.2019$). It opens with the classic chart; the second button draws the Laney chart.
 
 | Chart | Result |
 |---|---|

@@ -2,7 +2,7 @@
 
 **Source:** Statistics course notes: descriptive statistics, hypothesis testing (one and two samples, variances), correlation, simple and multiple linear regression. Textbooks in the notes folder are references only.
 
-**Status:** Section 4 lists tests run on the cleaned appointment data. Sections 5 and 6 describe the intervals and the calibration check of the simulation screen (`simulation/app.py`). Items marked *(standard)* are not in the course notes but are the usual form of the same method.
+**Status:** Section 4 lists tests run on the cleaned appointment data. Sections 5 and 6 describe the intervals and the calibration check of the simulation screen (`simulation/app.py`), section 7 the intervals of the waits above 60 minutes. Items marked *(standard)* are not in the course notes but are the usual form of the same method.
 
 Notation: $\alpha$ = significance level, $H_0$ = null hypothesis, $\bar{x}$, $s$ = sample mean and standard deviation.
 
@@ -78,15 +78,15 @@ The simulation screen compares the predicted risks with the outcomes through the
 
 $$\bar{e}\pm t_{\alpha/2,\,n-1}\frac{s_e}{\sqrt{n}}$$
 
-The statistics card of the main tab uses $z_{\alpha/2}$ instead of $t$ (`prediction_stats`); for thousands of appointments the two are equal.
+The statistics card of the results tab (`prediction_stats`) uses $z_{\alpha/2}$ instead of $t$ for one day; for thousands of appointments the two are equal.
 
-**Several days: days as clusters.** Appointments of the same day share the conditions of that day, so they are not independent. With $G$ days, $n$ appointments in total and the sum of the deviations of each day $g$, the cluster-robust standard error (CR1) gives (`calibration_stats`, `_cluster_half`)
+**Several days: days as clusters.** Appointments of the same day share the conditions of that day, so they are not independent. With $G$ days, $n$ appointments in total and the sum of the deviations of each day $g$, the cluster-robust standard error (CR1) gives (`clustered_se`)
 
 $$u_g=\sum_{j\in g}(e_j-\bar{e}),\qquad SE=\frac{1}{n}\sqrt{\frac{G}{G-1}\sum_{g=1}^{G}u_g^2},\qquad \bar{e}\pm t_{\alpha/2,\,G-1}\,SE$$
 
-With one appointment per day this is the usual $s_e/\sqrt{n}$. The replication test uses the same formula for the KPI differences between rule and no rule, with sessions in place of appointments (`replication_result`; the number of passes is in `probability.md`, section 2).
+With one appointment per day this is the usual $s_e/\sqrt{n}$. The statistics tab and the statistics card both use this interval as soon as several days are selected. The replication test uses the same formula for the KPI differences between rule and no rule, with sessions in place of appointments (`replication_result`; the number of passes is in `probability.md`, section 2).
 
-**Result** for the random forest on the screen, $G=27$ days and $n=110{,}521$ appointments: mean error +0.03 points, $SE=0.433$, 95 % interval [−0.87; +0.91], which covers 0. Treating the appointments as independent would give ±0.22 instead of ±0.89 points, about four times too narrow. The statistics card still does this when several days are selected (#115).
+**Result** for the random forest on the screen, $G=27$ days and $n=110{,}521$ appointments: mean error +0.02 points, $SE=0.443$, 95 % interval [−0.89; +0.93], which covers 0. Treating the appointments as independent would give ±0.22 instead of ±0.91 points, about four times too narrow.
 
 ## 6. Calibration check of the risks *(standard)*
 
@@ -114,4 +114,22 @@ The ideal values are $a=0$ and $b=1$; $b<1$ means that the predictions are too e
 
 These limits are the project's choice, tied to the 0.30 threshold: a mean error of 2 points moves the effective threshold to about 0.28–0.32, one of 5 points to 0.25–0.35. They await the advisor's approval.
 
-**Result** for the random forest on the screen, all 27 days: $ECE=0.58$ points, $a=0.002$, $b=1.08$, Brier score 0.144, verdict "suitable". The screen shows the random forest of `ml/build_reports.py`; the figures of the delivered model are in [`calibration-check.md`](../calibration-check.md) (#115).
+**Result** for the random forest on the screen, all 27 days: $ECE=0.52$ points, $a=0.001$, $b=1.03$, Brier score 0.144, verdict "suitable". The screen shows the risks of the delivered model, so $a$ and $b$ agree with [`calibration-check.md`](../calibration-check.md).
+
+## 7. Waits above 60 minutes *(standard)*
+
+**Four-hour sessions** (`limit_checks` in `simulation/experiments.py`). The patients of one session wait in the same queue, so they are not independent; the sessions are. The interval therefore belongs to the share $\pi$ of sessions with at least one wait above the limit. With $k$ such sessions out of $n$ it is the exact binomial (Clopper–Pearson) interval, where $B_q(a,b)$ is the $q$ quantile of the beta distribution:
+
+$$B_{\alpha/2}(k,\,n-k+1)\;\le\;\pi\;\le\;B_{1-\alpha/2}(k+1,\,n-k)$$
+
+For $k=0$ the lower limit is 0 and the one-sided upper limit is $1-\alpha^{1/n}$ (`session_bound` in `simulation/wait_distribution.py`). To show that the share is below $\pi_0$ without a single such session, the number of sessions must be at least
+
+$$n\ge\frac{\ln\alpha}{\ln(1-\pi_0)}$$
+
+With $\pi_0=0.1\,\%$ and $\alpha=0.05$ this gives 2,995 sessions; the waiting-time distribution uses 3,000, and none of them has a wait above 60 minutes (upper limit 0.10 %).
+
+**Full days** (`pass_columns` in `simulation/app.py`). In the replication test, session $i$ of a pass has $a_i$ patients above the limit and $m_i$ patients seen. The number of patients above the limit in the 27 days is the total $\sum_i a_i$, and their share is the ratio of two totals, $r=\sum_i a_i/\sum_i m_i$. The intervals of the differences between rule and no rule use the clustered formula of section 5. For the total it is applied to the values $N a_i$, where $N$ is the number of sessions, and for the share to the linearised values
+
+$$r+\frac{a_i-r\,m_i}{\bar{m}},$$
+
+whose mean is $r$. The results are in [`waiting-time-distribution.md`](../waiting-time-distribution.md), section 3.

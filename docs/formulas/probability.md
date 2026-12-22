@@ -46,7 +46,7 @@ $$h_{MC}=t_{\alpha/2,\,R-1}\frac{s_{sim}}{\sqrt{R}}\;\le\;\gamma\,h_{data}$$
 
 Five passes measure $s_{sim}$ only roughly. The test therefore calculates $R$ again from all passes it has run, with their number in place of $k_0$ (`next_pass_count`): after the planned passes, or after 200 when the plan asks for more. The new $R$ is larger than the number of passes run exactly when the criterion is not met. The test then adds the missing passes, at least 10 at a time, and calculates again. It ends when the criterion is met, at the latest after 1000 passes. Added passes lower only the noise of the simulation. The variation between the days, which $h_{data}$ measures, stays, so more passes do not make a difference significant.
 
-With the screen's defaults ($\gamma = 10\,\%$, $\alpha = 0.05$, Bonferroni) the pilot asks for 23 passes; the idle time decides.
+With the screen's defaults ($\gamma = 10\,\%$, $\alpha = 0.05$, Bonferroni) the pilot asks for 14 passes, both for the mean wait and for the idle time; the patients seen need 4. After 14 passes the criterion is met. The other rows of the test, such as the longest wait and the waits above 60 minutes, do not change the number of passes.
 
 ## 3. Probability rules
 
@@ -95,7 +95,7 @@ $$Cov(X,Y)=E[XY]-E[X]E[Y],\qquad \rho=\frac{Cov(X,Y)}{\sigma_X\sigma_Y},\qquad V
 | Poisson-binomial dynamic programme (`overbooking.md` §2, `clinic_sim.cost_rule`) | Equal risks must give the binomial distribution | Matches (difference $<10^{-15}$) |
 | Smoothing $\hat{s}=\dfrac{s+k\bar{s}}{n+k}$ (`rules.md`) | Posterior mean of a Beta–Binomial model with prior $\text{Beta}(k\bar{s},\,k(1-\bar{s}))$: $\dfrac{s+a}{n+a+b}$ with $a+b=k$ | Identical; $k$ is the prior's pseudo-count and can be read as "equivalent number of prior appointments" |
 | CIs in simulation outputs | $\bar{x}\pm1.96\,s/\sqrt{n}$, $n=500$ to $2000$ | Valid by the CLT; $t_{0.025,499}=1.965$ and $t_{0.025,1999}=1.961$ |
-| Number of replications | $n\ge(z\sigma/E)^2$. For the paired waiting-time difference of the decided rule $s=3.57$ min (main experiment) | $E=0.25$ min needs 784 sessions, $E=0.1$ min 4,897. The 2,000 sessions of the main experiment give ±0.16 min. The replication test of section 2 also covers the differences between the days |
+| Number of replications | $n\ge(z\sigma/E)^2$. For the paired waiting-time difference of the decided rule $s=3.57$ min (main experiment) | $E$ is 10 % of the difference, 0.39 min: 326 sessions are needed. The main experiment has 2,000, which give ±0.16 min. Section 7 of [`experiment-results.md`](../experiment-results.md) checks every experiment this way. The replication test of section 2 also covers the differences between the days |
 | Service-time distribution | Course distribution is the exponential (CV = 1); the simulation uses a normal distribution truncated to 5–15 min with mean 10.7 min (the drawn times have a CV of 0.24) | **Sensitive:** with exponential service times of mean 10.7 min and no bounds, the fixed-interval waiting rises from 1.4 to 8.7 min and overtime from 2.2 to 12.7 min; the extra patients seen by overbooking stay +3.13, but the extra waiting rises from +3.9 to +6.4 min. The mean and the standard deviation before the truncation come from a survey ([`decision-list.md`](../decision-list.md), section 7); they were not measured in a local clinic |
 
 ## 7. Not covered by the course notes
