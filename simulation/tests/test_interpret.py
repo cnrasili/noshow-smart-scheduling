@@ -897,6 +897,12 @@ def test_page_has_no_inline_styles_or_handlers() -> None:
     assert not re.findall(r"\son[a-z]+\s*=\s*[\"'`{]", PAGE)
 
 
+def test_calibration_note_names_the_file_of_each_model() -> None:
+    forest, logistic = re.search(r"Kaynak: \$\{KC.source==='rf'\?'(.*?)':'(.*?)'\}", PAGE).groups()
+    assert forest.endswith("risks_decision_model.csv")
+    assert logistic.endswith("risks_all_days.csv")
+
+
 def test_page_offers_the_levels_and_the_names_of_the_sentences() -> None:
     levels = re.search(r'<select id="alpha">(.*?)</select>', PAGE)[1]
     alphas = [float(value) for value in re.findall(r'value="([\d.]+)"', levels)]
