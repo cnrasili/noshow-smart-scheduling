@@ -38,5 +38,5 @@
     "date": "2026-12-06",
     "note": "face validity of the scenario (section 6); decisions on 14 Dec 2026: mean waiting time below 15 min, individual waiting time at or below 60 min, one consultation at most 15 min, no daily overbook limit, and the active noon consultation and the patients waiting at noon are seen before lunch; clinician returns at 13:00; approved by the advisor on 16 Dec 2026: the slot rules for extra bookings, a normal consultation time truncated to 5-15 min with mean 10.7 min, and the slot shift shown and reported by the simulation"
   },
-  "deadline": "2026-12-22"
+  "deadline": "2026-12-26"
 }

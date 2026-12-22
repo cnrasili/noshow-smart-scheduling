@@ -17,7 +17,7 @@ This file is the **single record** of the project's decisions. The machine-reada
 | 7. Delivered rule | Threshold rule only | Team |
 | 8. Model delivery | Under `ml/models/` (selected model); reached `main` with PR #65 | IEN + CEN |
 | 9. Keeping the model current | CEN2 connects to the model through the API | CEN2 |
-| 10. Deadline | 2026-12-22 | Team |
+| 10. Deadline | 2026-12-26 | Team |
 | 11. Simulation assumptions and the 15 min limit | Reviewed by the advisor on 2026-12-06; face validity of the scenario (section 6); decisions on 14 Dec 2026: mean waiting time below 15 min, individual waiting time at or below 60 min, one consultation at most 15 min, no daily overbook limit, and the active noon consultation and the patients waiting at noon are seen before lunch; clinician returns at 13:00; approved by the advisor on 16 Dec 2026: the slot rules for extra bookings, a normal consultation time truncated to 5-15 min with mean 10.7 min, and the slot shift shown and reported by the simulation | Team + advisor |
 | 12. End-to-end test and final demo | Not an IEN task; separate work together with CEN | CEN |
 <!-- DECISIONS:END -->
@@ -34,6 +34,8 @@ Notes and derived values:
 - **Project manager's decisions (14 December 2026):** one consultation lasts at most 15 minutes, so the simulation draws are capped at 3–15 minutes (5–15 minutes since the decisions of 16 December); there is no daily overbook limit in the decided setting, the experiments or the interactive screen (#101, task 4); a slot is at most 15 minutes.
 - **Project manager's earlier decision (15 December 2026):** no extra bookings in the last 3 slots of each four-hour block, before lunch and before closing (#101, task 5). The advisor had asked for closed last slots on 9 December 2026 without a number. The slot rules of 16 December replace this rule.
 - **Decisions of 16 December 2026, approved by the advisor (PR #124):** the slot rules for extra bookings (section 4, point 3), a normal consultation time truncated to 5–15 minutes with a mean of 10.7 minutes (point 4), and the slot shift that the simulation shows and reports. The notes of that day are listed in [section 6](#decisions-of-16-december-2026-approved-by-the-advisor). The booking service, the four-hour experiments and the interactive screen apply the slot rules.
+- **Project manager's decisions on the results (15 December 2026, #115 and #120):** the control chart of the no-show rate opens with the classic p chart, the method of the course, and the Laney p′ chart follows it. The pass count of the replication test depends on the three primary measures (patients seen, mean wait, idle time); the longest wait and the waits above 60 minutes are secondary rows. The template is a decision, not the outcome of a contest: the result pages mark the decided template and name no winner, and the other templates stand next to it with the same number of requests.
+- **Interpretation of the results (project manager, 19 and 22 December 2026):** the program contains no language model, neither as an online service nor as a local file, because it has to stay portable. The simulation screen explains its results with ready sentences that it chooses by the numbers (`simulation/interpret.py`). This settles the point "LLM ile yorumlama" of the meeting notes.
 - The current interactive default is a full 08:00–17:00 day with 40 slots × 12 minutes and 50 requests, without a daily overbook limit. Templates 2 and 3 run on the same day. The four-hour analytical settings remain separate (20 slots, 25 requests).
 - The **reminder** choice is a proposal of the IEN side and needs the team's approval.
 - **Model: the random forest is final** (17 October 2026) and was handed over to CEN. The decision tree is kept for comparison only (section 2).
@@ -85,7 +87,7 @@ The command predicts the 27 days with the chosen model, passes the model through
 
 **9. Keeping the model current in production?** *Decision:* CEN2 solves it by connecting to the model through the API; no extra work on the IEN side.
 
-**10. Deadline and owners?** *Decision: delivery on 22 December 2026 (project manager, 15 December 2026; the earlier date was 16 December). The date is firm. The team moves the work forward, not a single person.*
+**10. Deadline and owners?** *Decision: delivery on 26 December 2026 (project manager, 22 December 2026; the earlier dates were 16 and 22 December). The date is firm. The team moves the work forward, not a single person.*
 
 ## 5. Handed over to CEN
 
@@ -114,11 +116,11 @@ The 8-booking limit of point 3 no longer applies: since 14 December 2026 the dec
 
 #### Decisions of 14 December 2026 (advisor's answers of 9 December in #101)
 
-- **Waiting:** the target is a mean wait below 15 minutes. An individual may wait more than 15 minutes, but the maximum is 60 minutes. The maximum is reported separately; it is not treated as a reason to interrupt a consultation. On the full day a few patients wait longer than 60 minutes; the project manager decided on 17 December 2026 to report and explain these cases and to add no rule for them (#115).
+- **Waiting:** the target is a mean wait below 15 minutes. An individual may wait more than 15 minutes, but the maximum is 60 minutes. The maximum is reported separately; it is not treated as a reason to interrupt a consultation. On the full day a few patients wait longer than 60 minutes; the project manager decided on 17 December 2026 to report and explain these cases and to add no rule for them (#115). Their number and their two causes, the queue and the lunch break, are in [`waiting-time-distribution.md`](waiting-time-distribution.md#3-individual-limit-on-full-days).
 - **Lunch:** do not interrupt a consultation at 12:00. The doctor completes it and sees the patients already waiting at noon, then starts lunch and returns at 13:00 (the advisor's answer of 9 December 2026 in #101; project manager's decision of 14 December 2026). If no patient is in consultation or waiting at noon, lunch starts at 12:00. Patients who become ready after noon begin after 13:00. Any consultation time after noon and before lunch starts counts as busy work time, not as lunch or idle time.
 - **Extra bookings:** the advisor's answers of 9 December are "Günlük overbook sınırı olmayacak." (no daily limit on extra bookings, asked in #97) and "en son slotlara overbook koyma" (no extra bookings in the last slots). The project manager first closed the last 3 slots of each four-hour block (15 December 2026); the slot rules approved by the advisor on 16 December 2026 (section 4, point 3) replaced this. The answers do not mention how the simulation places the extra bookings (`0c08a0a`): base slots are filled first, then extra bookings are spread across the day subject to the slot rules.
 
-The 7 December full-day run reported a maximum wait above 60 minutes; that historical result does not meet the newly confirmed individual ceiling. Current outputs must show the 60-minute check explicitly.
+The 7 December full-day run reported a maximum wait above 60 minutes; that historical result does not meet the newly confirmed individual ceiling. The current outputs show the 60-minute check explicitly.
 
 This is advisor face-validity feedback, not a statistical fit to measured local clinic data.
 
