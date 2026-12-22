@@ -309,7 +309,9 @@ def test_rule_effect_needs_a_booking_request(app_module, data) -> None:
         app_module.rule_effect(cfg)
 
 
-def test_rule_effect_ignores_rounding_noise(app_module, data, monkeypatch) -> None:
+@pytest.fixture
+def rounding_noise(app_module, monkeypatch) -> None:
+    """Every session has the same KPIs apart from rounding noise."""
     noise = iter(np.random.default_rng(0).uniform(-1e-13, 1e-13, 1000))
     monkeypatch.setattr(
         app_module,
@@ -317,6 +319,8 @@ def test_rule_effect_ignores_rounding_noise(app_module, data, monkeypatch) -> No
         lambda *args, **kwargs: dict.fromkeys(app_module.REP_METRICS, 0.1 + next(noise)),
     )
 
+
+def test_rule_effect_ignores_rounding_noise(app_module, data, rounding_noise) -> None:
     result = app_module.rule_effect(replication_config(THRESHOLD_RULE), reps=20)
 
     for metric in result["metrics"].values():
@@ -418,6 +422,12 @@ def test_full_data_pass_uses_every_record_once_per_pass(app_module, data) -> Non
     assert first[:, 0].tolist() == [0, 0, 1]
     np.testing.assert_array_equal(first, again)
     assert not np.array_equal(first, other)
+
+
+def test_full_data_pass_ignores_rounding_noise(app_module, data, rounding_noise) -> None:
+    result = app_module.full_data_pass(replication_config(THRESHOLD_RULE), 7, 0)
+
+    assert not result[:, 1 : 1 + len(app_module.REP_METRICS)].any()
 
 
 def test_replication_plan_follows_the_pass_count_formula(app_module) -> None:

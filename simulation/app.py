@@ -1331,7 +1331,7 @@ def full_data_pass(cfg: dict, seed: int, index: int, progress=None, cancel=None)
             rows.append([g] + [r1[k] - r0[k] for k in keys] + [r0[k] for k in keys])
             if progress is not None and len(rows) % 20 == 0:
                 progress(len(rows) / total)
-    return np.array(rows, dtype=float)
+    return np.array(rows, dtype=float).round(9)  # rounding noise is no difference
 
 
 def _cluster_half(day: np.ndarray, values: np.ndarray, tcrit: float) -> tuple[float, float]:
