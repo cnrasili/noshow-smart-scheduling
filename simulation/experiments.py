@@ -3,7 +3,8 @@
 Adds to clinic_sim.py (which is not changed): many replications on the same random sessions
 (common random numbers), 95 % confidence intervals and effect sizes of the paired differences,
 a threshold comparison, short-slot and offset templates combined with overbooking,
-sensitivity analyses and a hypothetical reminder scenario.
+sensitivity analyses, a hypothetical reminder scenario, the patients above the individual
+waiting limit and the number of sessions that each experiment needs.
 
 Session settings, threshold and the waiting limits come from docs/decisions.json; the decided
 setting has no daily overbook limit, and every rule keeps the slot rules of clinic_sim.book.
@@ -29,6 +30,7 @@ import numpy as np
 import pandas as pd
 import scipy
 import simpy
+from scipy.stats import binomtest
 from sklearn.metrics import roc_auc_score
 
 HERE = Path(__file__).resolve().parent
@@ -40,6 +42,7 @@ SUMMARY = DOCS / "results-summary.md"
 METRICS = [
     "seen",
     "mean_wait",
+    "max_wait",
     "slot_shift_mean",
     "idle",
     "overtime",
@@ -49,12 +52,15 @@ METRICS = [
 LABELS = {
     "seen": "Patients seen",
     "mean_wait": "Mean wait (min)",
+    "max_wait": "Longest wait of a session (min)",
     "slot_shift_mean": "Mean slot shift (min)",
     "idle": "Idle time (min)",
     "overtime": "Overtime (min)",
     "utilization": "Utilization",
     "late_rejected": "Late arrivals rejected",
 }
+PRIMARY = ["seen", "mean_wait", "idle"]
+MARGIN = 0.10  # wanted half width of a 95 % interval, as a share of the difference
 SEED = 20261016
 MODEL_NAMES = {"random_forest": "Random forest", "decision_tree": "Decision tree"}
 
@@ -73,6 +79,7 @@ def session_config(d: dict) -> cs.SessionConfig:
         service_min=float(service_min),
         service_max=float(service_max),
         arrival_grace_min=float(d.get("arrival_grace_min", d["slot_min"])),
+        wait_limit_min=float(d["individual_wait_limit_min"]),
         punctuality_sd=float(d["lateness_sd_min"]),
         extra_requests=int(d["extra_requests"]),
     )
@@ -113,6 +120,7 @@ def paired(res: pd.DataFrame, base: str) -> pd.DataFrame:
                     "diff": diff.mean(),
                     "ci_low": diff.mean() - half,
                     "ci_high": diff.mean() + half,
+                    "sd": sd,
                     "rel_pct": (
                         100 * diff.mean() / b[m].mean()
                         if m != "late_rejected" and b[m].mean()
@@ -126,6 +134,54 @@ def paired(res: pd.DataFrame, base: str) -> pd.DataFrame:
 
 def means(res: pd.DataFrame) -> pd.DataFrame:
     return res.groupby("case", sort=False)[METRICS + ["overbooked_slots", "deferred"]].mean()
+
+
+def limit_checks(res: pd.DataFrame) -> pd.DataFrame:
+    """Longest wait and the patients above the individual limit, one row per case."""
+    rows = []
+    for name, g in res.groupby("case", sort=False):
+        hit = int((g["long_waits"] > 0).sum())
+        exact = binomtest(hit, len(g)).proportion_ci(0.95)  # sessions are independent, patients not
+        rows.append(
+            {
+                "case": name,
+                "seen": int(g["seen"].sum()),
+                "longest": g["max_wait"].max(),
+                "above": int(g["long_waits"].sum()),
+                "share_pct": 100 * g["long_waits"].sum() / max(g["seen"].sum(), 1),
+                "sessions_pct": 100 * hit / len(g),
+                "ci_low": 100 * exact.low,
+                "ci_high": 100 * exact.high,
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def needed_sessions(tabs: dict, sessions: dict, decided: pd.DataFrame) -> pd.DataFrame:
+    """The comparison of each experiment that needs the most sessions: n = (1.96 s / E)^2.
+
+    E is MARGIN x the difference, but at least MARGIN x the decided setting's difference; without
+    this floor a setting that changes almost nothing asks for ever more sessions.
+    """
+    floor = MARGIN * decided.set_index("metric")["diff"].abs()
+    rows = []
+    for name, tab in tabs.items():
+        t = tab[tab.metric.isin(PRIMARY)].reset_index(drop=True)
+        margin = np.maximum(MARGIN * t["diff"].abs(), t["metric"].map(floor))
+        need = np.ceil((1.96 * t["sd"] / margin) ** 2)
+        i = need.idxmax()
+        rows.append(
+            {
+                "experiment": name,
+                "sessions": sessions[name],
+                "comparison": f"{t.case[i]}: {LABELS[t.metric[i]]}",
+                "sd": t.sd[i],
+                "margin": margin[i],
+                "needed": int(need[i]),
+                "half": 1.96 * t.sd[i] / np.sqrt(sessions[name]),
+            }
+        )
+    return pd.DataFrame(rows)
 
 
 def md_table(df: pd.DataFrame, fmt: str = "{:,.2f}") -> str:
@@ -269,7 +325,7 @@ def exp_templates(cfg, pool, reps, d):
 
 
 def exp_sensitivity(cfg, pool, reps, d):
-    tabs = []
+    tabs, limits = [], []
     lo, hi = d["service_range_min"]
     extra = d["extra_requests"]
     alt_slot = 10.0 if cfg.slot_min != 10.0 else 15.0  # the other usual slot length, same session
@@ -293,9 +349,8 @@ def exp_sensitivity(cfg, pool, reps, d):
             "decided setting": (c, rule, layout_of(d, c)),
         }
         res = run_cases(cases, c, reps, SEED + 3, pool)
-        t = paired(res, "fixed")
-        t["case"] = name
-        tabs.append(t)
+        tabs.append(paired(res, "fixed").assign(case=name))
+        limits.append(limit_checks(res[res.case == "decided setting"]).assign(case=name))
 
     def scaled(factor):
         def tf(draws, rng):
@@ -317,15 +372,14 @@ def exp_sensitivity(cfg, pool, reps, d):
             "decided setting": (cfg, rule, layout_of(d, cfg)),
         }
         res = run_cases(cases, cfg, reps, SEED + 4, pool, transform=scaled(factor))
-        t = paired(res, "fixed")
-        t["case"] = name
-        tabs.append(t)
-    return pd.concat(tabs, ignore_index=True)
+        tabs.append(paired(res, "fixed").assign(case=name))
+        limits.append(limit_checks(res[res.case == "decided setting"]).assign(case=name))
+    return pd.concat(tabs, ignore_index=True), pd.concat(limits, ignore_index=True)
 
 
 def exp_reminder(cfg, pool, reps, d):
     """Hypothetical: a reminder turns a share of the reminded no-shows into show-ups."""
-    rows = []
+    rows, tabs, limits = [], [], []
     rule = rule_of(d)
     for effect in (0.0, 0.10, 0.20, 0.30):
 
@@ -350,7 +404,14 @@ def exp_reminder(cfg, pool, reps, d):
         m = means(res)
         for case in m.index:
             rows.append({"reminder effect": f"{int(effect * 100)}%", "policy": case, **m.loc[case]})
-    return pd.DataFrame(rows)
+        name = f"Reminder effect {int(effect * 100)}%"
+        tabs.append(paired(res, "fixed").assign(case=name))
+        limits.append(limit_checks(res).assign(case=name))
+    return (
+        pd.DataFrame(rows),
+        pd.concat(tabs, ignore_index=True),
+        pd.concat(limits, ignore_index=True),
+    )
 
 
 # --------------------------------------------------------------------------- reports
@@ -362,6 +423,39 @@ def assumptions_line(d: dict, cfg: cs.SessionConfig) -> str:
         f"{cfg.service_min:g}–{cfg.service_max:g} min, variability {cfg.service_cv:g}), "
         f"lateness deviation {cfg.punctuality_sd:g} min, {cfg.n_requests} booking requests"
     )
+
+
+def limit_md(tab: pd.DataFrame, limit: float) -> str:
+    rows = [
+        {
+            "Scenario": r.case,
+            "Patients seen": f"{r.seen:,}",
+            "Longest wait of all (min)": f"{r.longest:.1f}",
+            f"Patients above {limit:g} min": f"{r.above:,}",
+            "Share of patients (%)": f"{r.share_pct:.2f}",
+            "Sessions with such a patient (%) [95% interval]": (
+                f"{r.sessions_pct:.2f} [{r.ci_low:.2f}; {r.ci_high:.2f}]"
+            ),
+        }
+        for r in tab.itertuples()
+    ]
+    return md_table(pd.DataFrame(rows))
+
+
+def sessions_md(tab: pd.DataFrame) -> str:
+    rows = [
+        {
+            "Experiment": r.experiment,
+            "Comparison that needs the most": r.comparison,
+            "s": r.sd,
+            "E": r.margin,
+            "Sessions needed": f"{r.needed:,}",
+            "Sessions run": f"{r.sessions:,}",
+            "Half width reached": f"±{r.half:.2f}",
+        }
+        for r in tab.itertuples()
+    ]
+    return md_table(pd.DataFrame(rows))
 
 
 def write_report(
@@ -420,6 +514,13 @@ def write_report(
         "Overtime min",
     ]
     model = MODEL_NAMES.get(d["model"], "Random forest (default risk file)")
+    limit, others, needed = d["individual_wait_limit_min"], parts["other_limits"], parts["needed"]
+    short = needed[needed.needed > needed.sessions].experiment.tolist()
+    enough = (
+        f"**Too few sessions:** {', '.join(short)}."
+        if short
+        else "Every experiment runs more sessions than it needs."
+    )
     text = f"""# IEN experiment results (generated)
 
 This file is generated by `simulation/experiments.py`; do not edit it by hand. Risk source: **{model}**. Seed {SEED}; Python {platform.python_version()}, numpy {np.__version__}, pandas {pd.__version__}, scipy {scipy.__version__}, simpy {simpy.__version__}. The settings come from `docs/decisions.json`.
@@ -470,6 +571,28 @@ The confidence intervals are written to `simulation/results_experiments/sensitiv
 **This is an assumption, not a measurement:** the reminder goes to half of the patients and turns the given share of those who would miss their appointment into patients who come. The real effect has to be measured with the A/B test; the dataset's `SMS_received` field does not come from a randomised experiment, so it cannot estimate the effect.
 
 {md_table(rem)}
+
+## 6. Patients above the individual waiting limit ({limit} min)
+
+The policies of section 1:
+
+{limit_md(parts["main_limits"], limit)}
+
+The decided setting under the assumptions of section 4:
+
+{limit_md(parts["sens_limits"], limit)}
+
+In the sessions of sections 2, 3 and 5, {others.above.sum():,} of {others.seen.sum():,} patients wait longer than {limit} min; the longest wait there is {others.longest.max():.1f} min.
+
+**Where long waits come from.** A long wait needs a queue of several patients. Where the mean consultation takes longer than the slot, the room falls behind with every slot, and the last patients of the session wait the longest. The limit is counted, not enforced: no wait is cut and no patient is left out. The interval treats the sessions as independent, not the patients (exact binomial interval). `docs/waiting-time-distribution.md` gives the same check for full days of {2 * cfg.n_slots} slots.
+
+## 7. Number of sessions
+
+One session is one replication. A 95% interval with the half width E needs n ≥ (1.96 · s / E)² sessions (`docs/formulas/probability.md`, section 2), where s is the standard deviation of the paired differences. E is {MARGIN:.0%} of the difference itself, but at least {MARGIN:.0%} of the decided setting's difference in section 1: an error below that has no practical meaning. The three primary measures are checked (patients seen, mean wait, idle time); the table shows the comparison that needs the most sessions in each experiment.
+
+{sessions_md(needed)}
+
+{enough}
 """
     REPORT.write_text(text, encoding="utf-8")
     write_summary(parts, d, cfg, pool, model)
@@ -489,6 +612,7 @@ def write_summary(
     mean_wait_target = d["mean_wait_target_min"]
     individual_wait_limit = d["individual_wait_limit_min"]
     ok = wait < mean_wait_target
+    check = parts["main_limits"].set_index("case").loc[rule_name(d)]
     rows = []
     for m in METRICS:
         r = mine.loc[m]
@@ -525,7 +649,9 @@ This file is generated by `ml/apply_decisions.py` / `simulation/experiments.py`;
 
 {md_table(pd.DataFrame(rows))}
 
-**Mean waiting target check:** mean wait {wait:.2f} min; target < {mean_wait_target} min → **{"within the target" if ok else "OVER THE TARGET"}**. The individual 60-minute ceiling is checked separately in `docs/waiting-time-distribution.md`.
+**Mean waiting target check:** mean wait {wait:.2f} min; target < {mean_wait_target} min → **{"within the target" if ok else "OVER THE TARGET"}**.
+
+**Individual limit check:** {check.above:,.0f} of {check.seen:,.0f} patients wait longer than {individual_wait_limit} min; the longest wait of all is {check.longest:.1f} min. `docs/waiting-time-distribution.md` gives the same check for full days.
 
 **Consultation time sensitivity:** with a {lo:g} min consultation the difference in waiting is {s_lo["diff"].iloc[0]:+.2f} min, with {hi:g} min it is {s_hi["diff"].iloc[0]:+.2f} min.
 """
@@ -548,18 +674,34 @@ def main() -> None:
     cfg = session_config(d)
     OUT.mkdir(exist_ok=True)
 
-    parts = {}
+    parts, others = {}, []
     res, parts["main"] = exp_main(cfg, pool, reps["main"], d)
     parts["main"].to_csv(OUT / "main_paired.csv", index=False)
+    parts["main_limits"] = limit_checks(res)
     res, grid = exp_grid(cfg, pool, reps["grid"], d)
     grid.to_csv(OUT / "grid_means.csv")
-    parts["grid"] = grid
+    parts["grid"], grid_paired = grid, paired(res, "fixed")
+    others.append(limit_checks(res))
     res, parts["templates"] = exp_templates(cfg, pool, reps["templates"], d)
     parts["templates"].to_csv(OUT / "templates_paired.csv", index=False)
-    parts["sens"] = exp_sensitivity(cfg, pool, reps["sens"], d)
+    others.append(limit_checks(res))
+    parts["sens"], parts["sens_limits"] = exp_sensitivity(cfg, pool, reps["sens"], d)
     parts["sens"].to_csv(OUT / "sensitivity.csv", index=False)
-    parts["reminder"] = exp_reminder(cfg, pool, reps["reminder"], d)
+    parts["reminder"], reminder_paired, limits = exp_reminder(cfg, pool, reps["reminder"], d)
     parts["reminder"].to_csv(OUT / "reminder_scenario.csv", index=False)
+    parts["other_limits"] = pd.concat([*others, limits], ignore_index=True)
+    experiments = {
+        "1. Policy comparison": (parts["main"], reps["main"]),
+        "2. Threshold comparison": (grid_paired, reps["grid"]),
+        "3. Templates": (parts["templates"], reps["templates"]),
+        "4. Sensitivity analysis": (parts["sens"], reps["sens"]),
+        "5. Reminder scenario": (reminder_paired, reps["reminder"]),
+    }
+    parts["needed"] = needed_sessions(
+        {name: tab for name, (tab, _) in experiments.items()},
+        {name: n for name, (_, n) in experiments.items()},
+        parts["main"][parts["main"].case == rule_name(d)],
+    )
     write_report(parts, reps, d, cfg, pool)
     print("Saved:", REPORT, "and", SUMMARY)
 
