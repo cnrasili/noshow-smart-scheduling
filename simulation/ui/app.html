@@ -343,12 +343,12 @@ function syncSavePlanButton(){const all=$('day').value==='all';$('savePlan').dis
   $('saveHint').textContent=all?'DB planı kaydetmek için tek gün seçin.':'Seçili günün slotları ve varsa veri kümesindeki acil olay DB koşu kaydına yazılır.';}
 function syncEmergencyInfo(){const date=$('day').value,event=(META.synthetic_emergency_events||[]).find(row=>row.date===date);
   $('emergencyHint').textContent=date==='all'?'Tüm gün KPI koşusuna bu tekil sentetik olay eklenmez. 6 Haziran 2016’yı seçerek kaydı kullan.':(event?`Simülasyon verisi · ${event.date} ${event.time} · ${event.duration} dk · sentetik`:'Bu tarihte sentetik acil olay kaydı yok.');}
-async function run(savePlan=false){const requestCfg=config(),cfg={...requestCfg},st=$('status');
+async function run(savePlan=false){clearTimeout(timer);const requestCfg=config(),cfg={...requestCfg},st=$('status');
   if(savePlan)cfg.persist_plan=true;st.className='';st.innerHTML='SimPy çalışıyor'+(cfg.day==='all'?' (27 günün hepsi, birkaç saniye sürer)':'')+'...';
-  if(savePlan){$('savePlan').disabled=true;$('saveHint').textContent='Plan DB’ye kaydediliyor...';}
+  if(savePlan){$('savePlan').disabled=true;$('saveHint').textContent='Plan DB’ye kaydediliyor...';}else syncSavePlanButton();
   try{const res=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cfg)});const j=await res.json();if(j.error)throw new Error(j.error);R=j;R.cfg=requestCfg;render();if(j.simulation_run_id)$('saveHint').textContent=`DB kaydı oluşturuldu · run #${j.simulation_run_id}`;return true;}
-  catch(e){st.className='err';st.textContent='Hata: '+e.message;if(savePlan)$('saveHint').textContent='DB kaydı oluşturulamadı.';return false;}
-  finally{if(savePlan)syncSavePlanButton();}
+  catch(e){st.className='err';st.textContent='Hata: '+e.message;if(savePlan)$('saveHint').textContent='DB kaydı oluşturulamadı: '+e.message;return false;}
+  finally{if(savePlan)$('savePlan').disabled=$('day').value==='all';}
   }
 
 /* ---------- tabs ---------- */
