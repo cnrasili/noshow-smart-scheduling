@@ -77,7 +77,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 .settings-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}.settings-head h2{margin:0;font-size:16px}
 #settingsClose,.dialog-close{width:44px;height:44px;padding:0;display:grid;place-items:center;flex:none}.utility-body{max-height:calc(100vh - 108px);overflow:auto;padding:12px 16px 16px}.utility-body>.card{margin:0}
 #settingsDialog .side{max-height:calc(100vh - 108px);overflow:auto;padding:12px 16px 16px;grid-template-columns:1fr 1fr}
-@media (max-width:700px){#settingsDialog,.utility-dialog{width:calc(100vw - 20px);max-height:calc(100vh - 20px)}#settingsDialog .side{max-height:calc(100vh - 88px);grid-template-columns:1fr}.utility-body{max-height:calc(100vh - 88px);padding:10px}#waitBox{grid-template-columns:1fr}.tabs button#tabD,.tabs button#tabO,.tabs button#tabS,.tabs button#tabK{padding:9px 10px;white-space:nowrap;font-size:12px}.tab-wide{display:none}.tab-compact{display:inline}}
+@media (max-width:700px){#settingsDialog,.utility-dialog{width:calc(100vw - 20px);max-height:calc(100vh - 20px)}#settingsDialog .side{max-height:calc(100vh - 88px);grid-template-columns:1fr}.utility-body{max-height:calc(100vh - 88px);padding:10px}#waitBox{grid-template-columns:1fr}.tabs button#tabD,.tabs button#tabO,.tabs button#tabS,.tabs button#tabK{padding:9px 10px;white-space:nowrap;font-size:12px}}
 #repFab{position:fixed;right:18px;bottom:18px;z-index:40;background:var(--acc);color:#fff;border:0;border-radius:22px;padding:10px 16px;font-weight:600;box-shadow:var(--shadow)}
 #repFab .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff;margin-right:6px;vertical-align:1px;opacity:.5}#repFab.busy .dot{animation:repblink 1s infinite;opacity:1}@keyframes repblink{50%{opacity:.2}}
 #repPanel{position:fixed;right:18px;bottom:68px;z-index:40;width:min(720px,calc(100vw - 36px));max-height:calc(100vh - 110px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:12px 14px}
@@ -92,6 +92,10 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 #repPanel .rp-ph{font-size:12px;color:var(--mute);padding:8px 10px;border:1px dashed var(--line);border-radius:8px}#repPanel .rp-fm{background:var(--soft);border-radius:8px;padding:8px 10px;font-size:12.5px;line-height:1.7}#repPanel .rp-need{margin-top:4px}#repPanel .rp-acc{color:var(--acc)}#repPanel .rp-kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}#repPanel .rp-kp div{background:var(--soft);border-radius:8px;padding:8px 10px}#repPanel .rp-kp small{display:block;font-size:11px;color:var(--mute)}#repPanel .rp-kp b{font-size:16px}
 @media (max-width:640px){#repPanel .rp-kp{grid-template-columns:repeat(2,minmax(0,1fr))}#repPanel .rp-form{grid-template-columns:1fr 1fr}}
 @media (max-width:1100px){.tabs button#tabD,.tabs button#tabO,.tabs button#tabS,.tabs button#tabK{padding:9px 11px;font-size:12.5px;white-space:nowrap}}
+/* Small windows: short tab names, the slots scroll inside their card, the icon buttons in their own row */
+@media (max-width:900px){.strip-scroll{overflow-x:auto}.stripwrap{min-width:max-content}}
+@media (max-width:800px){.tab-wide{display:none}.tab-compact{display:inline}}
+@media (max-width:520px){.tabs{flex-wrap:wrap;gap:0 6px}.tabs::before{content:"";flex-basis:100%;height:6px}.tabs .utility-open,.tabs .settings-open{order:-1}}
 .kc-alert{border-radius:8px;padding:12px 14px;margin-top:12px;border:1px solid var(--tone);border-left-width:6px}.kc-alert b{font-size:15px;color:var(--tone)}.kc-ok{--tone:var(--good)}.kc-recommended{--tone:#d97706}.kc-urgent{--tone:var(--bad)}.kc-text{font-size:13px;margin-top:4px}.kc-lim{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:6px;margin-top:8px;font-size:12px}.kc-lim div{border-radius:6px;padding:6px 8px;border:1px solid var(--line)}.kc-lim .on{border:2px solid var(--tone);font-weight:700}
 #kcTable{overflow-x:auto}.kc-table .out{color:var(--acc)}
 .kc-table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}.kc-table th,.kc-table td{padding:4px 6px;text-align:right;border-top:1px solid var(--line)}.kc-table th:first-child,.kc-table td:first-child{text-align:left}
@@ -181,9 +185,9 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:var(--soft)}tr.tot td{font-weig
 </div>
 <div class="interp" id="inRoom" hidden><h3>Yorum</h3><ul></ul></div>
 <div class="card"><h2 class="strip-title"><span>Randevu çizelgesi</span><span class="hint">Öğle arası · 12:00–13:00</span><span class="legend"><span><i class="s-planned"></i>bekleniyor</span><span><i class="s-waiting"></i>bekleme alanında</span><span><i class="s-room"></i>muayenede</span><span><i class="s-done"></i>tamamlandı</span><span><i class="s-noshow"></i>gelmedi</span><span><i class="s-ob"></i>overbook</span><span><i class="s-paused"></i>acil nedeniyle durakladı</span></span></h2>
- <div class="strip-row"><div class="strip-row-head"><b>Sabah</b><span id="amRange"></span></div><div class="stripwrap"><div class="strip" id="stripAM"></div><div class="nowline" id="nowlineAM"></div></div></div>
+ <div class="strip-row"><div class="strip-row-head"><b>Sabah</b><span id="amRange"></span></div><div class="strip-scroll"><div class="stripwrap"><div class="strip" id="stripAM"></div><div class="nowline" id="nowlineAM"></div></div></div></div>
  <div class="lunch-gap" id="lunchLabel"></div>
- <div class="strip-row"><div class="strip-row-head"><b>Öğleden sonra</b><span id="pmRange"></span></div><div class="stripwrap"><div class="strip" id="stripPM"></div><div class="nowline" id="nowlinePM" hidden></div></div></div>
+ <div class="strip-row"><div class="strip-row-head"><b>Öğleden sonra</b><span id="pmRange"></span></div><div class="strip-scroll"><div class="stripwrap"><div class="strip" id="stripPM"></div><div class="nowline" id="nowlinePM" hidden></div></div></div></div>
  <div class="hint" id="slotMetrics"></div><div class="hint" id="noslot"></div><div class="hint">İki satır aynı odanın tam gününü gösterir. 12:00'de bekleyen hastalar öğle arasından önce görülür; sonra gelen hasta 13:00'ü bekler. Öğleden sonraki hasta atamaları alt satırda yer alır. Saatin altındaki “Kayma”, önceki slotların hastaları nedeniyle odanın slot saatinden kaç dakika sonra boşaldığını gösterir.</div></div>
  <div class="d-rooms">
   <div class="card room"><h2>Muayene odası</h2><div id="roomBox"></div></div>
@@ -565,7 +569,7 @@ const avCol=s=>({waiting:'var(--waiting)',room:'var(--room)'}[s]||'var(--planned
 function setTimelineLine(line,strip,progress){const slots=strip.children;if(!slots.length)return;
   const position=Math.max(0,Math.min(1,progress))*slots.length,index=Math.min(Math.floor(position),slots.length-1),within=position-index;
   const current=slots[index].getBoundingClientRect(),next=slots[index+1]?.getBoundingClientRect(),wrap=line.parentElement.getBoundingClientRect(),end=next?next.left:current.right;
-  line.style.left=(current.left-wrap.left+(end-current.left)*within)+'px';}
+  line.style.left=100*(current.left-wrap.left+(end-current.left)*within)/wrap.width+'%';}
 const roomBar=share=>{$('roomBox').querySelector('.bar2 i').style.width=Math.min(100,100*share)+'%';};
 function update(force){const v=sd[ver],T=v.T;const mi=Math.floor(t);if(force||mi!==lastMin)showLines('inRoom',t>=v.tEnd?v.lines:[]);$('nextWait').disabled=!v.seen.some(p=>p.start>p.ready);
   $('clock').textContent=fm(t);$('progbar').style.width=Math.min(100,100*t/v.tEnd)+'%';
