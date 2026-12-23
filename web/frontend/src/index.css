@@ -624,15 +624,16 @@ th.r {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 4px;
-  min-width: 280px;
+  min-width: min(100%, 300px);
 }
 
-.dy {
+/* More specific than .wnav button, whose side padding leaves no room for the text */
+.wnav .dy {
   border: 1px solid var(--line);
   background: var(--card);
   color: var(--ink);
   border-radius: 10px;
-  padding: 4px;
+  padding: 6px 0;
   cursor: pointer;
   text-align: center;
   line-height: 1.2;
