@@ -6,15 +6,16 @@ their history come from the dataset, and the seed only opens login accounts for 
 Running it again only adds what is missing. DEMO_PASSWORD is a demo value for local use only.
 """
 
-from datetime import time
+from datetime import time, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from noshow_db.models.core import Doctor, Patient, UserAccount
+from noshow_db.models.core import Appointment, Doctor, Patient, Slot, UserAccount
 from noshow_db.session import SessionLocal
+from web_backend import slots
 from web_backend.accounts import WorkingHours, create_department, open_patient_account
-from web_backend.slots import open_coming_days
+from web_backend.clinic import as_utc, today
 
 DEMO_PASSWORD = "demo1234"
 
@@ -24,6 +25,9 @@ DEPARTMENT_USERNAME = "aile.hekimligi"
 WORKING_HOURS = [
     WorkingHours(weekday=weekday, start_time=time(8), end_time=time(12)) for weekday in range(5)
 ]
+
+# Past days with slots for the demo bookings of the overbooking service
+PAST_DAYS = 30
 
 # Dataset patients with different histories who get a demo login account
 DEMO_PATIENTS = [
@@ -72,11 +76,30 @@ def _ensure_patient_accounts(db: Session) -> None:
             open_patient_account(db, number, DEMO_PASSWORD)
 
 
+def _open_slots(db: Session, department_id: int) -> None:
+    """Open the slots of the last and coming weeks; empty ones of another length are replaced."""
+    first_day = today() - timedelta(days=PAST_DAYS)
+    last_day = today() + timedelta(days=slots.SLOT_DAYS - 1)
+    start, end = slots.clinic_days_in_utc(first_day, last_day)
+    booked = select(Appointment.slot_id)
+    empty = select(Slot).where(
+        Slot.doctor_id == department_id,
+        Slot.start_at >= start,
+        Slot.start_at < end,
+        Slot.id.not_in(booked),
+    )
+    for slot in db.scalars(empty):
+        if as_utc(slot.end_at) - as_utc(slot.start_at) != timedelta(minutes=slots.SLOT_MINUTES):
+            db.delete(slot)
+    db.flush()
+    slots.generate_slots(db, department_id, first_day, last_day)
+
+
 def seed(db: Session) -> None:
-    """Create the missing demo accounts and the department's slots for the coming weeks."""
+    """Create the missing demo accounts and the department's slots of the last and coming weeks."""
     department_id = _ensure_department(db)
     _ensure_patient_accounts(db)
-    open_coming_days(db, department_id)
+    _open_slots(db, department_id)
     db.commit()
 
 

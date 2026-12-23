@@ -19,6 +19,7 @@ from web_backend.seed import (
     DEMO_PASSWORD,
     DEMO_PATIENTS,
     DEPARTMENT_USERNAME,
+    PAST_DAYS,
     DatasetNotLoadedError,
     EarlierDemoError,
     seed,
@@ -126,8 +127,9 @@ def test_seed_opens_twenty_twelve_minute_slots_per_working_day(db, dataset) -> N
     assert {len(times) for times in by_day.values()} == {20}
     assert {times[0] for times in by_day.values()} == {"08:00"}
     assert {times[-1] for times in by_day.values()} == {"11:48"}
-    assert min(by_day) >= today()
-    assert max(by_day) < today() + timedelta(days=SLOT_DAYS)
+    # The past days hold the demo bookings of the overbooking service
+    assert today() - timedelta(days=PAST_DAYS) <= min(by_day) < today()
+    assert today() < max(by_day) < today() + timedelta(days=SLOT_DAYS)
 
 
 def test_seed_can_run_twice(db, dataset) -> None:

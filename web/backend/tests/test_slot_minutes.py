@@ -6,12 +6,17 @@ from datetime import time, timedelta
 import pytest
 from sqlalchemy import select
 
-from noshow_db.models.core import DoctorSchedule, Slot
+from noshow_db.models.core import Appointment, Doctor, DoctorSchedule, Slot
 from web_backend import seed as seed_module
 from web_backend import slots
-from web_backend.clinic import as_utc, today
+from web_backend.clinic import CLINIC_TZ, as_utc, today
 from web_backend.seed import seed
-from web_backend.slots import DEFAULT_SLOT_MINUTES, generate_slots, read_slot_minutes
+from web_backend.slots import (
+    DEFAULT_SLOT_MINUTES,
+    generate_slots,
+    open_coming_days,
+    read_slot_minutes,
+)
 
 
 def _lengths(db) -> set[timedelta]:
@@ -116,7 +121,37 @@ def test_existing_slots_keep_their_length(db) -> None:
     before = _lengths(db)
     slots.SLOT_MINUTES = 15
 
-    seed(db)
+    open_coming_days(db, db.scalar(select(Doctor.id)))
+    db.commit()
 
     # Every working interval is already covered, so no overlapping shorter slot is added
     assert before == _lengths(db) == {timedelta(minutes=30)}
+
+
+@pytest.mark.usefixtures("thirty_minute_slots", "without_demo_patients", "no_holidays")
+def test_seed_replaces_only_empty_slots_of_another_length(db, make_patient) -> None:
+    seed(db)
+    booked = db.scalars(select(Slot).order_by(Slot.start_at.desc()).limit(1)).one()
+    day = as_utc(booked.start_at).astimezone(CLINIC_TZ).date()
+    db.add(
+        Appointment(
+            patient_id=make_patient().id, slot_id=booked.id, appointment_date=day, booking_date=day
+        )
+    )
+    db.commit()
+    slots.SLOT_MINUTES = 15
+
+    seed(db)
+
+    by_length: dict = {}
+    for slot in db.scalars(select(Slot)):
+        by_length.setdefault(as_utc(slot.end_at) - as_utc(slot.start_at), []).append(slot)
+    assert set(by_length) == {timedelta(minutes=15), timedelta(minutes=30)}
+    assert [slot.id for slot in by_length[timedelta(minutes=30)]] == [booked.id]
+    # The booked half hour is not covered a second time
+    same_day = [
+        slot
+        for slot in by_length[timedelta(minutes=15)]
+        if as_utc(slot.start_at).astimezone(CLINIC_TZ).date() == day
+    ]
+    assert len(same_day) == 14
