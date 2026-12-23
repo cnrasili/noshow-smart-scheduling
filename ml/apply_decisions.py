@@ -29,12 +29,13 @@ from pathlib import Path
 import pandas as pd
 from build_reports import FEATURES, load
 from export_candidate import DEFAULT_PARAMS, export_and_check, make_model
+from risk_files import PROCESSED, predicted_risks, write_risks
 from sklearn.metrics import roc_auc_score
 
 ROOT = Path(__file__).resolve().parents[1]
 DECISIONS = ROOT / "docs" / "decisions.json"
 LIST_MD = ROOT / "docs" / "decision-list.md"
-RISKS = Path(__file__).parent / "data" / "processed" / "risks_decision_model.csv"
+RISKS = PROCESSED / "risks_decision_model.csv"
 MODELS_DIR = Path(__file__).parent / "models"
 BEGIN, END = "<!-- DECISIONS:BEGIN -->", "<!-- DECISIONS:END -->"
 NAMES = {"random_forest": "Random forest", "decision_tree": "Decision tree"}
@@ -50,7 +51,7 @@ def cv_risks(df: pd.DataFrame, kind: str, params: dict, folds: int = 5) -> pd.Da
         tr, te = df[df.fold != k], df[df.fold == k]
         model = make_model(kind, params).fit(tr[FEATURES], tr["NoShow"])
         part = te[["AppointmentID", "AppointmentDay"]].copy()
-        part["p"] = model.predict_proba(te[FEATURES])[:, 1]
+        part["p"] = predicted_risks(model, te[FEATURES])
         part["y"] = te["NoShow"].to_numpy()
         parts.append(part)
     return pd.concat(parts).sort_values(["AppointmentDay", "AppointmentID"])
@@ -171,7 +172,7 @@ def main() -> int:
         if not args.model_only:
             df, _, _, _ = load()
             risks = cv_risks(df, kind, params)
-            risks.to_csv(RISKS, index=False)
+            write_risks(risks, RISKS.name)
             print(f"{NAMES[kind]}: out-of-sample AUC {roc_auc_score(risks['y'], risks['p']):.3f}")
         version = export_and_check(kind, params, d["model_version"], MODELS_DIR)
         print(f"Service acceptance checks passed; wrote {MODELS_DIR} ({version})")

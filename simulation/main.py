@@ -10,8 +10,8 @@ Steps: 1 policy comparison, 2 what each layer adds, 3 dashboard (with charts), 4
 6 whole days: every real appointment record of each test day.
 Everything is collected on output/index.html, which opens in the browser at the end.
 
-Risk source: ../ml/data/processed/risks_random_forest.csv if it exists (created by ml/build_reports.py),
-otherwise synthetic risks only.
+Risk source: data/risks_random_forest.csv.gz (written by ml/build_reports.py); without the file
+synthetic risks only.
 """
 
 import argparse
@@ -27,10 +27,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 OUT = HERE / "output"
 TEMPLATES = HERE / "templates"
-RISKS = HERE.parent / "ml" / "data" / "processed" / "risks_random_forest.csv"
-RISKS_ALL = (
-    HERE.parent / "ml" / "data" / "processed" / "risks_all_days.csv"
-)  # out-of-sample risks for every day
+RISKS = HERE / "data" / "risks_random_forest.csv.gz"
+RISKS_ALL = HERE / "data" / "risks_all_days.csv.gz"  # out-of-sample risks for every day
 
 
 def step(number: int, total: int, title: str, args: list[str]) -> None:

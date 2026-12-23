@@ -3,7 +3,7 @@
     python build_records.py
 
 Every real appointment of the 27 days as [AppointmentID, age, risk %, no-show], grouped by day.
-The risks are the out-of-sample predictions in ml/data/processed/risks_all_days.csv, written by
+The risks are the out-of-sample predictions in simulation/data/risks_all_days.csv.gz, written by
 ml/build_reports.py.
 """
 

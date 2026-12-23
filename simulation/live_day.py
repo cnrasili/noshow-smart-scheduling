@@ -20,9 +20,7 @@ import pandas as pd
 from clinic_sim import SessionConfig, draw_session, fixed_interval, simulate_session, threshold_rule
 
 OUT = Path(__file__).resolve().parent / "output"
-RISKS = (
-    Path(__file__).resolve().parents[1] / "ml" / "data" / "processed" / "risks_random_forest.csv"
-)
+RISKS = Path(__file__).resolve().parent / "data" / "risks_random_forest.csv.gz"
 DAYS = 12
 
 

@@ -899,8 +899,8 @@ def test_page_has_no_inline_styles_or_handlers() -> None:
 
 def test_calibration_note_names_the_file_of_each_model() -> None:
     forest, logistic = re.search(r"Kaynak: \$\{KC.source==='rf'\?'(.*?)':'(.*?)'\}", PAGE).groups()
-    assert forest.endswith("risks_decision_model.csv")
-    assert logistic.endswith("risks_all_days.csv")
+    assert forest.endswith("simulation/data/risks_decision_model.csv.gz")
+    assert logistic.endswith("simulation/data/risks_all_days.csv.gz")
 
 
 def test_page_offers_the_levels_and_the_names_of_the_sentences() -> None:

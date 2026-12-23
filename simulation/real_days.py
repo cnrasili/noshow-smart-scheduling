@@ -28,9 +28,7 @@ from clinic_sim import (
 )
 
 OUT = Path(__file__).resolve().parent / "output"
-RISKS = (
-    Path(__file__).resolve().parents[1] / "ml" / "data" / "processed" / "risks_random_forest.csv"
-)
+RISKS = Path(__file__).resolve().parent / "data" / "risks_random_forest.csv.gz"
 SOURCES = {
     "rf": ("p", "random forest"),
     "lr": ("p_lr", "logistic regression"),

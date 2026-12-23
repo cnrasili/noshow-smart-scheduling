@@ -9,8 +9,8 @@ then SimPy assigns that day's real appointment records across a synthetic 08:00â
 The window is Edge or Chrome in "app mode": no address bar and no tabs, so nothing else of the web distracts you.
 Closing the window stops the program.
 
-Needs risks_all_days.csv (created by ml/build_reports.py) and risks_decision_model.csv (created by
-ml/apply_decisions.py) in ml/data/processed. Stop the server with Ctrl+C.
+Reads data/risks_all_days.csv.gz (written by ml/build_reports.py) and data/risks_decision_model.csv.gz
+(written by ml/apply_decisions.py); both are in the repository. Stop the server with Ctrl+C.
 
 The baseline is always "no rule": fixed 12-minute slots, one patient per slot. The default day has 40 slots
 and 50 booking requests. Both runs see the same patients, show-ups, lateness and consultation lengths (common
@@ -57,8 +57,8 @@ HERE = Path(__file__).resolve().parent
 UI = HERE / "ui" / "app.html"
 OUT = HERE / "output"
 SIMULATION_EMERGENCIES = HERE / "data" / "synthetic_emergency_events.csv"
-RISKS = HERE.parent / "ml" / "data" / "processed" / "risks_all_days.csv"
-DECIDED_RISKS = RISKS.with_name("risks_decision_model.csv")  # the random forest in use
+RISKS = HERE / "data" / "risks_all_days.csv.gz"
+DECIDED_RISKS = RISKS.with_name("risks_decision_model.csv.gz")  # the random forest in use
 SOURCES = {  # key: (column, label)
     "rf": ("p", "Random forest"),
     "lr": ("p_lr", "Logistic regression"),

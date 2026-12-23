@@ -88,6 +88,15 @@ def test_random_forest_risks_come_from_the_decided_model(app_module, monkeypatch
     assert app_module.pool()["p_lr"].tolist() == [0.5, 0.5]
 
 
+def test_the_screen_starts_with_the_risk_files_of_the_repository(app_module, monkeypatch) -> None:
+    monkeypatch.setattr(app_module, "_pool", None)
+
+    data = app_module.pool()
+
+    assert (len(data), data["AppointmentDay"].nunique()) == (110_521, 27)
+    assert data[app_module.RISK_COLUMNS].apply(lambda risk: risk.between(0, 1)).all(axis=None)
+
+
 def test_prediction_stats_summarise_every_source(app_module, data) -> None:
     day = data[data["AppointmentDay"] == DAY]
 

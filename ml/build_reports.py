@@ -14,6 +14,7 @@ from openpyxl import Workbook
 from openpyxl.chart import Reference, ScatterChart, Series
 from openpyxl.styles import Font
 from openpyxl.utils import get_column_letter as L
+from risk_files import predicted_risks, write_risks
 from scipy.optimize import brentq
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.inspection import permutation_importance
@@ -212,7 +213,7 @@ def logistic_report(train, test, cut):
 def forest_report(train, test, cut):
     rf = RandomForestClassifier(n_estimators=300, min_samples_leaf=50, n_jobs=-1, random_state=42)
     rf.fit(train[FEATURES], train["NoShow"])
-    p = rf.predict_proba(test[FEATURES])[:, 1]
+    p = predicted_risks(rf, test[FEATURES])
     wb = Workbook()
     info_sheet(
         wb,
@@ -446,7 +447,7 @@ def cv_risks(df, folds: int = 5) -> pd.DataFrame:
         part = te[
             ["AppointmentID", "ScheduledDay", "AppointmentDay", "Age", "LeadDays", "PriorApptCount"]
         ].copy()
-        part["p"], part["y"] = rf.predict_proba(te[FEATURES])[:, 1], te["NoShow"].to_numpy()
+        part["p"], part["y"] = predicted_risks(rf, te[FEATURES]), te["NoShow"].to_numpy()
         part["p_lr"], part["p_r4"], part["fold"] = (
             lr.predict_proba(sc.transform(te[FEATURES]))[:, 1],
             p_r4,
@@ -457,7 +458,7 @@ def cv_risks(df, folds: int = 5) -> pd.DataFrame:
             part[col] = values
         parts.append(part)
     out = pd.concat(parts).sort_values(["AppointmentDay", "ScheduledDay"])
-    out.to_csv(DATA / "risks_all_days.csv", index=False)
+    write_risks(out, "risks_all_days.csv")
     print(
         f"All-days out-of-sample risks: {len(out)} appointments, {len(days)} days, AUC "
         + ", ".join(
@@ -492,7 +493,7 @@ def main():
     ].copy()
     out["p"], out["y"] = p_rf, y.to_numpy()
     out["p_lr"], out["p_r4"] = p_lr, p_r4  # other risk sources, for comparison (p = random forest)
-    out.to_csv(DATA / "risks_random_forest.csv", index=False)
+    write_risks(out, "risks_random_forest.csv")
     cv_risks(df)
 
 
