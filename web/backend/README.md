@@ -47,11 +47,11 @@ No slots are opened on official holidays (`web_backend/holidays.py`), in any of 
 SLOT_MINUTES=20 uvicorn web_backend.main:app --reload
 ```
 
-Existing slots are not changed. Generating slots again after a change only fills working hours that no existing slot covers, so slots of different lengths never overlap.
+Existing slots are not changed. Generating slots again after a change only fills working hours that no existing slot covers, so slots of different lengths never overlap. Only the demo seed replaces slots of another length, and only those without an appointment.
 
 ## Demo Data
 
-The patients and their appointment history come from the public dataset, which the `migrate` service loads (`python -m noshow_db.load_dataset`). `web_backend.seed` invents nothing: it creates the department with its working hours (Monday to Friday, 08:00–12:00) and staff account, opens the department's slots for the next four weeks, and opens login accounts for five dataset patients with different histories. Running it again only adds what is missing.
+The patients and their appointment history come from the public dataset, which the `migrate` service loads (`python -m noshow_db.load_dataset`). `web_backend.seed` creates the department with its working hours (Monday to Friday, 08:00–12:00) and staff account, opens the department's slots for the last 30 days and the next four weeks, and opens login accounts for five dataset patients with different histories. The overbooking service then fills these days with dataset appointments ([demo days](../../overbooking-service/README.md#demo-days)). Running the seed again only adds what is missing and replaces empty slots of another length.
 
 ```bash
 python -m web_backend.seed

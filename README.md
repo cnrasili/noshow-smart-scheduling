@@ -105,7 +105,7 @@ Requirements: Docker Desktop (Windows, macOS) or Docker Engine with Compose (Lin
    docker compose exec web-backend python -m web_backend.seed
    ```
 
-   The seed invents nothing: it creates the department "Aile Hekimliği" with its working hours, staff account and slots, and opens login accounts for five dataset patients. The KPI screen and the model decisions fill with the bookings made in the web application; see the [demo scenario](overbooking-service/README.md#demo-scenario).
+   The seed creates the department "Aile Hekimliği" with its working hours, staff account and slots, and opens login accounts for five dataset patients. Within about two minutes the overbooking service then fills the days around today, so that no page is empty: it moves appointments of the dataset to these dates and books them through the model and the overbooking rule. No patient and no outcome is invented, and the dataset itself does not change; see [demo days](overbooking-service/README.md#demo-days). The [demo scenario](overbooking-service/README.md#demo-scenario) shows what to try first.
 
 3. Create an administrator for the admin service; the command asks for a password twice:
 
@@ -126,7 +126,7 @@ Requirements: Docker Desktop (Windows, macOS) or Docker Engine with Compose (Lin
 
    The patients are real patients of the public dataset, shown as `Hasta <PatientId>`. A database seeded by the earlier multi-department demo has to be recreated first: `docker compose down -v`, then `docker compose up --build -d`. The admin service at http://localhost:8002 uses the administrator from step 3.
 
-5. Optional: opening patient accounts and resetting passwords in the admin service needs a shared secret. Without it the admin service shows the KPIs, but account management is disabled. Generate a random value:
+5. Switch on the pages "Hastalar" and "Departman" of the admin service. They open patient accounts and reset passwords, which needs a shared secret; without it both pages only show a message that account management is off. Generate a random value:
 
    ```bash
    docker compose exec web-backend python -c "import secrets; print(secrets.token_urlsafe(32))"
@@ -138,7 +138,14 @@ Requirements: Docker Desktop (Windows, macOS) or Docker Engine with Compose (Lin
    docker compose up -d
    ```
 
-After every `git pull`, run `docker compose up --build -d` again; it rebuilds the services, updates the database schema and adds dataset records the database does not have yet. The demo data steps are needed only once per database.
+6. Start the interactive simulation. It runs outside Docker, needs Python 3.12 or newer and opens in its own window:
+
+   ```bash
+   pip install -r simulation/requirements.txt
+   python simulation/app.py
+   ```
+
+After every `git pull`, run `docker compose up --build -d` again; it rebuilds the services, updates the database schema and adds dataset records the database does not have yet. Steps 2, 3 and 5 are needed only once per database, with one exception: run the seed of step 2 again when the database is older than 24 December 2026 or the system was off for more than four weeks. It opens the missing slots and replaces empty slots of another length; accounts, passwords and appointments stay as they are.
 
 | Service | URL |
 |---|---|
@@ -163,6 +170,7 @@ Default settings work without configuration. To change them, copy `.env.example`
 | Code changes are not picked up | File watching uses polling in Docker; wait a few seconds or restart the service with `docker compose restart <service>`. |
 | New features are missing after `git pull`, or the services were started with Docker Desktop's start button | The start button reuses the old images. Run `docker compose up --build -d`. |
 | Database schema is out of date | Run `docker compose up --build migrate`. |
+| The booking pages or the KPI screen stay empty | Run the seed of step 2 again and wait about two minutes. Weekends and official holidays stay empty, because the department is closed. |
 | Admin service answers 403 ("only available from the hospital network") | Your Docker setup reaches the container from another address. Add its network to `ADMIN_ALLOWED_NETWORKS` in `.env`; see the [admin service settings](admin-service/README.md#settings). |
 | `requires a different Python` when installing without Docker | Use Python 3.12 or newer; Python 3.11 is not supported. |
 | Start from a clean database | Run `docker compose down -v`. This deletes all local data. |

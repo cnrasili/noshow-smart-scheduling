@@ -17,6 +17,7 @@ Decision service behind the booking application. It serves the no-show model, de
 - Scheduled confirmation and reminder jobs
 - Logging for the reminder A/B comparison
 - Schedule KPIs: utilization, idle time, overtime; shown on the KPI screen of the [admin service](../admin-service/)
+- Demo days: dataset appointments on the days around today, so that no page is empty
 
 ## Endpoints
 
@@ -182,11 +183,33 @@ Three scripts in [`analysis/`](analysis/) check the service against the model an
 | `python overbooking-service/analysis/calibration_check.py` | Calibration of the decided model's out-of-fold risks, and the service's features and risk against the model's for 2,000 dataset appointments | [`docs/calibration-check.md`](../docs/calibration-check.md) |
 | `python overbooking-service/analysis/ab_check.py` | Group balance and the reminder A/B flow with 200 test bookings; the test data is removed afterwards | [`docs/ab-check.md`](../docs/ab-check.md) |
 
+## Demo Days
+
+The project has no live clinic, so the pages of a new installation would be empty. The service therefore fills the days around today itself (`overbooking_service/demo.py`): it moves appointments of the public dataset to these dates and books them through the model, the overbooking rule and the message rules of the service.
+
+- Each working day takes its requests from the last dataset day with the same weekday. The patient, the days between booking and appointment, and the outcome are the recorded ones. The dataset has no appointment times, so the times are chosen for the demo. Appointments booked more than 27 days ahead are left out, because slots open 28 days ahead.
+- A past day uses the history the patient had when the dataset appointment was booked. The recorded outcome is entered when the slot is over; the last four patients of today are left for the department to mark.
+- Each of the five demo logins has an appointment every second week, booked three weeks ahead, with outcomes from the patient's own records.
+- The job runs at startup and then every `interval_seconds`. It adds only what became due since its last run, so the coming days fill up day by day. It never changes a booking made in the web application.
+- The bookings are stored in the application's own tables; `dataset_appointments` stays as it is. In the patient's history they count like any other booking.
+
+The demo days show how the system works; they are not a result of the project. The delivered model was trained on all days of the dataset, so their risks say nothing about its accuracy, which is in the [model comparison](../docs/model-comparison.md). The recorded outcomes cannot depend on the demo's messages, so the reminder A/B test has no effect to find in them; the patients of the two groups take turns, so that a chance difference does not look like one.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `demo.enabled` | true | Fill the demo days; switch it off to start with an empty booking application |
+| `demo.interval_seconds` | 60 | How often the job runs after its first run at startup |
+| `demo.past_days` | 30 | How many days before today are filled |
+| `demo.slot_minutes` | 12 | Only slots of this length are filled |
+| `demo.requests_per_day` | 25 | Booking requests per day |
+
+The job belongs to the background sender, so it also stops with `reminders.enabled: false`.
+
 ## Demo Scenario
 
-The service generates no demo data. It works on the dataset patients and on the bookings made in the web application, so the decisions page, the KPI screen and the reminder A/B test fill as bookings are made and attendance is marked.
+The demo days give every page something to show. These steps add bookings of your own:
 
 1. Start the stack, load the demo data and create an administrator (see [Getting Started](../README.md#getting-started)).
-2. Book an appointment in the web application with a demo patient account. The decision and the patient's predicted no-show risk appear on the decisions page of the admin service at http://localhost:8002/decisions; the risk counts the patient's past appointments in the dataset. The confirmation SMS appears in the SMS inbox of the admin service at http://localhost:8002/sms within a minute.
+2. Book a free time in the web application with a demo patient account. The decision and the patient's predicted no-show risk appear on the decisions page of the admin service at http://localhost:8002/decisions; the risk counts the patient's past appointments in the dataset. The confirmation SMS appears in the SMS inbox of the admin service at http://localhost:8002/sms within a minute.
 3. Book the same time with another demo patient. The rule adds the patient as an overbook when the first patient's risk reaches the threshold and the slot rules allow it, and otherwise rejects the booking. With the demo hours the rules exclude 11:48, the time right before lunch, every time next to one with an extra patient, and a second extra patient in the last three times of the day; the decisions page shows the reason.
-4. Log in with the department account and mark the appointments as attended or missed. The KPI screen of the admin service and http://localhost:8001/ab/summary count them.
+4. Log in with the department account and mark the last patients of today as attended or missed once their time has come. The KPI screen of the admin service and http://localhost:8001/ab/summary count them.

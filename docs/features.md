@@ -38,6 +38,7 @@ Decided on 7 December 2026 (#85): the dataset stays as it is, and no data is add
 - There is no separate prepared dataset file. The model pipeline and the database loader read the unchanged Kaggle file `ml/data/raw/KaggleV2-May-2016.csv` and apply the rules above in code.
 - The database already matches the dataset: the `migrate` service loads the same 110,521 appointments of 62,298 patients on every start, and the `db` tests check the counts and the stored values.
 - No age is stored per appointment; the patient record keeps the age of the latest appointment.
+- The [demo days](../overbooking-service/README.md#demo-days) of the booking application (since 23 December 2026) show dataset appointments on current dates. They are stored only in the application's own tables; the dataset tables and the data of the model stay as they are.
 
 ## Required Booking Data
 

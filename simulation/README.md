@@ -40,8 +40,8 @@ python clinic_sim.py                    # fixed-interval vs threshold rule vs co
 python clinic_sim.py --sweep            # sweep the threshold of the threshold rule
 python clinic_sim.py --risks risks.csv  # empirical risks (column p, optional y = 1 for no-show)
 python plots.py                         # trade-off chart and one-session timeline (PNG files in output/)
-python value_ladder.py --risks ../ml/data/processed/risks_random_forest.csv  # what each layer adds
-python dashboard.py --risks ../ml/data/processed/risks_random_forest.csv    # KPI-card dashboard: output/dashboard.html
+python value_ladder.py --risks data/risks_random_forest.csv.gz  # what each layer adds
+python dashboard.py --risks data/risks_random_forest.csv.gz     # KPI-card dashboard: output/dashboard.html
 python parity_check.py                  # the threshold rule against the rule of the booking service
 python validate_simulation.py           # deterministic checks, see docs/simulation-validation.md
 python build_records.py                 # rebuilds docs/design/records.js, the dataset days of the approved design
@@ -59,7 +59,7 @@ The decided results come from `experiments.py` ([`docs/experiment-results.md`](.
 
 ### Interactive screen
 
-`app.py` reads two files in `ml/data/processed/`: `risks_decision_model.csv` with the risks of the decided random forest (written by `ml/apply_decisions.py`) and `risks_all_days.csv` with the other risk sources (written by `ml/build_reports.py`). When one is missing, the program stops and names the script to run.
+`app.py` reads two files in [`data/`](data/): `risks_decision_model.csv.gz` with the risks of the decided random forest (written by `ml/apply_decisions.py`) and `risks_all_days.csv.gz` with the other risk sources (written by `ml/build_reports.py`). Both are in the repository, so the screen starts on a new computer without a model run; so do the result pages of `main.py`, which also use `risks_random_forest.csv.gz`.
 
 | Tab | Content |
 |---|---|

@@ -13,7 +13,7 @@ The web frontend calls only the web backend; it never calls the overbooking serv
 
 ## Shared Database
 
-All services use one PostgreSQL database with a single Alembic history in [`db/`](../db/). Each table is written by its owner; the other services only read it. The only exception is the dataset loading command in `db/` (`python -m noshow_db.load_dataset`), which adds the dataset patients to the web backend's `patients` table and their appointments to `dataset_appointments`.
+All services use one PostgreSQL database with a single Alembic history in [`db/`](../db/). Each table is written by its owner; the other services only read it. There are two exceptions. The dataset loading command in `db/` (`python -m noshow_db.load_dataset`) adds the dataset patients to the web backend's `patients` table and their appointments to `dataset_appointments`. The [demo days](../overbooking-service/README.md#demo-days) of the overbooking service add their bookings to `appointments` and record the attendance of these bookings.
 
 | Tables | Written by | Read by |
 |---|---|---|
@@ -25,7 +25,7 @@ All services use one PostgreSQL database with a single Alembic history in [`db/`
 
 ### Attendance
 
-Attendance is not reported by an event. The department's staff mark an appointment as attended or missed in the web application, and the web backend stores it in `appointments.attended` (`NULL` until marked). The overbooking service reads this column directly:
+Attendance is not reported by an event. The department's staff mark an appointment as attended or missed in the web application, and the web backend stores it in `appointments.attended` (`NULL` until marked). The bookings of the demo days get the outcome recorded in the dataset. The overbooking service reads this column directly:
 
 - patient history for the model features (`prior_appt_count`, `prior_noshow_count`), counting the appointments with a recorded outcome and the patient's past appointments in `dataset_appointments`, both only before the booking date,
 - the no-show rates of `GET /ab/summary`,

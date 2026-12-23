@@ -121,22 +121,23 @@ python main.py --no-open           # about a minute; writes pages under simulati
 python parity_check.py             # the service rule against the simulation rule
 ```
 
-The service tests (`overbooking-service/`) are expected to pass (167 tests on 23 December 2026). They need the service's own dependencies (FastAPI, SQLAlchemy, pytest) and the `overbooking-service`, `db` and `ml` folders on the `PYTHONPATH` (details: `docs/service-compatibility.md`).
+The service tests (`overbooking-service/`) are expected to pass (184 tests on 23 December 2026). They need the service's own dependencies (FastAPI, SQLAlchemy, pytest) and the `overbooking-service`, `db` and `ml` folders on the `PYTHONPATH` (details: `docs/service-compatibility.md`).
 
 ## 2. Comparing the generated files
 
 After the steps:
 
 ```bash
-git status --short docs ml
+git status --short docs ml simulation
 git diff --stat docs
 ```
 
 - `docs/results-summary.md` and `docs/waiting-time-distribution.md` should **not change at all**. They are the expected outputs for the current project state; investigate any difference before updating them.
 - `docs/model-comparison.md` and `docs/experiment-results.md` may change only in the third decimal and in the order of equal rows.
+- The packed risk files `simulation/data/*.csv.gz` should not change with the same library versions.
 - Any other difference means a problem: write the versions and the difference into the table below.
 
-To clean up the files: `git restore docs ml/models`.
+To clean up the files: `git restore docs ml/models simulation/data`.
 
 ## 3. Reproduction records
 
