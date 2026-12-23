@@ -33,6 +33,17 @@ class RecoverySettings(BaseModel):
     lookback_hours: float = Field(default=48, gt=0)
 
 
+class DemoSettings(BaseModel):
+    """Job that fills the days around today with dataset appointments."""
+
+    enabled: bool = False
+    interval_seconds: int = Field(default=60, ge=1)
+    past_days: int = Field(default=30, ge=0)
+    # Only slots of this length are filled
+    slot_minutes: int = Field(default=12, ge=1)
+    requests_per_day: int = Field(default=25, ge=1)
+
+
 class AbTestSettings(BaseModel):
     """Reminder A/B test settings."""
 
@@ -71,6 +82,7 @@ class Settings(BaseSettings):
     reminders: ReminderSettings
     # Defaults keep a service whose config.yaml predates the job starting
     message_recovery: RecoverySettings = RecoverySettings()
+    demo: DemoSettings = DemoSettings()
     ab_test: AbTestSettings
     kpi: KpiSettings
 

@@ -278,9 +278,9 @@ class FakeScheduler:
 
 def test_recovery_runs_at_startup_and_every_interval(monkeypatch):
     monkeypatch.setattr(scheduler, "BackgroundScheduler", FakeScheduler)
-    jobs = dict(scheduler.start_scheduler().jobs)
+    jobs = dict(scheduler.start_scheduler(None).jobs)
 
-    assert set(jobs) == {scheduler.run_dispatch, scheduler.run_recovery}
+    assert {scheduler.run_dispatch, scheduler.run_recovery} <= set(jobs)
     recovery_job = jobs[scheduler.run_recovery]
     assert recovery_job["seconds"] == settings.message_recovery.interval_seconds == 300
     assert recovery_job["next_run_time"] <= datetime.now(UTC)
@@ -290,5 +290,5 @@ def test_recovery_runs_at_startup_and_every_interval(monkeypatch):
 def test_recovery_can_be_turned_off(monkeypatch):
     monkeypatch.setattr(scheduler, "BackgroundScheduler", FakeScheduler)
     monkeypatch.setattr(settings.message_recovery, "enabled", False)
-    jobs = dict(scheduler.start_scheduler().jobs)
-    assert set(jobs) == {scheduler.run_dispatch}
+    jobs = dict(scheduler.start_scheduler(None).jobs)
+    assert scheduler.run_recovery not in jobs

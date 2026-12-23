@@ -17,7 +17,7 @@ logging.getLogger("apscheduler").setLevel(logging.WARNING)
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.predictor = Predictor.load(settings.model_dir)
-    scheduler = start_scheduler() if settings.reminders.enabled else None
+    scheduler = start_scheduler(app.state.predictor) if settings.reminders.enabled else None
     yield
     if scheduler is not None:
         scheduler.shutdown()

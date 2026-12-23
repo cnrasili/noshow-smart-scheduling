@@ -22,6 +22,17 @@ message_recovery:
   interval_seconds: 300
   lookback_hours: 48
 
+# Demo days: dataset appointments moved to the days around today, so that no page is empty
+# Runs once the department has slots; switch it off to start with an empty booking application
+demo:
+  enabled: true
+  interval_seconds: 60
+  past_days: 30
+  # The simulation's template: 25 requests for 20 slots of 12 minutes
+  # Slots of another length are left empty
+  slot_minutes: 12
+  requests_per_day: 25
+
 # Reminder A/B test; control group patients get no reminder
 # Changing the salt reassigns patients, so it stays fixed during the study
 ab_test:
