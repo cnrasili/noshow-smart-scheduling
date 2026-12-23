@@ -35,6 +35,10 @@ def test_loads_model_and_schema(predictor: Predictor):
     assert "lead_days" in predictor.feature_names
 
 
+def test_one_appointment_is_scored_without_worker_threads(predictor: Predictor):
+    assert predictor.model.n_jobs == 1
+
+
 def test_missing_feature_is_rejected(predictor: Predictor):
     values = features(predictor)
     del values["lead_days"]

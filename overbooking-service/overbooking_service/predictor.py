@@ -51,6 +51,9 @@ class Predictor:
                 "Model saved with scikit-learn %s, running %s", trained_with, sklearn.__version__
             )
         model = joblib.load(model_dir / MODEL_FILE)
+        # One appointment at a time is scored faster without worker threads
+        if hasattr(model, "n_jobs"):
+            model.n_jobs = 1
         return cls(model, schema["features"], schema["version"], schema["positive_class"])
 
     def predict(self, features: dict[str, float]) -> float:
