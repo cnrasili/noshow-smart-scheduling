@@ -138,10 +138,10 @@ Requirements: Docker Desktop (Windows, macOS) or Docker Engine with Compose (Lin
    docker compose up -d
    ```
 
-6. Start the interactive simulation. It runs outside Docker, needs Python 3.12 or newer and opens in its own window:
+6. Start the interactive simulation. It runs outside Docker, needs Python 3.12 or newer and opens in its own window. `-e db` installs the database package; the button that saves a day's plan to the database needs it:
 
    ```bash
-   pip install -r simulation/requirements.txt
+   pip install -r simulation/requirements.txt -e db
    python simulation/app.py
    ```
 

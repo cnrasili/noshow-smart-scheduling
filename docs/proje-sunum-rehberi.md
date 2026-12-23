@@ -743,7 +743,7 @@ Kurulum internet bağlantısı ister. Komutların tamamı [README](../README.md#
 1. Docker Desktop’ı açın. Yeni bilgisayarda repoyu klonlayın, daha önce kurulmuş bilgisayarda `git pull` yapın. Ardından `docker compose up --build -d` çalıştırın.
 2. `docker compose exec web-backend python -m web_backend.seed` komutunu eski kurulumda da çalıştırın. Hesaplar ve alınmış randevular değişmez. Sayfalar yaklaşık iki dakika içinde dolar.
 3. Yönetici hesabını oluşturun. `.env` dosyasına `INTERNAL_API_TOKEN` değerini yazıp `docker compose up -d` çalıştırın; bu değer yoksa Hastalar ve Departman sayfaları kapalı kalır.
-4. Simülasyon için Python 3.12 veya üstü gerekir: `pip install -r simulation/requirements.txt`, ardından `python simulation/app.py`.
+4. Simülasyon için Python 3.12 veya üstü gerekir: `pip install -r simulation/requirements.txt -e db`, ardından `python simulation/app.py`. Sondaki `-e db` veritabanı paketini kurar; günün planını veritabanına kaydeden düğme onsuz çalışmaz.
 
 Sunum günü Docker Desktop’ı açıp `docker compose up -d` çalıştırmak yeterlidir; internet gerekmez. Aradaki günler bir iki dakika içinde kendiliğinden dolar.
 
