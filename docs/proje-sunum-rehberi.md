@@ -244,7 +244,13 @@ Bir hasta aynı birimde aynı klinik gününde ikinci randevuyu alamaz. “Gelme
 
 Overbooking servisi yanıt veremezse backend en fazla 3 saniye bekler. Servis yokken boş slot randevusu devam edebilir; dolu slota ek hasta verilmez.
 
-Kaynak: [web backend randevu akışı](../web/backend/web_backend/appointments.py), [API sözleşmesi](api-contract.md).
+### Demo günleri
+
+Projede canlı bir klinik yok. Sayfalar boş kalmasın diye overbooking servisi, veri setindeki randevuları bugünün çevresindeki günlere taşır. Her birini modelden, kuraldan ve mesaj akışından geçirerek kaydeder. Böylece son 30 gün ve önümüzdeki dört hafta dolar. Hasta, randevunun kaç gün önce alındığı ve hastanın gelip gelmediği gerçek kayıttır; saatler demo için seçilir, çünkü veri setinde randevu saati yoktur. Veri setinin tabloları değişmez.
+
+Bu günler sistemin nasıl çalıştığını gösterir, projenin sonucu değildir. Teslim edilen model veri setinin bütün günleriyle eğitildi; buradaki riskler modelin başarısını ölçmez. Hastaların gelip gelmediği eski kayıtlardan geldiği için demo mesajlarından etkilenemez; A/B özetinde bu yüzden fark beklenmez.
+
+Kaynak: [web backend randevu akışı](../web/backend/web_backend/appointments.py), [API sözleşmesi](api-contract.md), [demo günleri](../overbooking-service/README.md#demo-days).
 
 ---
 
@@ -274,7 +280,7 @@ Canlı eşik kuralı:
 | Ana IEN analitik sonuçları | 20 × 12 dk | 25 | Yok |
 | Etkileşimli tam gün varsayılanı | 40 × 12 dk | 50 | Yok |
 | Etkileşimli şablon 2 ve 3 | 40 × 12 dk | 50 | Yok |
-| Web demo seed takvimi | README’de 08.00–12.00, 20 × 12 dk | Kullanım sırasında değişir | Yok (servis kuralı) |
+| Web uygulamasının demo günleri | 20 × 12 dk, 08.00–12.00 | Günde 25 | Yok (servis kuralı) |
 
 Ana araştırma sonucu **20 slotluk dört saatlik** analitik oturuma aittir. Etkileşimli tam gün varsayılanı ile şablon 2 ve 3, 40 slot × 12 dakika kullanır. Hiçbirinde günlük ek randevu sınırı yoktur (14 Aralık 2026 kararı). Danışmanın 16 Aralık 2026’da onayladığı slot kısıtları serviste, dört saatlik deneylerde ve simülasyon ekranında uygulanır. Analitik oturum ile tam gün farklı kapsamları temsil eder.
 
@@ -524,7 +530,7 @@ Kaynak: [KPI tanımları](kpi-definitions.md), [admin README](../admin-service/R
 Ortam hazırlanmış ve çalışıyor ise:
 
 1. **Problemi anlat:** No-show kapasiteyi boş bırakabilir; gelişigüzel fazla randevu kuyruk yaratabilir.
-2. **Web akışını göster:** Hasta ve birim çalışanının farklı görevlerini açıkla.
+2. **Web akışını göster:** Hasta ve birim çalışanının farklı görevlerini açıkla. Hasta hesabıyla bir randevu al. Birim ekranında bugünün son dört hastası işaretlenmemiş durur; saati gelmiş bir hastayı “Geldi” diye işaretle.
 3. **Karar akışını anlat:** Boş slot ile dolu slot farkını ve slot kapasitesini göster; günlük sınır olmadığını, öğle öncesi, yan yana slot ve gün sonu kısıtlarını belirt.
 4. **Model raporunu aç:** AUC’nin accuracy olmadığını ve testin tarih sıralı olduğunu söyle.
 5. **Simülasyon ekranını aç:** “Kural yok” ve eşik kuralını aynı koşulda karşılaştır. Varsayılan tam gün ile şablon 2 ve 3, 40/50 ve 12 dakikalık slotlar kullanır. Öğle aralığı 12.00–13.00’tür; aktif muayene ve 12.00’de bekleyen hastalar tamamlanınca hekim molaya çıkar ve 13.00’te döner. “Yeni rastgele örnek” ile farklı bir hasta akışı göster. Beklemeyi hızlıca görmek için “Sonraki beklemeyi göster” düğmesini kullan; muayene alanı ve bekleme kuyruğundaki hastaya ya da çizelgedeki hasta numarasına tıklayarak gözlenen sonucu ve bütün gelmeme olasılığı tahminlerini aç. Acil olay düğme veya simülasyon ayarı değildir: 6 Haziran 2016'yı seç; ekrandaki sentetik veri kaydı 08.16'da 5 dakikalık vakayı başlatır. Bir dakikalık adımlarla veya yavaş oynatmayla muayene kesintisini ve devamını göster. Bu tekil kayıt tüm günler KPI koşusuna girmez. Gün planını kaydedersen olay `simulation_runs.parameters.emergency_event` alanına veri kaydıyla aynı şekilde alınır; tarihsel Kaggle randevusu değiştirilmez. Gün bitince açılan “Yorum” kutusundan sonucu özetle. Replikasyon testini göstereceksen sunumdan önce çalıştır; yaklaşık 3 dakika sürer.
@@ -532,7 +538,7 @@ Ortam hazırlanmış ve çalışıyor ise:
 7. **Sonuç tablosuna dön:** +3,13 hasta; +3,88 dk ortalama bekleme; −29,93 dk boş zaman; +3,56 dk mesai aşımı.
 8. **Sınırlamayla bitir:** “Bunlar 20/25 dört saatlik senaryo sonuçları. Ortalama bekleme hedefi sağlandı. Ayrı 3000 oturumluk dağılımda en uzun bekleme 50,42 dakikaydı. Tam günde hastaların %0,037’si 60 dakikayı aştı. Danışman senaryoya yüz geçerliği verdi. Yerel ölçümle istatistiksel doğrulama yapılmadı.”
 
-Canlı demo takılırsa sonuç uydurmayın; önceden ekran görüntüsü ve sonuç tablosu yedeği tutun. Simülasyon ekranı 22–23 Aralık 2026’da bütün sekmeleriyle denendi. Web uygulaması bu güncellemede yeniden başlatılmadı. İkisini de sunumdan önce sunum bilgisayarında kontrol edin.
+Canlı demo takılırsa sonuç uydurmayın; önceden ekran görüntüsü ve sonuç tablosu yedeği tutun. Web uygulaması, yönetim paneli ve simülasyon ekranı 23 Aralık 2026’da sıfırdan kurulan bir kopyada, tarih 29 Aralık’a alınarak bütün sayfalarıyla denendi. Sunumdan önce sunum bilgisayarında da kontrol edin ([hazırlık adımları](#sunum-bilgisayarını-hazırlama)).
 
 ---
 
@@ -603,6 +609,9 @@ Ana analitik deney 20 slot/25 talep ile dört saat. İnteraktif tam gün ekranı
 
 ### Saatler gerçek veri mi?
 Hayır. Kaynak veri yalnızca tarih içeriyor. Kaydedilen simülasyon planındaki sentetik saatler ayrı tablolarda tutuluyor; tarihsel randevuyu veya model girdisini değiştirmiyor.
+
+### Web ekranındaki randevular gerçek mi?
+Hastalar ve gelip gelmedikleri veri setindeki gerçek kayıtlar. Tarihleri bugünün çevresine taşındı, saatleri demo için seçildi. Her istek modelden ve kuraldan geçti. Bu günler projenin sonucu değil, sistemin gösterimi.
 
 ### SMS gerçekten gönderiliyor mu?
 Hayır. Demo mesajı DB’de ve yönetim ekranında gösteriliyor; telefon ağı veya SMS sağlayıcısı yok.
@@ -718,13 +727,27 @@ Takım duyurusundaki #79, #80 ve #81 işleri 2 Aralık 2026'da PR #87 ile kapat�
 - [ ] Sentetik saatlerin tarihsel veriyi değiştirmediğini anlattım.
 - [ ] Öncelik listesini mevzuat onayı gibi sunmadım.
 - [ ] Yerel doğrulama açığını anlattım.
-- [ ] Docker servisleri ve DB seed’i önceden hazır.
+- [ ] Sunum bilgisayarını aşağıdaki adımlarla en geç bir gün önce hazırladım.
+- [ ] Web uygulamasının ve yönetim panelinin bütün sayfaları dolu, simülasyon ekranı açılıyor.
 - [ ] 12.00’deki aktif muayene ve bekleyen hastalar bitmeden hekim molaya çıkmıyor; 13.00’te dönüyor ve öğleden sonra slotları 13.00’te başlıyor.
 - [ ] Acil vaka demosu için 6 Haziran 2016'yı seçtim; 08.16 sentetik olayını, kesintiyi ve devam akışını gösterdim.
 - [ ] Gösterilecek tarih, kural ve risk kaynağı belli.
 - [ ] Replikasyon testini göstereceksem önceden çalıştırdım.
 - [ ] Sonuç tablosu/ekran görüntüsü yedeği hazır.
 - [ ] Ekranda secret veya özel veri yok.
+
+### Sunum bilgisayarını hazırlama
+
+Kurulum internet bağlantısı ister. Komutların tamamı [README](../README.md#getting-started) içindedir.
+
+1. Docker Desktop’ı açın. Yeni bilgisayarda repoyu klonlayın, daha önce kurulmuş bilgisayarda `git pull` yapın. Ardından `docker compose up --build -d` çalıştırın.
+2. `docker compose exec web-backend python -m web_backend.seed` komutunu eski kurulumda da çalıştırın. Hesaplar ve alınmış randevular değişmez. Sayfalar yaklaşık iki dakika içinde dolar.
+3. Yönetici hesabını oluşturun. `.env` dosyasına `INTERNAL_API_TOKEN` değerini yazıp `docker compose up -d` çalıştırın; bu değer yoksa Hastalar ve Departman sayfaları kapalı kalır.
+4. Simülasyon için Python 3.12 veya üstü gerekir: `pip install -r simulation/requirements.txt`, ardından `python simulation/app.py`.
+
+Sunum günü Docker Desktop’ı açıp `docker compose up -d` çalıştırmak yeterlidir; internet gerekmez. Aradaki günler bir iki dakika içinde kendiliğinden dolar.
+
+Birim hafta sonu ve resmî tatilde kapalıdır; bu günler, örneğin 1 Ocak, takvimde boş görünür.
 
 README’deki docker compose down -v komutu yerel veritabanı volume’unu siler. Demo ortamını sıfırlamak için gerekebilir; normal açılış adımı değildir. Etkisini bilmeden çalıştırmayın.
 
