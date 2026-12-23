@@ -15,4 +15,5 @@ ml/data/raw/*.csv -text
 *.jpg binary
 *.pdf binary
 *.docx binary
+*.pptx binary
 *.xlsx binary

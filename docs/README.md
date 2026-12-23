@@ -38,6 +38,8 @@ Contracts, decisions, results and checks of the project. A generated document na
 
 | Document | Content |
 |---|---|
+| [`user-manual.pdf`](user-manual.pdf), [Word](user-manual.docx) | User manual: installation, a first tour, every screen with its Turkish texts explained in English, troubleshooting; the PDF is exported again whenever the Word file changes |
+| [`project-poster.pdf`](project-poster.pdf), [PowerPoint](project-poster.pptx) | Project poster, 70 × 100 cm; the PDF is exported again whenever the PowerPoint file changes |
 | [`reproduction.md`](reproduction.md) | How to reproduce the results, and the record of every reproduction |
 | [`formulas/README.md`](formulas/README.md) | Formulas of the forecasting, probability, statistics and quality-control courses, the no-show rules and the overbooking rule |
 | [`proje-sunum-rehberi.md`](proje-sunum-rehberi.md), [PDF](proje-sunum-rehberi.pdf) | Presentation guide, in Turkish; the PDF is printed again whenever the text changes |

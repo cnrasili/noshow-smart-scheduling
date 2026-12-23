@@ -87,7 +87,7 @@ The web backend asks the overbooking service before every booking. The service c
 
 ## Getting Started
 
-Requirements: Docker Desktop (Windows, macOS) or Docker Engine with Compose (Linux), about 3 GB of disk space, and internet access for the first build. Start Docker before the first command.
+Requirements: Docker Desktop (Windows, macOS) or Docker Engine with Compose (Linux), about 3 GB of disk space, and internet access for the first build. Start Docker before the first command. The [user manual](docs/user-manual.pdf) explains the installation and every screen step by step.
 
 1. Get the code and start all services:
 
@@ -188,7 +188,7 @@ Default settings work without configuration. To change them, copy `.env.example`
 | [`db/`](db/) | Shared SQLAlchemy models and Alembic migrations |
 | [`ml/`](ml/) | Data preparation, no-show prediction models (logistic regression, random forest, decision tree), AUC and calibration |
 | [`simulation/`](simulation/) | Appointment templates, overbooking policies, SimPy discrete-event simulation and its validation |
-| [`docs/`](docs/) | Shared contracts between components (API, model features, KPI definitions, decisions) and the generated results and checks |
+| [`docs/`](docs/) | Shared contracts between components (API, model features, KPI definitions, decisions), the generated results and checks, the user manual and the project poster |
 
 Each folder has its own README with setup and usage details; [`docs/README.md`](docs/README.md) lists the documents.
 
