@@ -24,7 +24,7 @@ from noshow_db.models.dataset import DatasetAppointment
 from noshow_db.session import SessionLocal
 
 DEFAULT_CSV = Path("ml/data/raw/KaggleV2-May-2016.csv")
-# Technical addresses derived from the patient number; they only reach the local mail catcher
+# Technical addresses from the patient number for the required column; no message uses them
 EMAIL_DOMAIN = "hasta.sehirhastanesi.example"
 
 

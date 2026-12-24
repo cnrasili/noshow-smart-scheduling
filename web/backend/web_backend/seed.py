@@ -3,7 +3,8 @@
 Run with ``python -m web_backend.seed`` after the dataset is loaded (``python -m
 noshow_db.load_dataset``, run by the migrate service). Nothing is invented: the patients and
 their history come from the dataset, and the seed only opens login accounts for a few of them.
-Running it again only adds what is missing. DEMO_PASSWORD is a demo value for local use only.
+Running it again adds what is missing and replaces empty slots of another length.
+DEMO_PASSWORD is a demo value for local use only.
 """
 
 from datetime import time, timedelta
