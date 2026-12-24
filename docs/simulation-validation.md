@@ -31,7 +31,9 @@ The current project setting gives 19.13 patients seen, 5.27 min mean wait, 85% u
 
 These figures are not a target range for this project. The study schedules roughly 30 patients per clinic day and optimizes patient-specific no-show probabilities and cost weights; this project uses a 20-slot, four-hour scenario, a 10.7-minute mean consultation, 25 requests, and a simpler threshold rule. The study supports reporting waiting, idle time, utilization, and overtime together; it does not validate this project's numerical results.
 
-A second outpatient simulation study compares open access and overbooking under different demand and no-show settings. It reports that no single policy dominates all performance measures and that utilization trades off with waiting, overtime, and unmet demand. Its model uses a different clinic and longer service times, so the comparison is qualitative only (https://doi.org/10.1177/0037549713505332).
+The directions agree for the patients seen, the waiting time, the idle time and the utilization. Overtime is the exception: it falls in the study and rises in this project (from 2.23 to 5.79 minutes). A likely reason is that the study's method builds the whole schedule anew and counts overtime as a cost, while this project keeps the normal schedule and only adds patients to it.
+
+A second outpatient simulation study (Lee et al., 2013) compares open access and overbooking under different demand and no-show settings, with four measures: overtime, unmet demand, waiting in the clinic and use of the slots. It finds overbooking generally better and more robust across different clinic environments. Its model uses a different clinic and longer service times, so the comparison is qualitative only (https://doi.org/10.1177/0037549713505332).
 
 ## Face validity
 
