@@ -43,7 +43,7 @@ Notes and derived values:
   - **Placement of extra bookings:** the requests fill the base slots first; only the requests left over can become extra bookings, in turn in the first and the second half of the session, or in the morning and the afternoon of a full day, subject to the slot rules (`book` in `simulation/clinic_sim.py`).
 - **Demo days (project manager, 23 December 2026):** the project is presented on 29 December 2026 on another computer, and no page may be empty there. The overbooking service therefore moves dataset appointments to the days around today and books them through the model and the rule ([description](../overbooking-service/README.md#demo-days)). The dataset stays unchanged, and the demo days are not a result of the project. For the same reason the risk files of the simulation pages are in the repository, packed, under `simulation/data/`.
 - The current interactive default is a full 08:00–17:00 day with 40 slots × 12 minutes and 50 requests, without a daily overbook limit. Templates 2 and 3 run on the same day. The four-hour analytical settings remain separate (20 slots, 25 requests).
-- The **reminder** choice is a proposal of the IEN side and needs the team's approval.
+- The **reminder** choice was proposed by the IEN side and is in use: the overbooking service runs the A/B test ([README](../overbooking-service/README.md#reminder-ab-test)), and the hypothetical scenario is in section 5 of [`experiment-results.md`](experiment-results.md).
 - **Model: the random forest is final** (17 October 2026) and was handed over to CEN. The decision tree is kept for comparison only (section 2).
 - **Source search (17 October 2026):** news reports and Grand National Assembly documents support the 5–10 min consultation time indirectly; **no source was found for the 15 min slot** (the MHRS interval in state hospitals is reported to be 5 min), and none for the waiting limit. The advisor reviewed the scenario on 6 December; the feedback is face validity, not a local statistical fit or universal standard.
 - **The assumptions were provisionally approved on 17 October 2026.** On 6 December, the advisor said the scenario reflects the target clinic and found the consultation-time distribution and selected values suitable. These remain scenario assumptions: the feedback does not establish a local statistical fit or a Turkey-wide standard.
@@ -55,7 +55,7 @@ Notes and derived values:
 
 **Model:** the random forest, `ml/models/model.joblib` and `feature_schema.json` on `main` (PR #65). The service installs it (`python -m overbooking_service.install_model`). The decision tree stays under `ml/models/candidates/decision_tree/` for comparison and can be deleted.
 
-**Branches:** new work starts on a new branch from `main`. The commits of the old `IEN` branch are in `main` (PR #62); the branch itself is not merged again.
+**Branches:** new work starts on a new branch from `main`. The commits of the old `IEN` branch are in `main` (PR #62); the branch is no longer on GitHub.
 
 No other model branch is needed: if the model changes, `model` is changed in `docs/decisions.json` and `python ml/apply_decisions.py` runs.
 

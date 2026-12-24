@@ -1,5 +1,7 @@
 # Service compatibility report (IEN model and decisions, overbooking service)
 
+**Date:** October 2026. This is the record of the first check; the updates in the text and at the end say what has changed since then. The settings in force are in [`decision-list.md`](decision-list.md).
+
 **Aim:** to show that the model and the decided settings of the `IEN` branch work with the overbooking service, and which service tests had to change. **Limit:** this check was made on the IEN side on a **copy** of the service; the service files were not touched. It was not verified in CEN's real environment (Docker, PostgreSQL, Python 3.12); CEN repeats the commands of this report in its own environment.
 
 ## 1. How it was tried
@@ -62,7 +64,7 @@ So `dummy-v0` goes out of use (the `model_version` in the response is the new mo
 - The call from the web application (CEN-1) and the KPI screen (admin service), the whole chain.
 - Installing the model file with the service's own `install_model` command: the acceptance checks ran on the IEN side (`ml/apply_decisions.py`); the installation step belonged to CEN.
 
-The end-to-end check (prediction → decision → booking → KPI) was therefore left open as work together with CEN.
+The end-to-end check (prediction → decision → booking → KPI) was therefore left open as work together with CEN; the last update says how it was done.
 
 **Update (17 October 2026, later).** The random forest reached `main` and was installed in the service (PR #65, `0d5df95`); `dummy-v0` and `make_dummy_model.py` were removed, and `test_predict_api.py` was updated to expect the new version. The 2 failing tests of this report therefore no longer apply. The service settings (limit 4, 7.5 min) reached `main` with PR #64 the same day.
 
@@ -73,3 +75,5 @@ The end-to-end check (prediction → decision → booking → KPI) was therefore
 **Update (15 December 2026).** The rule has a second setting in `config.yaml`, `closed_last_slots: 3`: the last 3 slots before the lunch break and before closing take no extra booking (#101, #102). The threshold (0.30) and the slot capacity are unchanged.
 
 **Update (17 December 2026).** Three slot rules, approved by the advisor on 16 December, replace `closed_last_slots`, which is no longer in `config.yaml` (PR #124): no extra booking in the slot right before lunch or next to an overbooked slot, and at most one overbooked slot in the last three of the day. `service_minutes` is now 10.7, the mean of the simulation's new consultation-time distribution. The threshold (0.30) and the slot capacity are unchanged.
+
+**Update (23 December 2026).** The end-to-end check of section 5 is done. On 10 December the whole system ran in a separate Docker installation with the full dataset (PostgreSQL 16, Python 3.12), and all 87 checks from the login to the KPI screen passed; the findings (#106, #107) were corrected on 12 December. On 23 December the system with the current rules was installed on an empty database, and every page was checked again.

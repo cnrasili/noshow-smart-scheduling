@@ -17,7 +17,7 @@ All services use one PostgreSQL database with a single Alembic history in [`db/`
 
 | Tables | Written by | Read by |
 |---|---|---|
-| `patients`, `doctors`, `doctor_schedules`, `slots`, `appointments`, `user_accounts`, `auth_sessions`, `login_failures` | Web backend | Overbooking service (`patients`, `doctor_schedules`, `slots`, `appointments`); admin service (`patients`, `doctor_schedules`, `slots`, `appointments`, `user_accounts`) |
+| `patients`, `doctors`, `doctor_schedules`, `slots`, `appointments`, `user_accounts`, `auth_sessions`, `login_failures` | Web backend | Overbooking service (`patients`, `doctor_schedules`, `slots`, `appointments`; `user_accounts` for the demo days); admin service (`patients`, `doctor_schedules`, `slots`, `appointments`, `user_accounts`) |
 | `predictions`, `booking_decisions`, `messages`, `ab_assignments` | Overbooking service | Admin service (`booking_decisions`, `messages`); web backend (`messages`) |
 | `admin_users`, `admin_sessions`, `admin_audit_log` | Admin service | — |
 | `dataset_appointments` | Dataset loading command | Overbooking service; web backend (the department's dataset days); simulation (the appointments of a saved plan) |
@@ -222,8 +222,8 @@ Response:
     { "group": "control", "appointments": 115, "no_shows": 29, "no_show_rate": 0.252 }
   ],
   "difference": 0.102,
-  "z": 2.0,
-  "p_value": 0.046
+  "z": 1.957,
+  "p_value": 0.050
 }
 ```
 
@@ -272,7 +272,7 @@ Errors of every endpoint:
 
 ### `POST /internal/accounts/patients`
 
-Opens a login account for a patient of the public dataset; it never creates a patient. The patient logs in with the patient number and the password. The account uses the e-mail address of the patient record. Agreed on 15 October 2026 with the dataset rules; the web backend implements it in #59.
+Opens a login account for a patient of the public dataset; it never creates a patient. The patient logs in with the patient number and the password. The account uses the e-mail address of the patient record. Agreed on 15 October 2026 with the dataset rules; implemented in the web backend with #59.
 
 Request:
 
