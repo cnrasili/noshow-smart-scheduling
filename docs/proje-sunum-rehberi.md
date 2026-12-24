@@ -1,17 +1,10 @@
 # Proje Sunum Rehberi
 
-> Rehber 23 Aralık 2026 tarihinde güncellendi. Danışman senaryoyu 6 Aralık'ta değerlendirdi; yeni slot kurallarını, muayene süresini ve slot kaymasını 16 Aralık'ta onayladı. Danışman onayı bekleyen ayar kalmadı. Sunumdan önce sonuç tablosunu ve canlı arayüzü yeniden kontrol edin.
+> Rehber 25 Aralık 2026 tarihinde güncellendi. Danışman senaryoyu 6 Aralık'ta değerlendirdi; yeni slot kurallarını, muayene süresini ve slot kaymasını 16 Aralık'ta onayladı. Danışman onayı bekleyen ayar kalmadı. Sunumdan önce sonuç tablosunu ve canlı arayüzü yeniden kontrol edin.
 
 ## Bu dosya nasıl çalışılır?
 
-Önce 30 saniyelik anlatımı, sonra proje akışını ve sonuçları çalışın. Jüri soruları bölümünü sesli prova edin. Kaynak dosyalara bağlantılar ekledim.
-
-- **Uygulandı:** Kodda veya teknik belgede karşılığı var.
-- **Ölçüldü:** Veriden ya da tekrarlı hesaplardan elde edildi.
-- **Varsayım:** Simülasyon için seçildi; klinik ölçümü veya Türkiye standardı değil.
-- **Kısmen uygulandı:** Mekanizma var; gerçek kullanım/doğrulama eksik.
-- **Açık:** Doğrulama gerekiyor.
-- **Bu çalışmada yeniden doğrulanmadı:** Canlı uygulama veya güncel GitHub durumu ayrıca kontrol edilmedi.
+Önce 30 saniyelik anlatımı, sonra proje akışını ve sonuçları çalışın. Sunumun akışı 14. bölümde, jüri soruları 15. bölümdedir; ikisini de sesli prova edin. Ayrıntılar için bölüm sonlarındaki kaynaklara bakın.
 
 Ana kaynaklar: [README](../README.md), [model özellikleri](features.md), [karar listesi](decision-list.md), [model karşılaştırması](model-comparison.md), [simülasyon sonuçları](results-summary.md), [bekleme dağılımı](waiting-time-distribution.md), [simülasyon doğrulaması](simulation-validation.md).
 
@@ -87,7 +80,7 @@ flowchart LR
     ADM -->|giriş hesapları| WB
     M[ML eğitim ve dışa aktarma] -->|model dosyası| OS
     M -->|risk ve sonuç verisi| SIM[SimPy simülasyonu]
-    DB --> SIM
+    SIM -->|kaydedilen gün planları| DB
 ```
 
 | Parça | Basit açıklama | Teknoloji / dizin |
@@ -123,9 +116,9 @@ Model ve deneyler, açık **Medical Appointment No Shows** veri kümesini kullan
 
 Kaynak verinin lisansı **CC BY-NC-SA 4.0**’tır. Kaynak kodun MIT lisansı farklıdır; veri lisansı ayrıca geçerlidir.
 
-Veri kümesi randevu tarihini içerir, gün içindeki randevu saatini içermez. 08.00, 08.15 gibi simülasyon saatleri gerçek hasta saatleri değil; deney için oluşturulmuş sentetik saatlerdir.
+Veri kümesi randevu tarihini içerir, gün içindeki randevu saatini içermez. 08.00, 08.12 gibi simülasyon saatleri gerçek hasta saatleri değil; deney için oluşturulmuş sentetik saatlerdir.
 
-Temizleme adımında alan adları standartlaştırılır, tarihler çözümlenir, randevuya kalan gün ve hafta günü hesaplanır. Randevu günü rezervasyon gününden önce olan 5 satır ve yaşı −1 olan 1 satır dışarıda bırakılır. Temiz veriye raporlama için General Practice birimi ve yaş grubu eklenebilir; bunlar model özellikleri değildir.
+Temizleme adımında alan adları standartlaştırılır, tarihler çözümlenir, randevuya kalan gün ve hafta günü hesaplanır. Randevu günü rezervasyon gününden önce olan 5 satır ve yaşı −1 olan 1 satır dışarıda bırakılır. Temiz veriye raporlama için General Practice birimi ve yaş grubu eklenir; bunlar model özellikleri değildir.
 
 No-show etiketinde 1 hastanın gelmediğini, 0 geldiğini gösterir.
 
@@ -235,7 +228,7 @@ sequenceDiagram
 1. Hasta arayüzden gün ve saat seçer.
 2. Backend geçmiş tarihleri, aynı hastanın aynı slotta tekrarını, aynı gün ikinci randevuyu ve slot kapasitesini kontrol eder.
 3. Aynı anda iki kişinin son kapasiteyi almaya çalışmasını önlemek için veritabanı kilitleri kullanılır.
-4. Backend, gerekirse overbooking servisine danışır.
+4. Backend, bu kontrollerden geçen her istek için overbooking servisine danışır.
 5. Servis hastanın özelliklerini/geçmişini okur, no-show riski üretir ve slot kuralını uygular.
 6. İzin verilirse backend randevuyu kaydeder. Ardından olay servise iletilir.
 7. İptalde randevu silinir ve henüz gönderilmemiş demo mesajlar iptal edilir.
@@ -525,20 +518,55 @@ Kaynak: [KPI tanımları](kpi-definitions.md), [admin README](../admin-service/R
 
 ---
 
-## 14. Jüri demosu için 5–7 dakikalık akış
+## 14. Jüri sunumu için 10 dakikalık akış
 
-Ortam hazırlanmış ve çalışıyor ise:
+Sunum 10 dakikadır, ardından sorular gelir. Bölüm sırası jüri şablonundaki sıradır. Sunum dosyasında 21 ana slayt ve sorular için 6 yedek slayt vardır; dosya repoda değildir. Herkes kendi iş paketini anlatır, ortak slaytları kimin anlatacağına ekip karar verir. Süreler öneridir, provada ayarlayın.
 
-1. **Problemi anlat:** No-show kapasiteyi boş bırakabilir; gelişigüzel fazla randevu kuyruk yaratabilir.
-2. **Web akışını göster:** Hasta ve birim çalışanının farklı görevlerini açıkla. Hasta hesabıyla bir randevu al. Birim ekranında bugünün son dört hastası işaretlenmemiş durur; saati gelmiş bir hastayı “Geldi” diye işaretle.
-3. **Karar akışını anlat:** Boş slot ile dolu slot farkını ve slot kapasitesini göster; günlük sınır olmadığını, öğle öncesi, yan yana slot ve gün sonu kısıtlarını belirt.
-4. **Model raporunu aç:** AUC’nin accuracy olmadığını ve testin tarih sıralı olduğunu söyle.
-5. **Simülasyon ekranını aç:** “Kural yok” ve eşik kuralını aynı koşulda karşılaştır. Varsayılan tam gün ile şablon 2 ve 3, 40/50 ve 12 dakikalık slotlar kullanır. Öğle aralığı 12.00–13.00’tür; aktif muayene ve 12.00’de bekleyen hastalar tamamlanınca hekim molaya çıkar ve 13.00’te döner. “Yeni rastgele örnek” ile farklı bir hasta akışı göster. Beklemeyi hızlıca görmek için “Sonraki beklemeyi göster” düğmesini kullan; muayene alanı ve bekleme kuyruğundaki hastaya ya da çizelgedeki hasta numarasına tıklayarak gözlenen sonucu ve bütün gelmeme olasılığı tahminlerini aç. Acil olay düğme veya simülasyon ayarı değildir: 6 Haziran 2016'yı seç; ekrandaki sentetik veri kaydı 08.16'da 5 dakikalık vakayı başlatır. Bir dakikalık adımlarla veya yavaş oynatmayla muayene kesintisini ve devamını göster. Bu tekil kayıt tüm günler KPI koşusuna girmez. Gün planını kaydedersen olay `simulation_runs.parameters.emergency_event` alanına veri kaydıyla aynı şekilde alınır; tarihsel Kaggle randevusu değiştirilmez. Gün bitince açılan “Yorum” kutusundan sonucu özetle. Replikasyon testini göstereceksen sunumdan önce çalıştır; yaklaşık 3 dakika sürer.
-6. **Bir slotu incele:** Overbook işaretini ve bekleme akışını göster. İki hastanın geldiği bir slottan sonraki “Kayma +N dk” etiketlerini ve gün sonu satırındaki kayma istatistiğini göster. 08.15’in dahil olduğunu belirt.
-7. **Sonuç tablosuna dön:** +3,13 hasta; +3,88 dk ortalama bekleme; −29,93 dk boş zaman; +3,56 dk mesai aşımı.
-8. **Sınırlamayla bitir:** “Bunlar 20/25 dört saatlik senaryo sonuçları. Ortalama bekleme hedefi sağlandı. Ayrı 3000 oturumluk dağılımda en uzun bekleme 50,42 dakikaydı. Tam günde hastaların %0,037’si 60 dakikayı aştı. Danışman senaryoya yüz geçerliği verdi. Yerel ölçümle istatistiksel doğrulama yapılmadı.”
+| Slayt | Süre (dk) | Ne anlatılır? |
+|---|---:|---|
+| 1–2: Kapak, içerik | 0,5 | Proje ve ekip |
+| 3–5: Problem, risk, amaç | 1,5 | Gelmeyen hasta odayı boş bırakır; her saate iki hasta yazmak kuyruk yaratır. Risk randevu anında bellidir. Araştırma sorusu |
+| 6–7: Ekip, literatür | 1 | Görev dağılımı ve literatürdeki boşluk |
+| 8–10: Veri ve yöntem, kural, sistem | 2 | Tarih sıralı test, %30 eşiği ve üç slot kuralı. Servis ile simülasyon aynı kuralı uygular |
+| 11–13: Uygulama | 3 | Canlı gösterim: aşağıdaki üç adım |
+| 14–16: Sonuçlar, doğrulama | 1 | +3,13 hasta ve −29,93 dk boş zaman; bedeli +3,88 dk ortalama bekleme ve +3,56 dk mesai aşımı |
+| 17–19: Tartışma, sonuç, gelecek çalışma | 1 | Sınırlar ve kapanış cümlesi |
 
-Canlı demo takılırsa sonuç uydurmayın; önceden ekran görüntüsü ve sonuç tablosu yedeği tutun. Web uygulaması, yönetim paneli ve simülasyon ekranı 23 Aralık 2026’da sıfırdan kurulan bir kopyada, tarih 29 Aralık’a alınarak bütün sayfalarıyla denendi. Sunumdan önce sunum bilgisayarında da kontrol edin ([hazırlık adımları](#sunum-bilgisayarını-hazırlama)).
+Kaynaklar slaytı (20) okunmaz. Son slayt (21) sorular boyunca ekranda kalır.
+
+### Canlı gösterim
+
+1. **Randevu ve departman ekranı (slayt 11).** [Demo hesaplarından](../README.md#getting-started) 18 randevusunun hiçbirine gelmemiş hastayla girin. “Randevu al” sayfasında boş saati olan son haftaya gidip bir saat alın. Sonra 70 randevusunun hepsine gelmiş hastayla girip aynı saati isteyin. İlk hastanın riski %30’un üstünde olduğu için sistem ikinci hastayı kabul eder; hastalar ekranda risk görmez. Ardından departman hesabıyla “Günlük program” sayfasını açın ve bugünün son hastalarından birini “Geldi” diye işaretleyin.
+2. **Karar günlüğü ve göstergeler (slayt 12).** Yönetim panelinde “Model kararları” sayfasını açıp randevu alınan günü seçin. İlk hasta “Normal randevu”, ikincisi “Ek randevu” olarak gerekçesiyle görünür. “Göstergeler” sayfasında günün doluluğunu, boş süresini, fazla mesaisini ve ortalama beklemesini gösterin.
+3. **Simülasyon (slayt 13).** Program 6 Haziran 2016 ile ve kararlaştırılan ayarlarla açılır. “Simülasyonu başlat” ile bir odayı kısaca oynatın, “Seçilen kural” ile “Kural yok” arasında geçin. “Tüm odalar ve sonuçlar” sekmesinde farkları ve “Yorum” kutusunu gösterin.
+
+Sunumdan önce:
+
+- Bütün sayfaları açıp giriş yapın. Bir tarayıcıda aynı anda tek bir web hesabı açık kalır; ikinci hastayı gizli pencerede, departmanı başka bir tarayıcıda açarsanız sunumda çıkış yapmanız gerekmez.
+- Yönetim paneline sunumdan hemen önce girin; oturum 60 dakika sonra kapanır.
+- Seçilen gün iki hastadan birinde kapalıysa o gün zaten bir randevusu vardır; başka bir gün seçin.
+- Replikasyon testini gösterecekseniz önceden çalıştırın, yaklaşık 3 dakika sürer.
+- Canlı sistem takılırsa slaytlardaki ekran görüntüleriyle devam edin, sonuç uydurmayın.
+
+Web uygulaması, yönetim paneli ve simülasyon ekranı 23 Aralık 2026’da sıfırdan kurulan bir kopyada, tarih 29 Aralık’a alınarak bütün sayfalarıyla denendi. Sunumdan önce sunum bilgisayarında da kontrol edin ([hazırlık adımları](#sunum-bilgisayarını-hazırlama)).
+
+### Kapanış cümlesi
+
+> “Bunlar 20 slotluk ve 25 istekli dört saatlik senaryonun sonuçlarıdır. Ortalama bekleme 15 dakikanın altında kaldı. Ayrı 3000 oturumda en uzun bekleme 50,42 dakikaydı; tam günde hastaların %0,037’si 60 dakikayı aştı. Danışman senaryoya yüz geçerliği verdi. Yerel ölçümle istatistiksel doğrulama yapılmadı.”
+
+### Sorulursa nerede gösterilir?
+
+| Konu | Yer |
+|---|---|
+| Slot kayması | İki hastanın geldiği bir slottan sonraki “Kayma +N dk” yazısı ve gün sonu satırı |
+| Bekleyen hasta ve riski | “Sonraki beklemeyi göster” düğmesi. Hastaya tıklayınca gözlenen sonuç ve bütün gelmeme olasılığı tahminleri açılır |
+| Rastgelelik | “Yeni rastgele örnek” aynı günü yeni geliş ve muayene süreleriyle oynatır |
+| Geç gelen hasta | 08.15 dahildir; daha geç gelen görülmez |
+| Öğle arası | 12.00’de muayenedeki ve bekleyen hastalar bitince hekim molaya çıkar, 13.00’te döner |
+| Acil vaka | 6 Haziran 2016, “1. oda”, “Tek adım (+1 dk)”. 08.16’daki 5 dakikalık sentetik vaka muayeneyi böler, hasta sonra kaldığı yerden devam eder. Düğmesi veya ayarı yoktur ve tüm günlerin hesabına girmez. Gün planı kaydedilirse `simulation_runs.parameters.emergency_event` alanına yazılır; tarihsel randevular değişmez |
+| Model | [Model karşılaştırması](model-comparison.md). AUC doğruluk oranı değildir, test tarih sıralıdır |
+| Başka kurallar, şablonlar, varsayımlar | Yedek slaytlar 22, 23 ve 24 |
+| Yük testi, gelmeme oranının seyri, hatırlatma | Yedek slaytlar 25, 26 ve 27 |
 
 ---
 
@@ -624,6 +652,9 @@ Günlük gelmeme oranını izler. Klasik p grafiğinde 27 günün 9’u sınırl
 
 ### Ekrandaki yorumlar nasıl oluşuyor?
 Program hazır cümlelerden sonuca uyanı seçer ve sayıları yerine yazar. Aynı sonuç her zaman aynı yorumu verir. Programda dil modeli yoktur, bu yüzden internet bağlantısı da gerekmez.
+
+### Sonuçlar literatürle uyumlu mu?
+Mesai aşımı dışında evet. Daggy ve arkadaşlarının (2010) simülasyonunda da görülen hasta, bekleme ve kullanım artıyor, boş zaman azalıyor. Mesai aşımı orada azalıyor, bizde 2,23’ten 5,79 dakikaya çıkıyor. Olası neden: O yöntem bütün planı baştan kuruyor ve mesai aşımını maliyet sayıyor; bizim kuralımız normal plana yalnızca hasta ekliyor. Klinikler farklı olduğu için değerler doğrudan karşılaştırılmaz.
 
 ### Simülasyon doğrulaması kliniği doğruluyor mu?
 Tek başına hayır. Elle hesaplanabilir örneklerde mekanik kuralları kontrol ediyor. Danışman senaryoya yüz geçerliği verdi; gerçek klinik davranışı için yerel ölçüm gerekir.
@@ -714,12 +745,13 @@ Takım duyurusundaki #79, #80 ve #81 işleri 2 Aralık 2026'da PR #87 ile kapat�
 
 ## 18. Sunum öncesi kontrol
 
+- [ ] Sunumu süre tutarak prova ettim; canlı gösterimle birlikte 10 dakikaya sığıyor.
 - [ ] Veri kaynağını Vitória, Brezilya, 2016 diye tanımladım.
 - [ ] AUC’yi accuracy diye söylemedim.
 - [ ] 20/25 analitik koşulu ile 40/50 tam gün varsayılanını ayırdım.
 - [ ] Beklemenin arttığını açıkça söyledim.
 - [ ] Ortalama ile tekil bekleme dağılımını ayırdım.
-- [ ] Slot kaymasını iki hastanın geldiği bir slotta ve gün sonu satırında gösterdim.
+- [ ] Slot kaymasının iki hastanın geldiği bir slotta ve gün sonu satırında nasıl göründüğünü biliyorum.
 - [ ] Ortalama hedefin <15 dakika, tekil bekleme tavanının 60 dakika olduğunu söyledim.
 - [ ] Tam günde 60 dakikayı aşan hastaların sayısını ve nedenini söyledim.
 - [ ] 15 dakikanın evrensel standart olmadığını söyledim.
@@ -730,10 +762,10 @@ Takım duyurusundaki #79, #80 ve #81 işleri 2 Aralık 2026'da PR #87 ile kapat�
 - [ ] Sunum bilgisayarını aşağıdaki adımlarla en geç bir gün önce hazırladım.
 - [ ] Web uygulamasının ve yönetim panelinin bütün sayfaları dolu, simülasyon ekranı açılıyor.
 - [ ] 12.00’deki aktif muayene ve bekleyen hastalar bitmeden hekim molaya çıkmıyor; 13.00’te dönüyor ve öğleden sonra slotları 13.00’te başlıyor.
-- [ ] Acil vaka demosu için 6 Haziran 2016'yı seçtim; 08.16 sentetik olayını, kesintiyi ve devam akışını gösterdim.
+- [ ] Acil vaka sorulursa 6 Haziran 2016’da 08.16 sentetik olayını, kesintiyi ve devam akışını gösterebiliyorum.
 - [ ] Gösterilecek tarih, kural ve risk kaynağı belli.
 - [ ] Replikasyon testini göstereceksem önceden çalıştırdım.
-- [ ] Sonuç tablosu/ekran görüntüsü yedeği hazır.
+- [ ] Canlı sistem takılırsa slaytlardaki ekran görüntüleri ve sonuç tablosu hazır.
 - [ ] Ekranda secret veya özel veri yok.
 
 ### Sunum bilgisayarını hazırlama
@@ -771,6 +803,8 @@ README’deki docker compose down -v komutu yerel veritabanı volume’unu siler
 | API ve ortak DB | [api-contract.md](api-contract.md) |
 | Model eğitimi | [ml/evaluate_models.py](../ml/evaluate_models.py) |
 | Simülasyon motoru/ekranı | [simulation/clinic_sim.py](../simulation/clinic_sim.py), [simulation/app.py](../simulation/app.py) |
+| Kurulum ve ekranların tek tek açıklaması (İngilizce) | [user-manual.pdf](user-manual.pdf) |
+| Projenin tek sayfalık özeti (İngilizce) | [project-poster.pdf](project-poster.pdf) |
 | Web randevu akışı | [appointments.py](../web/backend/web_backend/appointments.py) |
 | Overbooking kuralı | [rules.py](../overbooking-service/overbooking_service/rules.py) |
 
