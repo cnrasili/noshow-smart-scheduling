@@ -1,13 +1,13 @@
 # Reproduction guide
 
-Aim: anyone in the team can reproduce the current IEN results from scratch and compare them with the generated reports. Current expected results are in `docs/results-summary.md` and `docs/waiting-time-distribution.md`; older results are labeled as historical below. Time: about 15 minutes. Every reproduction is added to the table at the bottom.
+Aim: anyone in the team can reproduce the current IEN results from scratch and compare them with the generated reports. Current expected results are in `docs/results-summary.md` and `docs/waiting-time-distribution.md`; older results are labeled as historical below. Time: 10 to 15 minutes. Every reproduction is added to the table at the bottom.
 
 **What does a clean result mean?** The random numbers use fixed seeds, so the results come out the same. With other library versions, differences may appear only in the third decimal (for example a calibration slope of 1.103 → 1.102) and in the order of rows with equal values. Note any other difference.
 
 ## 0. Preparation
 
 - Python 3.11 or later, Git.
-- Clone the repository; the IEN work is on `main` (PR #62).
+- Clone the repository; everything is on `main`.
 
 ```bash
 git clone https://github.com/cnrasili/noshow-smart-scheduling.git
@@ -121,7 +121,7 @@ python main.py --no-open           # about a minute; writes pages under simulati
 python parity_check.py             # the service rule against the simulation rule
 ```
 
-The service tests (`overbooking-service/`) are expected to pass (184 tests on 23 December 2026). They need the service's own dependencies (FastAPI, SQLAlchemy, pytest) and the `overbooking-service`, `db` and `ml` folders on the `PYTHONPATH` (details: `docs/service-compatibility.md`).
+The service tests (`overbooking-service/`) are expected to pass (184 tests on 25 December 2026). They need the service's own dependencies (FastAPI, SQLAlchemy, pytest) and the `overbooking-service`, `db` and `ml` folders on the `PYTHONPATH` (details: `docs/service-compatibility.md`).
 
 ## 2. Comparing the generated files
 
@@ -154,4 +154,5 @@ Earlier reproduction: 17 October 2026, `IEN` branch, Windows, Python 3.11.2, pan
 | 2026-12-17 | Project manager | Windows 11 | 3.11.9 / 3.0.6 / 1.9.1 | `9b85256` | Differs as expected: the results summary and the experiment results have the mean slot shift as a new measure; all other numbers and the waiting distribution are exactly the same, and the parity check finds no difference | Step 1.4 without fitting the models again |
 | 2026-12-23 | Project manager | Windows 11 | 3.11.9 / 3.0.6 / 1.9.1 | `0c753fb` | Differs as expected after the changes for #115 and #120: the results summary and the experiment results have the longest wait of a session as a new measure, the experiment results two new sections (waits above 60 minutes, number of sessions) and the waiting distribution a new section for full days; all other numbers are exactly the same. The data cleaning, the reports, the model comparison, the model files and the temporal leakage check are exactly the same, and the parity check finds no difference | Fresh clone with an existing virtual environment; every step, about 10 minutes in total. The three documents were regenerated |
 | 2026-12-23 | Project manager | Windows 11 | 3.11.9 / 3.0.6 / 1.9.1 | `5254dba` | Matches: the data cleaning, the model files, the results summary, the waiting distribution and the experiment results are exactly the same, and the parity check finds no difference | Steps 1.1, 1.2 and 1.4. Since this commit the forest's risks are predicted in one thread, so the packed risk files in `simulation/data/` are identical in every run |
+| 2026-12-24 | Project manager | Windows 11 | 3.11.9 / 3.0.6 / 1.9.1 | `1f2f3b3` | Matches: the data cleaning, the reports, the model comparison, the model files, the packed risk files, the results summary, the waiting distribution, the experiment results and the temporal leakage check are exactly the same; the parity check finds no difference and the eight validation checks pass. `docs/kpi-comparison.md`, `docs/calibration-check.md` and `docs/ab-check.md` give the same numbers | Fresh clone with a new virtual environment; every step. The three analyses of the overbooking service ran with Python 3.14 and a scratch SQLite database |
 | | | | | | | |
