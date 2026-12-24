@@ -1,14 +1,6 @@
 # Formulas
 
-The formulas of the courses and of the project. Open one section per formula:
-
-```
-## Formula name
-- Formula: $...$
-- Variables: ...
-- Source: Forecast course, week X
-- Code: `path/to/file.py`
-```
+The formulas of the courses and of the project. Every sheet names its status in its first lines, and a course sheet its source as well. In the course sheets, the lines marked *Use* say where the project applies a formula or where it would fit, and items marked *(standard)* are not in the course notes but are the usual form of the same method.
 
 | File | Content |
 |---|---|

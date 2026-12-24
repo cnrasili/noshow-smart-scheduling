@@ -100,4 +100,4 @@ $$Cov(X,Y)=E[XY]-E[X]E[Y],\qquad \rho=\frac{Cov(X,Y)}{\sigma_X\sigma_Y},\qquad V
 
 ## 7. Not covered by the course notes
 
-Confidence interval for a proportion (Wald or Wilson interval for show rates of small groups), the Beta–Binomial model itself, the Poisson-binomial and the truncated normal distribution, the cluster-robust standard error (`statistics.md`, section 5) and bootstrap intervals (used for the AUC) are not in the course notes. They are standard, but a reference should be cited in the report; the Miller & Freund textbook in the notes folder covers inference on proportions.
+Confidence interval for a proportion (Wald or Wilson interval for show rates of small groups), the Beta–Binomial model itself, the Poisson-binomial and the truncated normal distribution, the cluster-robust standard error (`statistics.md`, section 5) and bootstrap intervals (used for the AUC) are not in the course notes. They are standard; the Miller & Freund textbook in the notes folder covers inference on proportions.

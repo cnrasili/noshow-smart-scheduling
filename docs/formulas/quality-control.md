@@ -2,7 +2,7 @@
 
 **Source:** Statistical Quality Control course notes: introduction (DMAIC), modelling process quality, inferences about process quality, methods of statistical process control, control charts for variables and for attributes, process capability analysis, with the factor tables.
 
-**Status:** Section 5 applies the charts to the no-show data. Items marked *(standard)* are not shown in the lecture text that was extracted but are the usual form of the same method; check them against the slides before the report.
+**Status:** Section 5 applies the charts to the no-show data. Items marked *(standard)* are not in the extracted lecture text but are the usual form of the same method.
 
 ## 1. Principles
 
@@ -83,7 +83,7 @@ Phase I on the training period (22 appointment days up to 2016-06-01, about 4,02
 
 Interpretation:
 - The process is **not in statistical control in Phase I**: day-to-day variation exceeds what the binomial model predicts (overdispersion, because the daily mix of lead times and patients changes). Limits from the plain $p$ chart are too narrow for an alarm; section 5.2 uses adjusted limits.
-- The drop of the rate at the end of May, from 21.0 % (up to 24 May) to 18.6 % (from 25 May), is visible on the chart. It explains why all models over-predict on the test week (calibration-in-the-large, `overbooking.md`) and why a train/test split by time is more demanding than a random split.
+- The drop of the rate at the end of May, from 21.0 % (up to 24 May) to 18.6 % (from 25 May), is visible on the chart. It explains why all models over-predict on the test week (negative calibration intercepts in [`model-comparison.md`](../model-comparison.md), section 3) and why a train/test split by time is more demanding than a random split.
 - For small persistent shifts, a CUSUM or EWMA chart is more sensitive than a Shewhart chart *(standard; not in the extracted lecture text)*.
 
 ### 5.2 Classic and Laney chart on all 27 days
@@ -98,4 +98,4 @@ The simulation screen draws both charts for the 27 days together (110,521 appoin
 
 The days differ more than the binomial model allows, but no single day stands out once this variation is in the limits. The two runs show that the level itself fell at the end of May.
 
-**Proposed monitoring** for the live service: a daily $p$ chart (adjusted limits) for the no-show rate, a weekly calibration check (mean predicted risk against observed rate, `overbooking.md` section 1), and an $\bar{x}$/$R$ chart for the session KPIs. A sustained signal triggers recalibration of the model.
+**Proposed monitoring** for a clinic that uses the system, not part of the project: a daily $p$ chart (adjusted limits) for the no-show rate, a weekly calibration check (mean predicted risk against observed rate, `overbooking.md` section 1), and an $\bar{x}$/$R$ chart for the session KPIs. A sustained signal triggers recalibration of the model.

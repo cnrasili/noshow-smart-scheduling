@@ -116,11 +116,11 @@ $$G_t = \beta (S_t - S_{t-1}) + (1-\beta) G_{t-1}$$
 $$c_t = \gamma \frac{D_t}{S_t} + (1-\gamma) c_{t-N}$$
 $$F_{t,t+\tau} = (S_t + \tau G_t)\, c_{t+\tau-N}$$
 
-After each update the latest $N$ factors are renormalised to sum to $N$. Initialisation (two seasons): $V_1,V_2$ = season means, $G_0 = (V_2-V_1)/N$, $S_0 = V_2 + G_0\frac{N-1}{2}$, initial factors $= D_t / (V_i + (\tfrac{N+1}{2}-j)G_0)$, averaged and normalised.
+After each update the latest $N$ factors are renormalised to sum to $N$. Initialisation (two seasons): $V_1,V_2$ = season means, $G_0 = (V_2-V_1)/N$, $S_0 = V_2 + G_0\frac{N-1}{2}$, initial factors $= D_t / (V_i - (\tfrac{N+1}{2}-j)G_0)$ with $i$ = season and $j$ = period of the season, averaged and normalised.
 
 *Use:* weekday/time-of-day patterns in demand and no-show rate.
 
-> The Winters recursions are written in their standard form; the slide equations did not extract from the PowerPoint (images/equation objects). Verify against FT05 slides 35–36.
+> The Winters recursions and start values are written in their standard form, because the equations on FT05 slides 35–36 are images. On a series without noise they return the exact level, trend, factors and forecasts.
 
 ## 8. Box–Jenkins / ARIMA (FT06)
 
@@ -140,4 +140,4 @@ Useful facts: AR(1) needs $\lvert a_1\rvert<1$, $\rho_j = a_1^j$, mean $\mu = a_
 
 ## Not covered by the course
 
-The slides cover time-series forecasting. They contain **no** logistic regression, random forest, AUC, calibration, overbooking or queueing formulas; those are listed in [`overbooking.md`](overbooking.md) from standard references and must be checked against the project's own sources.
+The slides cover time-series forecasting. They contain **no** logistic regression, random forest, AUC, calibration, overbooking or queueing formulas. The project's formulas for the model and the rule are in [`overbooking.md`](overbooking.md) and [`statistics.md`](statistics.md); the waiting times come from the simulation, not from queueing formulas.
